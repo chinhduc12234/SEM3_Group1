@@ -35,8 +35,7 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
             (x.Status == "ASSIGNED" || x.Status == "ACCEPTED" || x.Status == "IN_PROGRESS")).ToArrayAsync(ct);
 
     private IQueryable<VolunteerGroupAssignment> Active(DateTimeOffset now) => db.GroupAssignments.AsNoTracking()
-        .Where(x => x.Status == "ACTIVE" && x.Registration.Status == "APPROVED" &&
-            (x.ConfirmBy == null || x.ConfirmedAt != null || x.ConfirmBy > now));
+        .Where(x => x.Status == "ACTIVE" && x.Registration.Status == "APPROVED");
 
     public Task<int> CountActiveAssignments(Guid groupId, CancellationToken ct) =>
         Active(DateTimeOffset.UtcNow).CountAsync(x => x.GroupId == groupId, ct);
@@ -102,9 +101,9 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
             .ToArrayAsync(ct);
     }
 
-    public Task<VolunteerRegistration[]> ExpiredOffers(Guid campaignId, DateTimeOffset now, CancellationToken ct) =>
+    public Task<VolunteerRegistration[]> UnconfirmedAssignments(Guid campaignId, CancellationToken ct) =>
         db.Registrations.Where(row => row.CampaignId == campaignId && row.Status == "APPROVED" &&
-            row.GroupAssignments.Any(offer => offer.Status == "ACTIVE" && offer.ConfirmedAt == null && offer.ConfirmBy <= now))
+            row.GroupAssignments.Any(offer => offer.Status == "ACTIVE" && offer.ConfirmedAt == null))
         .OrderBy(row => row.Id).Take(200).Include(row => row.GroupAssignments).ToArrayAsync(ct);
 
     public Task<VolunteerRemovalHistory[]> RemovalHistory(Guid userId, int page, Guid? registrationId, CancellationToken ct) =>
@@ -114,14 +113,17 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
             .Skip((page - 1) * 20).Take(20)
             .Select(row => new VolunteerRemovalHistory(row.Id, row.CampaignId, row.RemovedByCoordinatorAt!.Value)).ToArrayAsync(ct);
 
-    public Task<Guid[]> CampaignsWithQueue(DateTimeOffset now, CancellationToken ct) => db.Registrations.AsNoTracking()
-        .Where(row => row.Status == "APPROVED" && row.GroupAssignments.Any(offer => offer.Status == "ACTIVE" &&
-            offer.ConfirmedAt == null && offer.ConfirmBy <= now))
+    public Task<Guid[]> CampaignsWithQueue(CancellationToken ct) => db.Registrations.AsNoTracking()
+        .Where(row => row.Status == "UNDER_REVIEW" && row.ReviewNote == "Thiếu ngày sinh để tự xét duyệt." ||
+            row.Status == "APPROVED" && row.GroupAssignments.Any(offer => offer.Status == "ACTIVE" &&
+                offer.ConfirmedAt == null))
         .GroupBy(row => row.CampaignId).OrderBy(group => group.Min(row => row.UpdatedAt))
         .Select(group => group.Key).Take(32).ToArrayAsync(ct);
 
     public Task<VolunteerRegistration[]> Waitlist(Guid campaignId, CancellationToken ct) =>
-        db.Registrations.Where(row => row.CampaignId == campaignId && row.Status == "WAITLISTED" && row.AvailableDatesJson != null)
+        db.Registrations.Where(row => row.CampaignId == campaignId && row.AvailableDatesJson != null &&
+            (row.Status == "WAITLISTED" || row.Status == "UNDER_REVIEW" &&
+                row.ReviewNote == "Thiếu ngày sinh để tự xét duyệt."))
             .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).Take(200)
             .Include(row => row.GroupAssignments).Include(row => row.GroupPreferences).AsSplitQuery().ToArrayAsync(ct);
 

@@ -7,6 +7,7 @@ public sealed class SubmitVolunteerRegistrationRequest
     [Required] public Guid CampaignId { get; set; }
     [Required, MaxLength(20)] public Guid[] GroupIds { get; set; } = [];
     [MaxLength(366)] public DateOnly[]? AvailableDates { get; set; }
+    public bool AutoAssign { get; set; }
     [Required, StringLength(200, MinimumLength = 2)] public string FullName { get; set; } = "";
     [Required, EmailAddress, MaxLength(320)] public string Email { get; set; } = "";
     [Required, RegularExpression(@"^\+?[0-9 ()-]{8,30}$")] public string PhoneNumber { get; set; } = "";
@@ -93,4 +94,5 @@ public sealed record CampaignVolunteerOpeningActivity(Guid Id, string Title, Tim
 
 public sealed record CampaignVolunteerOpeningGroup(Guid Id, string Name, string CategoryId, string Category,
     int Target, Guid? DayId, DateOnly? Date, string? DayTitle, Guid? ActivityId, string? ActivityTitle,
-    Guid? TeamId, string? TeamName, string? TeamLeaderName, string Notes, bool IsPriority = false, bool RequiresReview = false);
+    Guid? TeamId, string? TeamName, string? TeamLeaderName, string Notes, bool IsPriority = false, bool RequiresReview = false,
+    Guid[]? ActivityIds = null);

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/shared/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -20,6 +22,7 @@ const tones = { BLOCK: "danger", WARNING: "warning", PASS: "positive" } as const
 const order = ["BLOCK", "WARNING", "PASS"] as const;
 
 export default function CampaignReadinessScreen() {
+  const { t } = useLocale();
   const { id, campaignId } = useParams<{ id: string; campaignId: string }>();
   const path = `/api/launch/campaigns/${campaignId}`;
   const detail = `/organizations/${id}/manage/campaigns/${campaignId}`;
@@ -43,7 +46,7 @@ export default function CampaignReadinessScreen() {
 
   async function action(section?: string) {
     if (!view || loading || busy) return;
-    if (!section && !window.confirm("Bạn muốn ghi mốc bắt đầu cho chương trình này?")) return;
+    if (!section && !window.confirm(t("Bạn muốn ghi mốc bắt đầu cho chương trình này?"))) return;
     setBusy(true);
     setError("");
     try {

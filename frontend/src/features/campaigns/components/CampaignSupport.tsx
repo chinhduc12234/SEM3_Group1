@@ -43,13 +43,13 @@ export default function CampaignSupport({
               {details.expenses.map((expense, index) => (
                 <article className={styles.publicCard} key={`${expense.name}-${index}`}>
                   <h3>
-                    Khoản chi {index + 1}: {expense.name || "—"}
+                    Khoản chi {index + 1}: <span data-public-translation="">{expense.name || "—"}</span>
                   </h3>
                   <p>
                     <strong>Số tiền dự kiến:</strong> {amount(expense.amount)} VNĐ
                   </p>
                   <p>
-                    <strong>Mục đích sử dụng:</strong> {expense.description || "—"}
+                    <strong>Mục đích sử dụng:</strong> <span data-public-translation="">{expense.description || "—"}</span>
                   </p>
                 </article>
               ))}
@@ -89,7 +89,7 @@ export default function CampaignSupport({
               <dl className={`${styles.publicGrid} ${styles.publicGridCompact}`}>
                 <div>
                   <dt>Hiện vật cần quyên góp</dt>
-                  <dd>{details.goods?.description || "—"}</dd>
+                  <dd data-public-translation="">{details.goods?.description || "—"}</dd>
                 </div>
                 <div>
                   <dt>Số lượng mục tiêu</dt>
@@ -105,7 +105,7 @@ export default function CampaignSupport({
           {details.transparencyCommitment && (
             <div className={styles.publicCard}>
               <h3>Cam kết minh bạch thu chi</h3>
-              <p className={styles.preserveLines}>{details.transparencyCommitment}</p>
+              <p className={styles.preserveLines} data-public-translation="">{details.transparencyCommitment}</p>
             </div>
           )}
         </section>
@@ -124,17 +124,17 @@ export default function CampaignSupport({
             </p>
             {details.volunteers?.health && (
               <p>
-                <strong>Yêu cầu sức khỏe:</strong> {details.volunteers.health}
+                <strong>Yêu cầu sức khỏe:</strong> <span data-public-translation="">{details.volunteers.health}</span>
               </p>
             )}
             {details.volunteers?.skills && (
               <p>
-                <strong>Kỹ năng cần có:</strong> {details.volunteers.skills}
+                <strong>Kỹ năng cần có:</strong> <span data-public-translation="">{details.volunteers.skills}</span>
               </p>
             )}
             {details.volunteers?.description && (
               <p>
-                <strong>Mô tả công việc:</strong> {details.volunteers.description}
+                <strong>Mô tả công việc:</strong> <span data-public-translation="">{details.volunteers.description}</span>
               </p>
             )}
             {documents.map((document) => (

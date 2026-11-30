@@ -79,8 +79,7 @@ public sealed partial class CampaignApplication
     {
         var day = operations.Days.Single(item => item.Id == change.Before.DayId);
         var slot = day.Activities.Single(item => item.Id == change.Before.ActivityId);
-        var groupIds = (operations.VolunteerGroups ?? []).Where(group => group.DayId == day.Id &&
-            (group.ActivityId is null || group.ActivityId == slot.Id)).Select(group => group.Id).ToArray();
+        var groupIds = (operations.VolunteerGroups ?? []).Where(group => group.CoversActivity(day.Id, slot.Id)).Select(group => group.Id).ToArray();
         Guid[] volunteers = [];
         if (groupIds.Length > 0)
         {

@@ -44,7 +44,7 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
     const form = new FormData(e.currentTarget);
     if (!register) loginFormHeight.current = e.currentTarget.offsetHeight;
     if (register && form.get("password") !== form.get("confirm")) {
-      setMessage(t("Mật khẩu xác nhận chưa khớp."));
+      setMessage("Mật khẩu xác nhận chưa khớp.");
       return;
     }
     submitting.current = true;
@@ -201,7 +201,7 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
                 )}
                 {message && (
                   <p className={authStyles.formMessage} role="alert">
-                    {message}
+                    {t(message)}
                   </p>
                 )}
                 <button

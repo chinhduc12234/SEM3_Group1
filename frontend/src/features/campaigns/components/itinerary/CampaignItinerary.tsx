@@ -29,14 +29,14 @@ export default function CampaignItinerary({
                   <header>
                     <span className={styles.dayLabel}>Ngày {dayIndex + 1}</span>
                     <div>
-                      <h3>{schedule.title || `Lịch biểu ${dayIndex + 1}`}</h3>
+                      <h3 data-public-translation={schedule.title ? "" : undefined}>{schedule.title || `Lịch biểu ${dayIndex + 1}`}</h3>
                       <p>
                         {[date(schedule.date), schedule.location || province].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </header>
                   {schedule.description && (
-                    <p className={styles.scheduleDescription}>{schedule.description}</p>
+                    <p className={styles.scheduleDescription} data-public-translation="">{schedule.description}</p>
                   )}
                   <div className={styles.activities}>
                     <h4>Hoạt động trong lịch biểu</h4>
@@ -47,7 +47,7 @@ export default function CampaignItinerary({
                             {activity.start || "—"} – {activity.end || "—"}
                           </div>
                           <div>
-                            <h4>{activity.title || `Hoạt động ${activityIndex + 1}`}</h4>
+                            <h4 data-public-translation={activity.title ? "" : undefined}>{activity.title || `Hoạt động ${activityIndex + 1}`}</h4>
                             {activity.detail && <p>{activity.detail}</p>}
                             {(activity.ward || province || activity.address) && <p className={styles.activityPlace}>
                               <strong>Địa điểm:</strong>{" "}
@@ -70,7 +70,7 @@ export default function CampaignItinerary({
           <h2>Bản đồ lịch trình</h2>
           {stops.length ? (
             <div className={styles.routeMapWrap}>
-              <CampaignRouteMap province={province} stops={stops} autoShow />
+              <CampaignRouteMap province={province} stops={stops} autoShow isPublic />
             </div>
           ) : (
             <p className={styles.state}>Chưa có xã/phường của hoạt động để đánh dấu trên bản đồ.</p>

@@ -8,6 +8,7 @@
     "@grpc/grpc-js": "1.14.7"
   },
   "scripts": {
+    "check:i18n": "node scripts/collect-ui-copy.cjs --check",
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0"

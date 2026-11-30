@@ -17,8 +17,16 @@ public sealed partial class VolunteerRegistrationService
         var now = DateTimeOffset.UtcNow;
         return new(campaignId, await repository.CountSubmitted(campaignId, ct), openings.Groups.Select(group =>
             new VolunteerGroupAvailability(group.Id, assigned.GetValueOrDefault(group.Id), confirmed.GetValueOrDefault(group.Id),
-                group.Target, Deadline(group, openings, now) > now)).ToArray());
+                group.Target, HasOpenSpot(group, openings, assigned, now))).ToArray());
     }
+
+    private static bool HasOpenSpot(CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings,
+        Dictionary<Guid, int> counts, DateTimeOffset now) =>
+        counts.GetValueOrDefault(group.Id) < group.Target && Deadline(group, openings, now) > now;
+
+    private static bool CanAutoApprove(VolunteerRegistration row, CampaignVolunteerOpeningGroup group) =>
+        !group.RequiresReview && group.CategoryId != "SAFETY" &&
+        (row.DateOfBirth is null || group.Date is DateOnly date && row.DateOfBirth.Value.AddYears(18) <= date);
 
     public async Task<VolunteerRegistrationMine[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct) =>
         (await repository.Mine(userId, page, campaignId, ct)).Select(MineView).ToArray();
@@ -95,16 +103,17 @@ public sealed partial class VolunteerRegistrationService
         var openings = await campaignOpenings.Get(campaignId, ct);
         await using var gate = await repository.LockCampaign(campaignId, ct);
         var now = DateTimeOffset.UtcNow;
-        var rows = await repository.ExpiredOffers(campaignId, now, ct);
+        var rows = await repository.UnconfirmedAssignments(campaignId, ct);
         foreach (var row in rows)
         {
-            foreach (var offer in row.GroupAssignments.Where(offer => offer.Status == "ACTIVE" &&
-                offer.ConfirmedAt is null && offer.ConfirmBy <= now)) offer.Status = "REMOVED";
-            if (!row.GroupAssignments.Any(offer => offer.Status == "ACTIVE")) row.Status = "WITHDRAWN";
+            foreach (var offer in row.GroupAssignments.Where(offer => offer.Status == "ACTIVE" && offer.ConfirmedAt is null))
+            {
+                offer.ConfirmBy = null;
+                offer.ConfirmedAt = offer.AssignedAt;
+            }
             row.UpdatedAt = now;
-            Notify(row, now, "EXPIRED");
         }
-        if (rows.Length > 0) await SaveAndPromote(openings, now, ct);
+        if (rows.Length > 0 || openings is not null) await SaveAndPromote(openings, now, ct);
     }
 
     private async Task SaveAndPromote(CampaignVolunteerOpenings? openings, DateTimeOffset now, CancellationToken ct)
@@ -132,33 +141,35 @@ public sealed partial class VolunteerRegistrationService
     private void PlaceAutomatic(VolunteerRegistration row, CampaignVolunteerOpenings openings, Dictionary<Guid, int> counts, DateTimeOffset now)
     {
         var dates = Dates(row) ?? [];
-        var compatible = openings.Groups.Where(group => group.Date is DateOnly day && dates.Contains(day) &&
+        var compatible = openings.Groups.Where(group => FitsAvailableDates(group, openings, dates) &&
             Deadline(group, openings, now) > now).ToArray();
-        var eligible = compatible.Where(group => !group.RequiresReview && group.CategoryId != "SAFETY" &&
-            row.DateOfBirth is DateOnly birth && group.Date is DateOnly date && birth.AddYears(18) <= date).ToArray();
-        var chosen = eligible.Where(group => counts.GetValueOrDefault(group.Id) < group.Target)
-            .OrderByDescending(group => group.IsPriority).ThenBy(group => (decimal)counts.GetValueOrDefault(group.Id) / group.Target)
-            .ThenBy(group => row.GroupPreferences.FirstOrDefault(item => item.GroupId == group.Id)?.PreferenceRank ?? short.MaxValue)
-            .ThenBy(group => group.Date).ThenBy(group => group.Id).FirstOrDefault();
+        var eligible = compatible.Where(group => CanAutoApprove(row, group)).ToArray();
+        var chosen = eligible.FirstOrDefault(group => counts.GetValueOrDefault(group.Id) < group.Target);
         if (chosen is not null)
         {
-            Offer(row, chosen, openings, now, Guid.Empty);
-            row.ReviewedAt = now;
-            row.ReviewNote = "Hệ thống xếp ca theo lịch phù hợp và chỉ tiêu còn trống.";
-            row.Status = "APPROVED";
-            row.UpdatedAt = now;
+            ApproveAutomatic(row, chosen, openings, now);
             counts[chosen.Id] = counts.GetValueOrDefault(chosen.Id) + 1;
-            Notify(row, now, "OFFERED");
             return;
         }
         var status = eligible.Length == 0 ? "UNDER_REVIEW" : "WAITLISTED";
         if (status == row.Status) return;
         row.Status = status;
         row.UpdatedAt = now;
-        row.ReviewNote = status == "WAITLISTED" ? "Các nhóm phù hợp đã đủ suất." : row.DateOfBirth is null
-            ? "Thiếu ngày sinh để tự xét duyệt." : "Ca phù hợp cần kiểm tra tuổi, kỹ năng hoặc lịch tham gia.";
+        row.ReviewNote = status == "WAITLISTED" ? "Các nhóm phù hợp đã đủ suất." :
+            "Ca phù hợp cần kiểm tra tuổi, kỹ năng hoặc lịch tham gia.";
         if (status == "UNDER_REVIEW") Notify(row, now, status, manager: true);
         Notify(row, now, status);
+    }
+
+    private void ApproveAutomatic(VolunteerRegistration row, CampaignVolunteerOpeningGroup group,
+        CampaignVolunteerOpenings openings, DateTimeOffset now)
+    {
+        Offer(row, group, openings, now, Guid.Empty);
+        row.ReviewedAt = now;
+        row.ReviewNote = "Hồ sơ được duyệt tự động và đã được xếp vào nhóm.";
+        row.Status = "APPROVED";
+        row.UpdatedAt = now;
+        Notify(row, now, "OFFERED");
     }
 
     private void Offer(VolunteerRegistration row, CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings,
@@ -174,8 +185,8 @@ public sealed partial class VolunteerRegistrationService
         offer.Status = "ACTIVE";
         offer.AssignedBy = actor;
         offer.AssignedAt = now;
-        offer.ConfirmBy = Deadline(group, openings, now);
-        offer.ConfirmedAt = null;
+        offer.ConfirmBy = null;
+        offer.ConfirmedAt = now;
     }
 
     private static DateTimeOffset Deadline(CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings, DateTimeOffset now)
@@ -190,17 +201,30 @@ public sealed partial class VolunteerRegistrationService
         return begins < now.AddHours(48) ? begins : now.AddHours(48);
     }
 
+    private static bool FitsAvailableDates(CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings, DateOnly[] dates) =>
+        group.ActivityIds is { Length: > 0 } ids
+            ? openings.Days.Where(day => day.Activities.Any(activity => ids.Contains(activity.Id)))
+                .All(day => day.Date is DateOnly date && dates.Contains(date))
+            : group.Date is DateOnly date && dates.Contains(date);
+
     private static bool IsOverlapping(CampaignVolunteerOpeningGroup group, List<CampaignVolunteerOpeningGroup> chosen, CampaignVolunteerOpenings openings)
     {
-        var day = openings.Days.FirstOrDefault(item => item.Id == group.DayId);
-        var activity = day?.Activities.FirstOrDefault(item => item.Id == group.ActivityId);
-        return chosen.Any(other =>
+        static IEnumerable<(Guid DayId, TimeOnly? Start, TimeOnly? End)> Slots(
+            CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings)
         {
-            if (other.Date != group.Date) return false;
-            var slot = day?.Activities.FirstOrDefault(item => item.Id == other.ActivityId);
-            return activity is null || slot is null || activity.Start is null || activity.End is null ||
-                slot.Start is null || slot.End is null || activity.Start < slot.End && slot.Start < activity.End;
-        });
+            if (group.ActivityIds is { Length: > 0 } ids)
+                return openings.Days.SelectMany(day => day.Activities.Where(activity => ids.Contains(activity.Id))
+                    .Select(activity => (day.Id, activity.Start, activity.End)));
+            if (group.DayId is not Guid dayId) return [];
+            var slot = openings.Days.FirstOrDefault(day => day.Id == dayId)?.Activities
+                .FirstOrDefault(activity => activity.Id == group.ActivityId);
+            return [(dayId, slot?.Start, slot?.End)];
+        }
+
+        var existing = chosen.SelectMany(other => Slots(other, openings)).ToArray();
+        return Slots(group, openings).Any(slot => existing.Any(other => slot.DayId == other.DayId &&
+            (slot.Start is null || slot.End is null || other.Start is null || other.End is null ||
+                slot.Start < other.End && other.Start < slot.End)));
     }
 
     private async Task<VolunteerRegistration> FindMine(Guid userId, Guid id, CancellationToken ct)

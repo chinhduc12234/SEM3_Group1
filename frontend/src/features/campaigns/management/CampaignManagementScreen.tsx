@@ -8,9 +8,8 @@ import { ProcessSteps, StatusPill } from "@/shared/ui/StatusVisuals";
 import { useCampaignManagement } from "./hooks/useCampaignManagement";
 import CampaignList from "./components/CampaignList";
 import OwnerReviewPanel from "./review/OwnerReviewPanel";
-import CampaignEditFields from "./components/CampaignEditFields";
+import PublishedCampaignEditDialog from "./components/PublishedCampaignEditDialog";
 import SubmittedCampaignDetails, { SubmittedCampaignBudget, SubmittedCampaignSchedule } from "./components/SubmittedCampaignDetails";
-import CampaignAttachments from "./components/CampaignAttachments";
 import CampaignWizard from "./CampaignWizard";
 import wizardStyles from "./CampaignWizard.module.css";
 import CampaignConceptDetails from "./components/CampaignConceptDetails";
@@ -68,10 +67,8 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
     finance,
     page,
     pageSize,
-    publishedEditable,
     router,
     rows,
-    save,
     search,
     selected,
     setCreating,
@@ -150,12 +147,12 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                 <span aria-hidden="true">＋</span> Tạo chiến dịch
               </button>}
             </header>}
-            {error && (
+            {error && !editingSelected && (
               <p className="notice error" role="alert">
                 {error}
               </p>
             )}
-            {message && (
+            {message && !editingSelected && (
               <p className="notice success" role="status">
                 {message}
               </p>
@@ -184,7 +181,8 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
             />}
           </>
         )}
-        {(creating || editingSelected || ((campaignId || createPage) && selected)) && (
+        {selected && editingSelected && <PublishedCampaignEditDialog key={selected.id} model={model} selected={selected} />}
+        {(creating || ((campaignId || createPage) && selected)) && (
           <div
             className={creating && !createPage ? managementStyles.campaignOverlay : undefined}
             onKeyDown={(e) => {
@@ -286,11 +284,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                   planning={["PLANNING", "PENDING_FINAL_REVIEW", "FINAL_APPROVED", "FINAL_REJECTED", "PUBLISHED"].includes(selected.status)} /> :
                   <SubmittedCampaignBudget selected={selected} submittedDetails={submittedDetails} />
               )}
-              {publishedEditable && editingSelected && showInformation && (
-                <p className="notice">
-                  Chiến dịch đã được duyệt: được sửa tên và mô tả; các thông tin quan trọng đã khóa.
-                </p>
-              )}
               {creating && (
                 <CampaignWizard
                   organizationId={id}
@@ -299,25 +292,13 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                   onSaved={finishDraft}
                 />
               )}
-              {editingSelected && showInformation && (
-                <form onSubmit={(e) => void save(e)}>
-                  <fieldset className={managementStyles.conceptForm} disabled={busy || !publishedEditable}>
-                    <CampaignEditFields
-                      busy={busy}
-                      publishedEditable={publishedEditable}
-                      selected={selected}
-                      setEditingSelected={setEditingSelected}
-                    />
-                  </fieldset>
-                </form>
-              )}
-              {showInformation && !creating && selected?.concept && !editingSelected && (
+              {showInformation && !creating && selected?.concept && (
                 <CampaignConceptDetails
                   campaign={selected}
                   mediaPreviews={mediaPreviews}
                 />
               )}
-              {showInformation && !creating && selected && !selected.concept && !editingSelected && (
+              {showInformation && !creating && selected && !selected.concept && (
                 <SubmittedCampaignDetails
                   action={action}
                   busy={busy}
@@ -334,17 +315,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                   <Link className="button" href={`${campaignsPath}/${selected.id}`}>Xem chi tiết</Link>
                   <Link className="button secondary" href={campaignsPath}>Về danh sách chiến dịch và sự kiện</Link>
                 </div>
-              )}
-              {selected && editingSelected && showInformation && (
-                <CampaignAttachments
-                  action={action}
-                  busy={busy}
-                  mediaPreviews={mediaPreviews}
-                  publishedEditable={publishedEditable}
-                  selected={selected}
-                  setMessage={setMessage}
-                  setSelected={setSelected}
-                />
               )}
             </section>
           </div>

@@ -96,11 +96,13 @@ export default function CampaignRouteMap({
   stops,
   province,
   autoShow = true,
+  isPublic = false,
   onPick,
 }: {
   stops: RouteStop[];
   province: string;
   autoShow?: boolean;
+  isPublic?: boolean;
   onPick?: (pin: NonNullable<RouteStop["pin"]>) => void;
 }) {
   const mapRef = useRef<HTMLDivElement>(null),
@@ -111,7 +113,7 @@ export default function CampaignRouteMap({
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
   const editable = !!onPick;
-  const stopKey = JSON.stringify({ stops, province, editable });
+  const stopKey = JSON.stringify({ stops, province, editable, isPublic });
   const label = (stop: RouteStop) => stop.title
     ? `Ngày ${stop.day} · ${stop.title}`
     : `Ngày ${stop.day} · Hoạt động ${stop.activity}`;
@@ -194,13 +196,23 @@ export default function CampaignRouteMap({
           const content = document.createElement("div");
           items.forEach((stop) => {
             const line = document.createElement("div");
-            line.textContent = [label(stop), stop.date, stop.detail || stop.ward, stop.start, ...(stop.schedule ?? [])].filter(Boolean).join("\n");
-            line.style.whiteSpace = "pre-line";
+            for (const text of [label(stop), stop.date, stop.detail || stop.ward, stop.start, ...(stop.schedule ?? [])].filter(Boolean)) {
+              const row = document.createElement("div");
+              row.textContent = text;
+              if (isPublic) row.setAttribute("data-public-translation", "");
+              line.appendChild(row);
+            }
             content.appendChild(line);
           });
           marker.bindPopup(content);
           const tooltip = document.createElement("span");
-          tooltip.textContent = items.map(label).join(", ");
+          for (const [index, stop] of items.entries()) {
+            if (index) tooltip.append(", ");
+            const title = document.createElement("span");
+            title.textContent = label(stop);
+            if (isPublic) title.setAttribute("data-public-translation", "");
+            tooltip.appendChild(title);
+          }
           marker.bindTooltip(tooltip, { direction: "top" });
         });
         if (points.length) map.fitBounds(
@@ -232,13 +244,13 @@ export default function CampaignRouteMap({
         {!editable && <ol className={routeMapStyles.routeStops}>
           {stops.map((stop, i) => (
             <li key={i}>
-              <strong>
+              <strong data-public-translation={isPublic ? "" : undefined}>
                 {label(stop)}{!stop.title && `: ${stop.ward}, ${stop.province || province}`}
               </strong>
-              <small>
+              <small data-public-translation={isPublic ? "" : undefined}>
                 {[stop.date, stop.start, stop.detail].filter(Boolean).join(" · ")}
               </small>
-              {stop.schedule?.map((entry, index) => <small key={index}>{entry}</small>)}
+              {stop.schedule?.map((entry, index) => <small key={index} data-public-translation={isPublic ? "" : undefined}>{entry}</small>)}
             </li>
           ))}
         </ol>}

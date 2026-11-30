@@ -92,7 +92,7 @@ function ProposalForm({ id, onDone }: { id: string; onDone: () => Promise<void> 
                   >
                     {["NGO", "CHARITY", "FOUNDATION", "ASSOCIATION", "SOCIAL_ENTERPRISE"].map(
                       (x) => (
-                        <option key={x}>{x}</option>
+                        <option key={x} value={x}>{x}</option>
                       ),
                     )}
                   </select>
@@ -127,8 +127,8 @@ function ProposalForm({ id, onDone }: { id: string; onDone: () => Promise<void> 
                     value={profile.identityType}
                     onChange={(e) => setProfile({ ...profile, identityType: e.target.value })}
                   >
-                    <option>CCCD</option>
-                    <option>PASSPORT</option>
+                    <option value="CCCD">CCCD</option>
+                    <option value="PASSPORT">PASSPORT</option>
                   </select>
                 </label>
                 <label>

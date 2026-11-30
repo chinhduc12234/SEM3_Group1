@@ -124,8 +124,11 @@ export default function CampaignOperationsOverview({ campaign, loadMapOnDemand =
             <summary>{group.name} · {group.volunteerCount} người</summary>
             <p>{categoryNames.get(group.categoryId)}</p>
             <p><strong>Đội phụ trách</strong> · {group.teamId && teamNames.get(group.teamId) || "Chưa chỉ định"}</p>
+            {group.activityIds ? <ul>{days.flatMap((day) => day.activities
+              .filter((activity) => group.activityIds?.includes(activity.id))
+              .map((activity) => <li key={activity.id}>{dayNames.get(day.id)} · {activity.title}</li>))}</ul> : <>
             <p><strong>Ngày triển khai</strong> · {group.dayId && dayNames.get(group.dayId) || "Dùng chung"}</p>
-            {group.activityId && <p><strong>Hoạt động</strong> · {activityNames.get(group.activityId)}</p>}
+            {group.activityId && <p><strong>Hoạt động</strong> · {activityNames.get(group.activityId)}</p>}</> }
             {group.notes && <p><strong>Ghi chú</strong> · {group.notes}</p>}
           </details>)}
         </OverviewSection>

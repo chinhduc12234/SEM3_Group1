@@ -11,7 +11,7 @@ const accountLinks = [
   ["/account", "Hồ sơ cá nhân", "◉", "Tài khoản"],
   ["/account/security", "Bảo mật", "◇", "An toàn tài khoản"],
   ["/account/payments", "Ủng hộ của tôi", "₫", "Tiền & hiện vật"],
-  ["/account/participation", "Hồ sơ tham gia", "▤", "Tình nguyện & nhiệm vụ"],
+  ["/account/participation", "Hồ sơ tham gia", "▤", "Lịch tình nguyện"],
   ["/account/history", "Lịch sử tham gia", "◷", "Chiến dịch đã tham gia"],
 ] as const;
 

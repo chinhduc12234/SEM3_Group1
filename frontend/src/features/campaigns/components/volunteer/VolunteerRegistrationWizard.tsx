@@ -12,18 +12,23 @@ import styles from "./VolunteerRegistrationWizard.module.css";
 
 type OpeningGroup = {
   id: string; name: string; category: string; target: number; date: string | null;
-  dayTitle: string | null; activityTitle: string | null; teamName: string | null; notes: string;
+  dayTitle: string | null; activityTitle: string | null; teamName: string | null; teamLeaderName: string | null; notes: string;
+  activityIds?: string[] | null;
 };
-type Openings = { campaignId: string; days: { id: string; date: string | null; title: string }[]; groups: OpeningGroup[] };
+type Openings = {
+  days: { id: string; date: string | null; title: string; location: string;
+    activities: { id: string; title: string; start: string | null; end: string | null; location: string }[] }[];
+  groups: OpeningGroup[];
+};
 type Availability = { submittedCount: number; groups: { groupId: string; assigned: number; confirmed: number; canRegister: boolean }[] };
 type VolunteerForm = {
   fullName: string; email: string; phoneNumber: string; dateOfBirth: string; occupation: string;
   healthNote: string; skills: string; experience: string; motivation: string;
-  emergencyContactName: string; emergencyContactPhone: string; groupIds: string[];
+  emergencyContactName: string; emergencyContactPhone: string;
 };
 const emptyForm: VolunteerForm = {
   fullName: "", email: "", phoneNumber: "", dateOfBirth: "", occupation: "", healthNote: "",
-  skills: "", experience: "", motivation: "", emergencyContactName: "", emergencyContactPhone: "", groupIds: [],
+  skills: "", experience: "", motivation: "", emergencyContactName: "", emergencyContactPhone: "",
 };
 const phoneFields = {
   phoneNumber: { label: "Số điện thoại", id: "volunteer-phone" },
@@ -51,7 +56,6 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
   const [step, setStep] = useState<1 | 2>(1);
   const [openings, setOpenings] = useState<Openings>();
   const [availability, setAvailability] = useState<Availability>();
-  const [dates, setDates] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [password, setPassword] = useState("");
@@ -109,7 +113,8 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
       .then((value) => { if (!controller.signal.aborted) setOpenings(value); })
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     api<Availability>(`/api/volunteers/campaigns/${campaign.id}/availability`, { signal: controller.signal })
-      .then((result) => { if (!controller.signal.aborted) setAvailability(result); }).catch(() => undefined);
+      .then((result) => { if (!controller.signal.aborted) setAvailability(result); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
   }, [campaign.id, loadAttempt]);
 
@@ -124,17 +129,12 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function toggleGroup(groupId: string) {
-    update("groupIds", form.groupIds.includes(groupId)
-      ? form.groupIds.filter((id) => id !== groupId) : [...form.groupIds, groupId]);
-  }
-
   async function submitApplication(account: Account) {
     return api<{ id: string }>("/api/volunteers/registrations", {
       method: "POST",
       body: JSON.stringify({
         campaignId: campaign.id,
-        groupIds: form.groupIds,
+        autoAssign: true,
         fullName: account.fullName,
         email: account.email,
         phoneNumber: form.phoneNumber,
@@ -146,7 +146,6 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
         motivation: form.motivation,
         emergencyContactName: form.emergencyContactName,
         emergencyContactPhone: form.emergencyContactPhone,
-        availableDates: dates,
         agreedToTerms: agreed,
       }),
     });
@@ -154,14 +153,9 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
 
   async function finish(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!openings || busy) return;
+    if (!openings || !canRegister || busy) return;
     setError("");
     setSubmitPhoneIssue(undefined);
-    if (dates.length === 0) {
-      setError("Hãy chọn ít nhất một ngày bạn có thể tham gia.");
-      changeStep(1);
-      return;
-    }
     const invalidPhone = invalidPhoneField(form);
     if (invalidPhone) {
       showPhoneIssue(invalidPhone);
@@ -196,6 +190,9 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
       const message = (failure as Error).message;
       const rejectedPhone = /\bEmergencyContactPhone\b/i.test(message) ? "emergencyContactPhone"
         : /\bPhoneNumber\b/i.test(message) ? "phoneNumber" : undefined;
+      if (failure instanceof ApiError && failure.status === 409) {
+        setLoadAttempt((value) => value + 1);
+      }
       setSubmitPhoneIssue(rejectedPhone);
       setError(rejectedPhone ? `${phoneFields[rejectedPhone].label} chưa đúng định dạng. ${phoneHint}` : message);
       setFocusId("volunteer-submit-error");
@@ -206,13 +203,8 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
     }
   }
 
-  const datesOpen = availability && new Set(openings?.groups.filter((group) => availability.groups.some((item) =>
-    item.groupId === group.id && item.canRegister)).map((group) => group.date));
-  const openDays = openings?.days.filter((day): day is typeof day & { date: string } =>
-    Boolean(day.date && (!datesOpen || datesOpen.has(day.date))));
-  const selectedGroups = openings?.groups.filter((group) => form.groupIds.includes(group.id)) ?? [];
+  const canRegister = availability?.groups.some((group) => group.canRegister) ?? false;
   const optionalAnswers: [string, string][] = [
-    ["Ngày sinh", form.dateOfBirth && formatCampaignDate(form.dateOfBirth)],
     ["Nghề nghiệp", form.occupation],
     ["Kỹ năng", form.skills],
     ["Kinh nghiệm", form.experience],
@@ -233,14 +225,14 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
         <h2 id="volunteer-form-title" tabIndex={step === 2 ? -1 : undefined}>
           {alreadySubmitted ? "Bạn đã gửi hồ sơ" : submission === "sent" ? "Đã gửi hồ sơ tình nguyện" : step === 2 ? "Kiểm tra hồ sơ" : "Đăng ký tình nguyện"}
         </h2>
-        {!submission && <p>{step === 2 ? "Rà soát lịch đã chọn và thông tin ban tổ chức sẽ dùng để liên hệ với bạn."
-          : "Chọn ngày bạn có thể tham gia và gửi hồ sơ để được xếp ca phù hợp."}</p>}
+        {!submission && <p>{step === 2 ? "Kiểm tra thông tin trước khi gửi hồ sơ."
+          : "Xem lịch trình hoạt động và gửi hồ sơ. Hệ thống phân nhóm theo thứ tự đến khi đủ chỗ."}</p>}
       </header>
 
       {alreadySubmitted ? (
         <div className={`${styles.success} ${styles.existingNotice}`}>
           <span className={styles.successMark} aria-hidden="true">i</span>
-          <p role="status">Tài khoản của bạn đã có hồ sơ cho chiến dịch này. Mở mục Hồ sơ tham gia để xem trạng thái và thông tin xếp ca.</p>
+          <p role="status">Tài khoản của bạn đã có hồ sơ cho chiến dịch này. Mở mục Hồ sơ tham gia để xem trạng thái và lịch của nhóm.</p>
           <div className={styles.actions}>
             <Link href={profileHref} className={styles.primaryButton}>Mở Hồ sơ tham gia</Link>
           </div>
@@ -248,8 +240,8 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
       ) : submission === "sent" ? (
         <div className={styles.success} role="status">
           <span className={styles.successMark} aria-hidden="true">✓</span>
-          <div><h3>Theo dõi kết quả xếp ca</h3>
-            <p>Khi được xếp ca, bạn có thể xem lịch và xác nhận tham gia trong hồ sơ này.</p></div>
+          <div><h3>Xem hồ sơ và lịch của nhóm</h3>
+            <p>Khi hồ sơ được duyệt, lịch hoạt động của nhóm sẽ hiện trong hồ sơ.</p></div>
           <div className={styles.actions}>
             <Link href={profileHref} className={styles.primaryButton}>Xem hồ sơ đã gửi</Link>
             <button type="button" className={styles.secondaryButton} onClick={onDonate}>Ủng hộ chiến dịch</button>
@@ -259,7 +251,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
         <>
           <ol className={styles.steps} aria-label="Tiến độ đăng ký">
             <li data-complete={step === 2} aria-current={step === 1 ? "step" : undefined}>
-              <span aria-hidden="true">{step === 2 ? "✓" : "1"}</span> Lịch và hồ sơ
+              <span aria-hidden="true">{step === 2 ? "✓" : "1"}</span> Hồ sơ
             </li>
             <li aria-current={step === 2 ? "step" : undefined}>
               <span aria-hidden="true">2</span> Xác nhận và gửi
@@ -269,7 +261,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
           {error && step === 1 && (
             <div className={styles.feedback} data-error>
               <p role="alert">{error}</p>
-              {!openings && (
+              {(!openings || !availability) && (
                 <button type="button" className={styles.secondaryButton} onClick={() => {
                   setError("");
                   setLoadAttempt((value) => value + 1);
@@ -277,14 +269,34 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
               )}
             </div>
           )}
-          {!openings && !error && <p role="status" className={styles.feedback}>Đang tải lịch và nhóm tình nguyện…</p>}
-          {openDays?.length === 0 && step === 1 && (
-            <p role="status" className={styles.feedback}>
-              {datesOpen?.size === 0 ? "Các ca của chiến dịch đã đóng đăng ký." : "Chiến dịch hiện chưa có ngày tuyển tình nguyện."}
-            </p>
+          {(!openings || !availability) && !error && <p role="status" className={styles.feedback}>Đang tải lịch và nhóm tình nguyện…</p>}
+          {openings && step === 1 && (
+            <section className={styles.schedule} aria-labelledby="volunteer-dates-title">
+              <h3 id="volunteer-dates-title" tabIndex={-1}>Lịch trình hoạt động</h3>
+              <ul className={styles.dateList}>
+                {openings.days.map((day) => (
+                  <li className={styles.dateOption} key={day.id}>
+                    {day.date && <time dateTime={day.date}>{formatCampaignDate(day.date)}</time>}
+                    {day.title && <strong data-public-translation="">{day.title}</strong>}
+                    {day.location && <small data-public-translation="">{day.location}</small>}
+                    {day.activities.length > 0 && <ul>
+                      {day.activities.map((activity) => <li key={activity.id}>
+                        <strong data-public-translation="">{activity.title}</strong>
+                        <small>{[activity.start?.slice(0, 5), activity.end?.slice(0, 5)].filter(Boolean).join(" – ")}</small>
+                        {activity.location && activity.location !== day.location &&
+                          <small data-public-translation="">{activity.location}</small>}
+                      </li>)}
+                    </ul>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {availability && !canRegister && step === 1 && (
+            <p role="status" className={styles.feedback}>Các nhóm tình nguyện đã đủ chỗ hoặc đã đóng đăng ký.</p>
           )}
 
-          {openDays && openDays.length > 0 && step === 1 && (
+          {openings && canRegister && step === 1 && (
             <form onSubmit={(event) => {
               event.preventDefault();
               setError("");
@@ -296,24 +308,6 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
               changeStep(2);
             }}>
               <div className={styles.formBody}>
-                <section className={styles.formSection} aria-labelledby="volunteer-dates-title">
-                  <h3 id="volunteer-dates-title" tabIndex={-1}>Lịch tham gia</h3>
-                  <p id="volunteer-dates-hint" className={styles.hint}>Chọn ít nhất một ngày bạn có thể tham gia.</p>
-                  <fieldset className={styles.dateList} aria-labelledby="volunteer-dates-title" aria-describedby="volunteer-dates-hint">
-                    {openDays.map((day) => (
-                      <label className={styles.dateOption} key={day.id}>
-                        <input type="checkbox" checked={dates.includes(day.date)} onChange={(event) => {
-                          setDates((current) => event.target.checked ? [...current, day.date] : current.filter((item) => item !== day.date));
-                        }} />
-                        <span>
-                          <time dateTime={day.date}>{formatCampaignDate(day.date)}</time>
-                          {day.title && <small>{day.title}</small>}
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                </section>
-
                 <section className={styles.formSection} aria-labelledby="volunteer-contact-title">
                   <h3 id="volunteer-contact-title" tabIndex={-1}>Thông tin liên hệ</h3>
                   <p className={styles.hint}>{user ? "Họ tên và email được lấy từ tài khoản của bạn." : "Điền thông tin để ban tổ chức có thể liên hệ với bạn."}</p>
@@ -322,6 +316,8 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                       value={form.fullName} readOnly={!!user} onChange={(event) => update("fullName", event.target.value)} /></label>
                     <label>Email<input required type="email" maxLength={320} autoComplete="email"
                       value={form.email} readOnly={!!user} onChange={(event) => update("email", event.target.value)} /></label>
+                    <label>Ngày sinh<input type="date" autoComplete="bday" value={form.dateOfBirth}
+                      onChange={(event) => update("dateOfBirth", event.target.value)} /></label>
                     <div className={styles.phoneField}>
                       <label>{phoneFields.phoneNumber.label}<input id={phoneFields.phoneNumber.id} required type="tel" maxLength={30}
                         autoComplete="tel" placeholder="0912 345 678" value={form.phoneNumber}
@@ -336,50 +332,55 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                 {openings && openings.groups.length > 0 && (
                   <section className={styles.formSection} aria-labelledby="volunteer-groups-title">
                     <h3 id="volunteer-groups-title">Nhóm tình nguyện</h3>
-                    <p className={styles.hint}>Bạn có thể chọn nhóm mình quan tâm. Mục này không bắt buộc.</p>
+                    <p className={styles.hint}>Khi một nhóm đủ chỗ, hệ thống chuyển sang nhóm tiếp theo.</p>
                     {availability && (
                       <div className={styles.recruitmentInfo}>
                         <p><strong>{availability.submittedCount}</strong> người đã nộp hồ sơ</p>
                         <Legend items={[
-                          { label: "Đã xác nhận", tone: "positive" },
-                          { label: "Đã xếp, chờ xác nhận", tone: "info" },
+                          { label: "Đã xếp vào nhóm", tone: "positive" },
                           { label: "Còn trống", tone: "neutral" },
                         ]} />
                       </div>
                     )}
-                    <fieldset className={styles.groupList} aria-labelledby="volunteer-groups-title">
+                    <ol className={styles.groupList} aria-labelledby="volunteer-groups-title">
                       {openings.groups.map((group) => {
                         const counts = availability?.groups.find((item) => item.groupId === group.id);
-                        const queue = !!counts && counts.assigned >= group.target;
+                        const full = !!counts && counts.assigned >= group.target;
                         return (
-                          <div className={styles.groupOption} key={group.id}>
-                            <label className={styles.groupLabel}>
-                              <input type="checkbox" checked={form.groupIds.includes(group.id)}
-                                disabled={counts?.canRegister === false} onChange={() => toggleGroup(group.id)} />
+                          <li className={styles.groupOption} key={group.id}>
+                            <div className={styles.groupLabel}>
                               <span>
-                                <strong>{group.name}</strong>
+                                <strong data-public-translation="">{group.name}</strong>
                                 <small>{group.category} · Chỉ tiêu {group.target} người</small>
                               </span>
-                            </label>
+                            </div>
                             <div className={styles.groupDetails}>
                               {(group.dayTitle || group.activityTitle || group.teamName) && (
-                                <small>{[group.dayTitle, group.activityTitle, group.teamName && `Đội ${group.teamName}`].filter(Boolean).join(" · ")}</small>
+                                <small>{[!group.activityIds && group.dayTitle, !group.activityIds && group.activityTitle, group.teamName && `Đội ${group.teamName}`].filter(Boolean).join(" · ")}</small>
                               )}
-                              {group.notes && <small>{group.notes}</small>}
+                              {group.activityIds && <ul aria-label="Lịch hoạt động của nhóm">
+                                {openings.days.flatMap((day) => day.activities
+                                  .filter((activity) => group.activityIds?.includes(activity.id))
+                                  .map((activity) => <li key={activity.id}>
+                                    {day.date && formatCampaignDate(day.date)} · <span data-public-translation="">{activity.title}</span>
+                                  </li>))}
+                              </ul>}
+                              {group.teamLeaderName && <small>Phụ trách: {group.teamLeaderName}</small>}
+                              {group.notes && <small data-public-translation="">{group.notes}</small>}
                               {counts && (
                                 <div className={styles.capacity}>
-                                  <VolunteerCapacity target={group.target} assigned={counts.assigned} confirmed={counts.confirmed} />
-                                  <small>{counts.assigned} đã xếp · {counts.confirmed} đã xác nhận</small>
-                                  <StatusPill tone={!counts.canRegister ? "neutral" : queue ? "warning" : "positive"}>
-                                    {!counts.canRegister ? "Đã đóng" : queue ? "Danh sách chờ" : "Đang nhận hồ sơ"}
+                                  <VolunteerCapacity target={group.target} assigned={counts.assigned} />
+                                  <small>{counts.assigned}/{group.target} người đã vào nhóm</small>
+                                  <StatusPill tone={counts.canRegister ? "positive" : "neutral"}>
+                                    {full ? "Đã đủ chỗ" : counts.canRegister ? "Còn chỗ" : "Đã đóng"}
                                   </StatusPill>
                                 </div>
                               )}
                             </div>
-                          </div>
+                          </li>
                         );
                       })}
-                    </fieldset>
+                    </ol>
                   </section>
                 )}
 
@@ -387,8 +388,6 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                   onToggle={(event) => setShowExtras(event.currentTarget.open)}>
                   <summary id="volunteer-extras"><span>Thông tin bổ sung</span><small>Không bắt buộc</small></summary>
                   <div className={styles.fields}>
-                    <label>Ngày sinh<input type="date" autoComplete="bday" value={form.dateOfBirth}
-                      onChange={(event) => update("dateOfBirth", event.target.value)} /></label>
                     <label>Nghề nghiệp<input maxLength={200} value={form.occupation}
                       onChange={(event) => update("occupation", event.target.value)} /></label>
                     <label className={styles.fullField}>Kỹ năng<input maxLength={2000} placeholder="Sơ cứu, hậu cần, truyền thông…"
@@ -416,7 +415,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                   Tôi đồng ý với điều khoản tham gia tình nguyện.
                 </label>
                 <div className={styles.actions}>
-                  <button type="submit" className={styles.primaryButton} disabled={!openDays.some((day) => dates.includes(day.date))}>
+                  <button type="submit" className={styles.primaryButton}>
                     Xem lại hồ sơ <span aria-hidden="true">→</span>
                   </button>
                 </div>
@@ -427,26 +426,6 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
           {openings && step === 2 && (
             <form onSubmit={finish}>
               <div className={`${styles.formBody} ${styles.reviewBody}`}>
-                <section className={styles.reviewSchedule} aria-labelledby="volunteer-review-dates">
-                  <div className={styles.reviewSectionHeading}>
-                    <h3 id="volunteer-review-dates">Lịch đã chọn</h3>
-                    <button type="button" className={styles.editButton} onClick={() => editApplication()} disabled={busy}>Sửa lịch</button>
-                  </div>
-                  <ul className={styles.reviewDates}>
-                    {[...dates].sort().map((date) => {
-                      const day = openings.days.find((item) => item.date === date);
-                      return <li key={date}>
-                        <time dateTime={date}>{formatCampaignDate(date)}</time>
-                        {day?.title && <span>{day.title}</span>}
-                      </li>;
-                    })}
-                  </ul>
-                  {selectedGroups.length > 0 && <div className={styles.reviewGroups}>
-                    <h4>Nhóm quan tâm</h4>
-                    <ul>{selectedGroups.map((group) => <li key={group.id}>{group.name}</li>)}</ul>
-                  </div>}
-                </section>
-
                 <div className={styles.reviewDetails} data-with-extras={optionalFields.length > 0 || emergencyFields.length > 0}>
                   <section aria-labelledby="volunteer-review-contact">
                     <div className={styles.reviewSectionHeading}>
@@ -454,7 +433,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                       <button type="button" className={styles.editButton} disabled={busy}
                         onClick={() => editApplication("volunteer-contact-title")}>Sửa liên hệ</button>
                     </div>
-                    <ReviewFields fields={[["Họ và tên", form.fullName], ["Email", form.email], [phoneFields.phoneNumber.label, form.phoneNumber]]} />
+                    <ReviewFields fields={[["Họ và tên", form.fullName], ["Email", form.email], [phoneFields.phoneNumber.label, form.phoneNumber], ["Ngày sinh", formatCampaignDate(form.dateOfBirth)]]} />
                   </section>
                   {(optionalFields.length > 0 || emergencyFields.length > 0) && (
                     <section aria-labelledby="volunteer-review-extras">
@@ -509,12 +488,12 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                     showPhoneIssue(submitPhoneIssue);
                   }}>Sửa {phoneFields[submitPhoneIssue].label.toLocaleLowerCase("vi-VN")}</button>}
                 </div>}
-                <p className={styles.afterSubmit}>Theo dõi kết quả xếp ca trong <strong>Hồ sơ tham gia</strong> sau khi gửi.</p>
+                <p className={styles.afterSubmit}>Xem lịch hoạt động của nhóm trong <strong>Hồ sơ tham gia</strong> sau khi gửi.</p>
                 <div className={styles.actions}>
                   <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => editApplication()}>
                     <span aria-hidden="true">←</span> Sửa hồ sơ
                   </button>
-                  <button type="submit" className={styles.primaryButton} disabled={busy}>
+                  <button type="submit" className={styles.primaryButton} disabled={busy || !canRegister}>
                     {busy ? "Đang gửi hồ sơ…" : user ? "Gửi hồ sơ" : authMode === "register" ? "Tạo tài khoản và gửi" : "Đăng nhập và gửi"}
                   </button>
                 </div>

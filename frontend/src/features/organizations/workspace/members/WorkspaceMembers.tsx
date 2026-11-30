@@ -304,7 +304,7 @@ export default function WorkspaceMembers({
                             <td role="cell">
                               <div className={styles.person}>
                                 <Avatar name={member.fullName} photo={member.photo} />
-                                <div><strong>{member.fullName}</strong>{member.email && <small>{member.email}</small>}</div>
+                                <div><strong translate="no">{member.fullName}</strong>{member.email && <small>{member.email}</small>}</div>
                               </div>
                             </td>
                             {canManage && <td className={styles.nowrap}>{member.phone || "—"}</td>}
@@ -349,7 +349,7 @@ export default function WorkspaceMembers({
                     <tbody>
                       {invitations.items.map((item) => (
                         <tr key={item.id}>
-                          <td><strong>{item.fullName || item.email}</strong><small>{item.email}</small></td>
+                          <td><strong translate="no">{item.fullName || item.email}</strong><small>{item.email}</small></td>
                           <td><Roles roles={item.roles} /></td>
                           <td><span className={styles.status} data-state={item.state === "ACCEPTED" ? "active" : item.state === "PENDING" ? "pending" : "inactive"}>{invitationStates[item.state] ?? item.state}</span></td>
                           <td className={styles.nowrap}>{date(item.expiresAt)}</td>

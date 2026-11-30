@@ -134,7 +134,7 @@ export default function AdminDashboardScreen() {
         )}
         <div className={adminStyles.sectionCaption}>
           <h2>Tình hình hồ sơ</h2>
-          <span>{updated ? "Cập nhật lúc " + updated : "Đang tải dữ liệu…"}</span>
+          <span>{updated ? <>Cập nhật lúc {updated}</> : "Đang tải dữ liệu…"}</span>
         </div>
         <div className={adminStyles.metrics}>
           {metrics.map((m, i) => (

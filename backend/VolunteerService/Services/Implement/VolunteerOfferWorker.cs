@@ -14,7 +14,7 @@ public sealed class VolunteerOfferWorker(IServiceScopeFactory scopes, ILogger<Vo
             {
                 await using var query = scopes.CreateAsyncScope();
                 var repository = query.ServiceProvider.GetRequiredService<IVolunteerRegistrationRepository>();
-                foreach (var campaignId in await repository.CampaignsWithQueue(DateTimeOffset.UtcNow, stoppingToken))
+                foreach (var campaignId in await repository.CampaignsWithQueue(stoppingToken))
                 {
                     await using var scope = scopes.CreateAsyncScope();
                     try { await scope.ServiceProvider.GetRequiredService<IVolunteerRegistrationService>().RefreshOffers(campaignId, stoppingToken); }

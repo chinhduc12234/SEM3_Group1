@@ -225,6 +225,6 @@ public sealed partial class CampaignApplication
             }) }),
         Teams = plan.Teams.OrderBy(team => team.Id).Select(team => new { team.Id, team.StaffNeeded, team.VolunteersNeeded }),
         Groups = plan.VolunteerGroups!.OrderBy(group => group.Id)
-            .Select(group => new { group.Id, group.VolunteerCount, group.DayId, group.ActivityId, group.TeamId })
+            .Select(group => new { group.Id, group.VolunteerCount, group.DayId, group.ActivityId, group.TeamId, ActivityIds = group.ActivityIds?.Order().ToArray() })
     }, SnapshotJson);
 }

@@ -157,7 +157,8 @@ export default function CampaignDirectoryScreen() {
                 <Link
                   className={campaignStyles.cardImage}
                   href={`/chien-dich/${campaign.id}`}
-                    aria-label={`Xem chi tiết ${campaign.title}`}
+                  aria-label={`Xem chi tiết ${campaign.title}`}
+                  data-public-translation="attributes"
                 >
                   {campaign.coverMediaId ? (
                     <img
@@ -176,13 +177,13 @@ export default function CampaignDirectoryScreen() {
                 </Link>
                 <div className={campaignStyles.cardBody}>
                   <div className={campaignStyles.cardMeta}>
-                    <span>{campaign.location}</span>
+                    <span data-public-translation="">{campaign.location}</span>
                     <span>{campaignTypes[campaign.campaignType ?? "CAMPAIGN"]}</span>
                   </div>
-                  <h3>
+                  <h3 data-public-translation="">
                     <Link href={`/chien-dich/${campaign.id}`}>{campaign.title}</Link>
                   </h3>
-                  <p className={campaignStyles.cardDescription}>{campaign.description}</p>
+                  <p className={campaignStyles.cardDescription} data-public-translation="">{campaign.description}</p>
                   <div className={campaignStyles.cardGoals}>
                     <div>
                       <span>Mục tiêu quyên góp</span>

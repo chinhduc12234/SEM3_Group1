@@ -20,6 +20,8 @@ public sealed class VolunteerRegistrationEventReceiver(NotificationDb db, IHttpC
             (item.Outcome == "REMOVED" && item.RecipientUserId is null))
             throw new ApiException(400, "Sự kiện hồ sơ tình nguyện không hợp lệ.");
 
+        if (item.Outcome is "OFFERED" or "EXPIRED") return;
+
         using var response = await clients.CreateClient("campaign")
             .GetAsync($"internal/campaigns/{item.CampaignId}/volunteer-review-recipients", ct);
         if (!response.IsSuccessStatusCode)
@@ -45,11 +47,11 @@ public sealed class VolunteerRegistrationEventReceiver(NotificationDb db, IHttpC
         var targets = item.RecipientUserId is Guid recipient ? [recipient] : recipients.UserIds.Distinct().ToArray();
         var title = item.Outcome switch
         {
-            "OFFERED" => "Vui lòng xác nhận ca tình nguyện",
+            "OFFERED" => "Hồ sơ tình nguyện đã được xếp nhóm",
             "WAITLISTED" => "Hồ sơ tình nguyện đang trong danh sách chờ",
             "UNDER_REVIEW" => "Hồ sơ tình nguyện cần được xem xét",
             "REJECTED" => "Đã có kết quả xét duyệt hồ sơ tình nguyện",
-            "EXPIRED" => "Suất tình nguyện đã hết hạn xác nhận",
+            "EXPIRED" => "Suất tình nguyện đã được giải phóng",
             "REMOVED" => "Bạn đã bị gỡ quyền tình nguyện viên",
             _ => "Có hồ sơ tình nguyện mới"
         };

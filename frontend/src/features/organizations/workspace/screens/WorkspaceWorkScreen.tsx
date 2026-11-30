@@ -76,7 +76,7 @@ export default function WorkspaceWorkScreen() {
               <StatusPill tone={row.status === "PUBLISHED" ? "positive" : row.status === "PLANNING" ? "info" : "warning"}>{campaignStatuses[row.status] ?? row.status}</StatusPill>
               {row.startDate && <time dateTime={row.startDate}>{dateFormat.format(new Date(row.startDate + "T00:00:00Z"))}</time>}
             </div>
-            <h3>{row.title}</h3>
+            <h3 data-public-translation={row.status === "PUBLISHED" ? "" : undefined}>{row.title}</h3>
             {row.status === "PLANNING" && <div>
               <ProgressTrack limit={2} segments={[{ value: completed, tone: "positive" }]}
                 label={`${completed} trên 2 phần kế hoạch đã xác nhận`} />

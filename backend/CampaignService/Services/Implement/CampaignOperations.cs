@@ -271,6 +271,11 @@ public sealed partial class CampaignApplication
                 (r.TeamId is Guid teamId && (!teams.ContainsKey(teamId) ||
                     (r.ActivityId is Guid linkedActivity && !activitiesById[linkedActivity].TeamIds.Contains(teamId))))))
             throw new ApiException(400, "Nhóm tình nguyện phải liên kết với ngày, hoạt động và đội phù hợp trong kế hoạch.");
+        if (plan.VolunteerGroups!.Any(group => group.ActivityIds is { } slots &&
+            (slots.Distinct().Count() != slots.Length ||
+             slots.Any(id => !activitiesById.TryGetValue(id, out var activity) ||
+                 group.TeamId is Guid teamId && !activity.TeamIds.Contains(teamId)))))
+            throw new ApiException(400, "Nhóm tình nguyện phải liên kết với ngày, hoạt động và đội phù hợp trong kế hoạch.");
         if (plan.VolunteerGroups!.Any(group => !string.IsNullOrWhiteSpace(group.CategoryId) &&
             !VolunteerGroupCategories.Any(category => category.Id == group.CategoryId)))
             throw new ApiException(400, "Loại nhóm tình nguyện không có trong danh mục.");
@@ -294,14 +299,19 @@ public sealed partial class CampaignApplication
             activities.Any(ActivityIncomplete) ||
             plan.Teams.Any(x => x.LeadUserId is null || string.IsNullOrWhiteSpace(x.Name) || string.IsNullOrWhiteSpace(x.Duties)) ||
             plan.VolunteerGroups!.Any(x => string.IsNullOrWhiteSpace(x.Name) || string.IsNullOrWhiteSpace(x.CategoryId) ||
-                x.VolunteerCount <= 0 || x.MinimumConfirmed > x.VolunteerCount || x.DayId is null || x.TeamId is null))
+                x.VolunteerCount <= 0 || x.MinimumConfirmed > x.VolunteerCount || (x.ActivityIds is null ? x.DayId is null : x.ActivityIds.Length == 0) || x.TeamId is null))
             throw new ApiException(400, "Hãy hoàn thành lịch, đội và các nhóm tình nguyện đã thêm trước khi xác nhận.");
     }
 
     private static void ValidateVolunteerCapacity(OperationsPlan plan)
     {
         var teams = plan.Teams.ToDictionary(team => team.Id);
-        foreach (var dayAndTeam in plan.VolunteerGroups!.GroupBy(group => (group.DayId, group.TeamId)))
+        var activityDays = plan.Days.SelectMany(day => day.Activities.Select(activity => (ActivityId: activity.Id, DayId: day.Id)))
+            .ToDictionary(item => item.Item1, item => item.Item2);
+        var slots = plan.VolunteerGroups!.SelectMany(group => group.ActivityIds is null
+            ? new[] { (group.DayId, group.ActivityId, group.TeamId, group.VolunteerCount) }
+            : group.ActivityIds.Select(id => (DayId: (Guid?)activityDays[id], ActivityId: (Guid?)id, group.TeamId, group.VolunteerCount)));
+        foreach (var dayAndTeam in slots.GroupBy(group => (group.DayId, group.TeamId)))
         {
             var allDay = dayAndTeam.Where(group => group.ActivityId is null).Sum(group => group.VolunteerCount);
             var peakActivity = dayAndTeam.Where(group => group.ActivityId.HasValue).GroupBy(group => group.ActivityId)

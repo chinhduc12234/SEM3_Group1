@@ -105,7 +105,7 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className={workspaceStyles.organization}>
           <p className="eyebrow">{t("KHÔNG GIAN TỔ CHỨC")}</p>
-          <h2>{data?.profile.displayName || t("Tổ chức của bạn")}</h2>
+          <h2>{data.profile.displayName ? <span translate="no">{data.profile.displayName}</span> : t("Tổ chức của bạn")}</h2>
           <p className={workspaceStyles.role}>
             {data ? t(labelsForRoles(data.roles) || "Giám sát hệ thống") : t("Đang kiểm tra quyền…")}
           </p>
@@ -149,9 +149,9 @@ function Shell({ children }: { children: ReactNode }) {
             <NotificationBell href={`${root}/notifications`} />
             {user?.fullName && (isOwner
               ? <Link className={workspaceStyles.workspaceUser} href={`${root}/account`}>
-                <span aria-hidden="true">{initials}</span><strong>{user.fullName}</strong>
+                <span aria-hidden="true">{initials}</span><strong translate="no">{user.fullName}</strong>
               </Link>
-              : <span className={workspaceStyles.workspaceUser} title={user.fullName}>
+              : <span className={workspaceStyles.workspaceUser} title={user.fullName} translate="no">
                 <span aria-hidden="true">{initials}</span><strong>{user.fullName}</strong>
               </span>)}
           </div>

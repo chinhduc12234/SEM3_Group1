@@ -69,7 +69,10 @@ export default function CampaignOperationsSummary({ view }: { view: OperationsVi
             {groups.length > 0 && <ul>
               {groups.map((group) => <li key={group.id}>
                 <strong>{group.name} · {group.volunteerCount} người dự kiến</strong>
-                <br />{[group.dayId && dateNames.get(group.dayId),
+                <br />{group.activityIds ? days.flatMap((day) => day.activities
+                  .filter((activity) => group.activityIds?.includes(activity.id))
+                  .map((activity) => [dateNames.get(day.id), activity.title].filter(Boolean).join(" · ")))
+                  .join(" / ") : [group.dayId && dateNames.get(group.dayId),
                   group.activityId ? activityNames.get(group.activityId) : "Hỗ trợ cả ngày",
                   categories.get(group.categoryId)].filter(Boolean).join(" · ")}
               </li>)}

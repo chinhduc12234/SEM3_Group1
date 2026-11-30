@@ -21,7 +21,9 @@ public sealed partial class VolunteerRegistrationService(
         if (userId == Guid.Empty) throw new ApiException(401, "Tài khoản đăng nhập không hợp lệ.");
         if (request.CampaignId == Guid.Empty) throw new ApiException(400, "Chiến dịch không hợp lệ.");
         if (!request.AgreedToTerms) throw new ApiException(400, "Bạn cần đồng ý với điều khoản ứng tuyển.");
-        var automatic = request.AvailableDates is not null;
+        var automatic = request.AutoAssign || request.AvailableDates is not null;
+        if (request.AutoAssign && (request.AvailableDates is not null || request.GroupIds.Length > 0))
+            throw new ApiException(400, "Hệ thống sẽ tự chọn nhóm tình nguyện còn chỗ.");
         if (!automatic && !request.CommitsToAllDays) throw new ApiException(400, "Chọn ngày bạn có thể tham gia.");
         if ((!automatic && request.GroupIds.Length == 0) || request.GroupIds.Any(id => id == Guid.Empty) ||
             request.GroupIds.Distinct().Count() != request.GroupIds.Length)
@@ -43,7 +45,7 @@ public sealed partial class VolunteerRegistrationService(
             throw new ApiException(409, "Bạn đã gửi hồ sơ tình nguyện cho chiến dịch này.");
 
         var now = DateTimeOffset.UtcNow;
-        if (automatic && !openings.Groups.Any(group => group.Date is DateOnly date && availableDates!.Contains(date) &&
+        if (availableDates is not null && !openings.Groups.Any(group => FitsAvailableDates(group, openings, availableDates) &&
             Deadline(group, openings, now) > now))
             throw new ApiException(409, "Các ca trong ngày đã chọn đã đóng đăng ký.");
         var registration = new VolunteerRegistration
@@ -61,8 +63,9 @@ public sealed partial class VolunteerRegistrationService(
             Motivation = Normalize(request.Motivation),
             EmergencyContactName = Normalize(request.EmergencyContactName),
             EmergencyContactPhone = Normalize(request.EmergencyContactPhone),
-            CommitsToAllDays = automatic ? openings.Days.All(day => day.Date is DateOnly date && availableDates!.Contains(date)) : true,
-            AvailableDatesJson = automatic ? JsonSerializer.Serialize(availableDates) : null,
+            CommitsToAllDays = !request.AutoAssign && (availableDates is null ||
+                openings.Days.All(day => day.Date is DateOnly date && availableDates.Contains(date))),
+            AvailableDatesJson = availableDates is not null ? JsonSerializer.Serialize(availableDates) : null,
             AgreedToTerms = true,
             TermsAgreedAt = now,
             Status = "SUBMITTED",
@@ -76,12 +79,26 @@ public sealed partial class VolunteerRegistrationService(
             }).ToList()
         };
 
+        var counts = await repository.CountActiveAssignments(openings.CampaignId, availableGroupIds.ToArray(), ct);
+        // CampaignService returns the groups in the order configured in the operations plan.
+        var nextGroup = openings.Groups.FirstOrDefault(group => HasOpenSpot(group, openings, counts, now));
+        if (nextGroup is null)
+            throw new ApiException(409, "Các nhóm tình nguyện đã đủ chỗ hoặc đã đóng đăng ký.");
+
         repository.Add(registration);
-        if (automatic)
+        if (request.AutoAssign)
         {
-            var counts = await repository.CountActiveAssignments(openings.CampaignId, availableGroupIds.ToArray(), ct);
-            PlaceAutomatic(registration, openings, counts, now);
+            if (CanAutoApprove(registration, nextGroup))
+                ApproveAutomatic(registration, nextGroup, openings, now);
+            else
+            {
+                registration.Status = "UNDER_REVIEW";
+                registration.ReviewNote = "Ban tổ chức cần kiểm tra độ tuổi hoặc yêu cầu của nhóm trước khi duyệt.";
+                Notify(registration, now, "UNDER_REVIEW", manager: true);
+                Notify(registration, now, "UNDER_REVIEW");
+            }
         }
+        else if (automatic) PlaceAutomatic(registration, openings, counts, now);
         else Notify(registration, now);
         try { await repository.Save(ct); }
         catch (DbUpdateException)
@@ -189,7 +206,7 @@ public sealed partial class VolunteerRegistrationService(
                     assignment.Status == "ACTIVE" && (assignment.ConfirmedAt.HasValue || assignment.ConfirmBy == null || assignment.ConfirmBy > now));
                 if (assigned >= group.Target && !alreadyHeld)
                     throw new ApiException(409, $"Nhóm {group.Name} đã đủ chỉ tiêu tình nguyện viên.");
-                if (group.Date is not DateOnly day || allowedDates is not null && !allowedDates.Contains(day) ||
+                if (group.Date is null || allowedDates is not null && !FitsAvailableDates(group, openings, allowedDates) ||
                     IsOverlapping(group, chosen, openings) || Deadline(group, openings, now) <= now)
                     throw new ApiException(409, "Ca không phù hợp với lịch của người đăng ký hoặc bị trùng giờ.");
                 chosen.Add(group);

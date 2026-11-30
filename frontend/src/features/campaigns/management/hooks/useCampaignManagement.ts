@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContext";
@@ -31,6 +31,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const publishedEditTrigger = useRef<HTMLButtonElement>(null);
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -109,16 +110,30 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
     setMessage("");
   }
 
-  function editCampaign(campaignId: string) {
+  useEffect(() => {
+    if (editingSelected || busy || !publishedEditTrigger.current) return;
+    publishedEditTrigger.current.focus({ preventScroll: true });
+    publishedEditTrigger.current = null;
+  }, [editingSelected, busy]);
+
+  function editCampaign(campaignId: string, trigger: HTMLButtonElement) {
     return action(async () => {
       const campaign = await loadCampaign(campaignId);
       if (campaign.status === "PUBLISHED") {
+        publishedEditTrigger.current = trigger;
         setSelected(campaign);
         setEditingSelected(true);
       } else {
         openWizardForEdit(campaign);
       }
     }, false);
+  }
+
+  function closePublishedEditor() {
+    if (busy) return;
+    setEditingSelected(false);
+    setError("");
+    setMessage("");
   }
 
   function deleteCampaign(campaignId: string) {
@@ -198,7 +213,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
 
   return {
     action, actorId, assignedOnly, setAssignedOnly, assignCampaign, canList, canViewDetails, busy, canReviewSelected, creating, editingSelected, error, id, manager, operations, finance,
-    campaignsPath, linkedCampaign, mediaPreviews, message, note, editCampaign, deleteCampaign, reviewCampaign,
+    campaignsPath, linkedCampaign, mediaPreviews, message, note, editCampaign, closePublishedEditor, deleteCampaign, reviewCampaign,
     finishDraft, owner, page, pageSize, publishedEditable, router, rows, save,
     search, selected, setBusy, setCreating, setEditingSelected,
     setMessage, setNote, setPage, setSearch, setSelected, setStatusFilter, statusFilter, setTypeFilter, typeFilter,

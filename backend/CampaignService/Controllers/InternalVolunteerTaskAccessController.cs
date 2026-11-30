@@ -44,8 +44,7 @@ public sealed class InternalVolunteerTaskAccessController(CampaignDb db, IConfig
         var group = plan?.VolunteerGroups?.FirstOrDefault(item => item.Id == groupId);
         var team = group?.TeamId is Guid teamId ? plan?.Teams.FirstOrDefault(item => item.Id == teamId) : null;
         var linked = day is not null && activity is not null && group is not null && team is not null &&
-            group.VolunteerCount > 0 && group.DayId == day.Id &&
-            (group.ActivityId is null || group.ActivityId == activityId) &&
+            group.VolunteerCount > 0 && group.CoversActivity(day.Id, activityId) &&
             activity.TeamIds.Contains(team.Id) && team.LeadUserId == userId;
         if (!linked)
             return Ok(new { canManage = false, groupTarget = 0, activityStart = (TimeOnly?)null, activityEnd = (TimeOnly?)null });

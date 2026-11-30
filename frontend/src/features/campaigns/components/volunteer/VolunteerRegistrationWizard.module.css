@@ -104,7 +104,7 @@
   padding: 1.6rem var(--form-gutter);
 }
 
-.panel .formBody h3 {
+.panel :is(.formBody, .schedule) h3 {
   margin: 0 0 .25rem;
   color: var(--form-green);
   font-size: 1.45rem;
@@ -161,6 +161,7 @@
 .fullField { grid-column: 1 / -1; }
 
 .dateList, .groupList {
+  list-style: none;
   display: grid;
   gap: .6rem;
   margin: 0;
@@ -168,7 +169,7 @@
   border: 0;
 }
 
-.dateOption, .groupLabel, .agreement {
+.agreement {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
@@ -179,19 +180,19 @@
   font-size: 1rem;
 }
 
+.schedule {
+  padding: 1.6rem var(--form-gutter) 0;
+}
+
 .dateOption {
-  align-items: center;
   padding: .75rem .9rem;
   border: 1px solid var(--form-line);
   border-radius: 5px;
   background: var(--ga-surface);
 }
 
-.dateOption:hover, .groupOption:not(:has(:disabled)):has(.groupLabel:hover) { border-color: #789983; }
-.dateOption:has(:checked), .groupOption:has(:checked) {
-  border-color: var(--ga-green);
-  background: var(--form-wash);
-}
+.dateOption ul { margin: .4rem 0 0; padding-inline-start: 1.2rem; }
+.dateOption li + li { margin-top: .4rem; }
 
 .panel input[type="checkbox"] {
   flex: none;
@@ -238,9 +239,7 @@
 }
 
 .groupLabel { padding: .8rem .9rem .4rem; }
-.groupLabel:has(:disabled) { cursor: default; }
-.groupOption:has(:disabled) { background: #f5f6f4; }
-.groupDetails { padding: 0 .9rem .85rem 2.8rem; }
+.groupDetails { padding: 0 .9rem .85rem; }
 .groupDetails > small + small { margin-top: .2rem; }
 
 .capacity {

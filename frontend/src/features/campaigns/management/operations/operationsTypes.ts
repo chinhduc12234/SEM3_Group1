@@ -20,7 +20,7 @@ export type Team = {
 };
 export type VolunteerGroup = {
   id: string; name: string; categoryId: string; volunteerCount: number;
-  dayId: string | null; activityId: string | null; teamId: string | null; notes: string;
+  dayId: string | null; activityId: string | null; activityIds?: string[] | null; teamId: string | null; notes: string;
   isPriority?: boolean; requiresReview?: boolean; minimumConfirmed?: number | null;
 };
 export type Plan = { days: Day[]; teams: Team[]; resources: unknown[]; volunteerGroups: VolunteerGroup[] };

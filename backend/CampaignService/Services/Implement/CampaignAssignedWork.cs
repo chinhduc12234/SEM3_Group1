@@ -42,7 +42,7 @@ public sealed partial class CampaignApplication
                           select new AssignedShift(day.Date, activity.Id, activity.Title, activity.Start, activity.End,
                               activity.Location, team.Name, team.LeadUserId == actor ? team.LeadUserId : null,
                               team.LeadUserId == actor ? (plan.VolunteerGroups ?? []).Where(item => item.TeamId == team.Id &&
-                                  item.DayId == day.Id && (item.ActivityId is null || item.ActivityId == activity.Id) &&
+                                  item.CoversActivity(day.Id, activity.Id) &&
                                   item.VolunteerCount > 0).Select(item => new AssignedTaskGroup(item.Id, item.Name, item.VolunteerCount)).ToArray() : [])).ToArray();
             var canReceive = ReadBudgetPlan(campaign)?.Receiving?.Goods?.ReceiverUserIds?.Contains(actor) == true;
             return new AssignedCampaign(campaign.Id, campaign.Title, shifts, canReceive);

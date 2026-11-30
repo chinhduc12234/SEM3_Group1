@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/features/account/Account.module.css";
 import Protected from "@/features/auth/components/Protected";
 import { api } from "@/shared/api/api";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import { ActivityList, ActivityPager, historyTime, useActivityList } from "../components/AccountActivity";
 
@@ -27,7 +28,7 @@ function PaymentRow({ row }: { row: Payment }) {
   const pending = ["PENDING", "OTP_PENDING"].includes(row.status) && Date.parse(row.expiresAt) > Date.now();
   const status = !pending && ["PENDING", "OTP_PENDING"].includes(row.status) ? "EXPIRED" : row.status;
   return <div id={"payment-" + row.id}>
-    <strong>{row.campaignTitle} · {duration.format(row.amount)}</strong>
+    <strong><span data-public-translation="">{row.campaignTitle}</span> · {duration.format(row.amount)}</strong>
     <StatusPill tone={status === "CONFIRMED" ? "positive" : pending ? "warning" : "neutral"}>{statuses[status] ?? status}</StatusPill>
     <span>{row.targetName} · Sandbox</span>
     <span>Mã tham chiếu {row.reference}{row.confirmedAt && " · " + historyTime(row.confirmedAt)}</span>
@@ -37,6 +38,7 @@ function PaymentRow({ row }: { row: Payment }) {
 }
 
 function Payments() {
+  const { t } = useLocale();
   const money = useActivityList<Payment>("/api/donations/me");
   const goods = useActivityList<Pledge>(pledgePath);
   const [payment, setPayment] = useState<Payment>();
@@ -70,7 +72,7 @@ function Payments() {
 
   async function update(change: boolean, event?: FormEvent) {
     event?.preventDefault();
-    if (!pledge || busy || (!change && !window.confirm("Bạn muốn hủy phần hiện vật chưa giao?"))) return;
+    if (!pledge || busy || (!change && !window.confirm(t("Bạn muốn hủy phần hiện vật chưa giao?")))) return;
     setBusy(true);
     setDetailError("");
     try {

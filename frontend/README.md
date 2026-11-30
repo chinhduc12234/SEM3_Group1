@@ -19,3 +19,9 @@
 ## Chạy và kiểm tra
 
 Trong thư mục `frontend`, chạy `npm run dev` để phát triển hoặc `npm run build` để kiểm tra bản production. Dùng `npx tsc --noEmit` khi cần kiểm tra riêng TypeScript.
+
+## Tiếng Việt và tiếng Anh
+
+Lần đầu mở Give-AID, ngôn ngữ mặc định dựa theo tùy chọn tiếng Việt hoặc tiếng Anh của trình duyệt. Nút **VI / EN** trên trang công khai và dashboard lưu lựa chọn cho các lần truy cập sau.
+
+Giao diện và thông báo hệ thống dùng bản dịch tích hợp. Sau khi thêm nội dung giao diện, chạy `npm run check:i18n` để kiểm tra các chuỗi nguồn có bản tiếng Anh. Nội dung đã công bố như mô tả chiến dịch và sứ mệnh tổ chức được gửi tới AI để tự phát hiện ngôn ngữ và dịch. Docker Compose đọc `OPENAI_API_KEY` từ `.env`. Nếu chạy frontend riêng, đặt khóa trong môi trường của máy chủ frontend hoặc `frontend/.env.local`.

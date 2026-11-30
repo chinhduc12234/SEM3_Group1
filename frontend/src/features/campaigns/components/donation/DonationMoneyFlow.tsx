@@ -33,7 +33,7 @@ export function MoneyGiftForm({ targets, targetId, amount, publicName, busy, onT
     <h3>Chọn khoản ủng hộ</h3>
     <label>Khoản bạn muốn ủng hộ
       <select required value={targetId} onChange={(event) => onTarget(event.target.value)}>
-        {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+        {targets.map((target) => <option key={target.id} value={target.id} data-public-translation="">{target.name}</option>)}
       </select>
     </label>
     <fieldset className={css.presets}>

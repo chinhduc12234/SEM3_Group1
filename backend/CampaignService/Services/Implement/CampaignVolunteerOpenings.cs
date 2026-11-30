@@ -29,15 +29,19 @@ public sealed partial class CampaignApplication
         var groups = recruitingGroups
             .Select(group =>
             {
-                var day = group.DayId is Guid dayId ? dayById.GetValueOrDefault(dayId) : null;
-                var activity = group.ActivityId is Guid activityId ? activityById.GetValueOrDefault(activityId) : null;
+                var day = group.ActivityIds is { Length: > 0 }
+                    ? plan.Days.OrderBy(item => item.Date).FirstOrDefault(item => item.Activities.Any(a => group.ActivityIds.Contains(a.Id)))
+                    : group.DayId is Guid dayId ? dayById.GetValueOrDefault(dayId) : null;
+                var activity = group.ActivityIds is { Length: > 0 }
+                    ? day?.Activities.Where(a => group.ActivityIds.Contains(a.Id)).OrderBy(a => a.Start).FirstOrDefault()
+                    : group.ActivityId is Guid activityId ? activityById.GetValueOrDefault(activityId) : null;
                 var team = group.TeamId is Guid teamId ? teamById.GetValueOrDefault(teamId) : null;
                 var teamLeaderName = team?.LeadUserId is Guid leadUserId && memberNames.TryGetValue(leadUserId, out var leadName)
                     ? leadName : null;
                 return new CampaignVolunteerOpeningGroup(group.Id, group.Name, group.CategoryId,
                     categoryById.GetValueOrDefault(group.CategoryId) ?? group.CategoryId, group.VolunteerCount,
-                    group.DayId, day?.Date, day?.Title, group.ActivityId, activity?.Title,
-                    group.TeamId, team?.Name, teamLeaderName, group.Notes, group.IsPriority, group.RequiresReview);
+                    day?.Id, day?.Date, day?.Title, activity?.Id, activity?.Title,
+                    group.TeamId, team?.Name, teamLeaderName, group.Notes, group.IsPriority, group.RequiresReview, group.ActivityIds);
             }).ToArray();
 
         if (groups.Length == 0)

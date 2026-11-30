@@ -103,26 +103,28 @@ export default function CampaignAttachments({
               });
             }}
           >
-            <label>
-              Loại tệp
-              <select name="kind">
-                <option value="COVER">Ảnh đại diện</option>
-                <option value="GALLERY">Ảnh thư viện</option>
-              </select>
-            </label>
-            <label>
-              Thêm mới hoặc thay ảnh
-              <select name="replaceId">
-                <option value="">Thêm ảnh mới / thay ảnh đại diện hiện tại</option>
-                {selected.media
-                  .filter((m) => m.kind !== "DOCUMENT")
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      Thay {m.kind}: {m.fileName}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <div className={managementStyles.conceptFields}>
+              <label>
+                Loại tệp
+                <select name="kind">
+                  <option value="COVER">Ảnh đại diện</option>
+                  <option value="GALLERY">Ảnh thư viện</option>
+                </select>
+              </label>
+              <label>
+                Thêm mới hoặc thay ảnh
+                <select name="replaceId">
+                  <option value="">Thêm ảnh mới / thay ảnh đại diện hiện tại</option>
+                  {selected.media
+                    .filter((m) => m.kind !== "DOCUMENT")
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        Thay {m.kind}: {m.fileName}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
             <p className="muted">
               Chọn đúng loại tệp tương ứng khi thay ảnh. Chọn Ảnh thư viện để thêm ảnh; tải Ảnh đại
               diện sẽ thay ảnh đại diện hiện tại.

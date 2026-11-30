@@ -116,7 +116,8 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
   function removeDay(day: Day) {
     edit((p) => ({
       ...p, days: p.days.filter((item) => item.id !== day.id), volunteerGroups: p.volunteerGroups.map((r) =>
-        r.dayId === day.id || day.activities.some((a) => a.id === r.activityId) ? { ...r, dayId: null, activityId: null } : r),
+        r.activityIds ? { ...r, activityIds: r.activityIds.filter((id) => !day.activities.some((a) => a.id === id)) }
+          : r.dayId === day.id ? { ...r, dayId: null, activityId: null } : r),
     }));
   }
 

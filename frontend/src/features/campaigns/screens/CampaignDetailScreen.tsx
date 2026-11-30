@@ -78,11 +78,11 @@ export default function CampaignDetailScreen() {
                   <p className={campaignStyles.eyebrow}>
                     <span /> {causes[campaign.cause] || campaign.cause} / {campaignTypes[campaign.campaignType]}
                   </p>
-                  <h1>{campaign.title}</h1>
-                  <p className={campaignStyles.detailDeck}>{publicPlan?.summary || campaign.description}</p>
+                  <h1 data-public-translation="">{campaign.title}</h1>
+                  <p className={campaignStyles.detailDeck} data-public-translation="">{publicPlan?.summary || campaign.description}</p>
                   <div className={campaignStyles.detailMeta}>
                     <span>✳ &nbsp; GIVE-AID</span>
-                    <span>{campaign.location}</span>
+                    <span data-public-translation="">{campaign.location}</span>
                     <span>Đã được tổ chức phê duyệt</span>
                   </div>
                 </div>
@@ -92,6 +92,7 @@ export default function CampaignDetailScreen() {
                   <img
                     src={`/api/campaigns/${id}/media/${cover.id}`}
                     alt={`Ảnh đại diện chiến dịch ${campaign.title}`}
+                    data-public-translation=""
                   />
                   <figcaption>
                     {campaignTypes[campaign.campaignType]} <span>GIVE-AID</span>
@@ -104,7 +105,7 @@ export default function CampaignDetailScreen() {
                     <CampaignParticipationOptions key={campaign.id} campaign={campaign} />}
                   <section className={campaignStyles.detailSection}>
                     <h2>Thông tin chương trình</h2>
-                    <div className={campaignStyles.storyBody}>
+                    <div className={campaignStyles.storyBody} data-public-translation="">
                       {campaign.description
                         .split(/\n+/)
                         .filter(Boolean)
@@ -112,12 +113,12 @@ export default function CampaignDetailScreen() {
                           <p key={index}>{paragraph}</p>
                         ))}
                     </div>
-                    {publicPlan?.goal && <p><strong>Mục tiêu chương trình</strong> · {publicPlan.goal}</p>}
-                    {publicPlan?.outcomes && <p><strong>Kết quả dự kiến</strong> · {publicPlan.outcomes}</p>}
+                    {publicPlan?.goal && <p><strong>Mục tiêu chương trình</strong> · <span data-public-translation="">{publicPlan.goal}</span></p>}
+                    {publicPlan?.outcomes && <p><strong>Kết quả dự kiến</strong> · <span data-public-translation="">{publicPlan.outcomes}</span></p>}
                     <dl className={campaignStyles.publicGrid}>
                       <div>
                         <dt>Đối tượng thụ hưởng</dt>
-                        <dd>{campaign.beneficiaryDescription || causes[campaign.cause] || "—"}</dd>
+                        <dd data-public-translation="">{campaign.beneficiaryDescription || causes[campaign.cause] || "—"}</dd>
                       </div>
                       <div>
                         <dt>Thời gian chiến dịch</dt>
@@ -127,7 +128,7 @@ export default function CampaignDetailScreen() {
                       </div>
                       <div>
                         <dt>Địa điểm</dt>
-                        <dd>{details.province || campaign.location || (publicPlan?.eventFormat === "ONLINE" ? "Trực tuyến" : "—")}</dd>
+                        <dd data-public-translation="">{details.province || campaign.location || (publicPlan?.eventFormat === "ONLINE" ? "Trực tuyến" : "—")}</dd>
                       </div>
                       <div>
                         <dt>Email liên hệ</dt>
@@ -143,13 +144,13 @@ export default function CampaignDetailScreen() {
                   {publicPlan ? <>
                     {publicPlan.fundraisingPurpose && <section className={campaignStyles.detailSection}>
                       <h2>Kế hoạch gây quỹ</h2>
-                      <p>{publicPlan.fundraisingPurpose}</p>
+                      <p data-public-translation="">{publicPlan.fundraisingPurpose}</p>
                     </section>}
                     {campaign.media.some((media) => media.kind === "GALLERY") && <section className={campaignStyles.detailSection}>
                       <h2>Hình ảnh chương trình</h2>
                       <div className={campaignStyles.galleryGrid}>
                         {campaign.media.filter((media) => media.kind === "GALLERY").map((media, index) => <figure key={media.id}>
-                          <img src={`/api/campaigns/${id}/media/${media.id}`} loading="lazy" alt={`Hình ảnh ${index + 1} của ${campaign.title}`} />
+                          <img src={`/api/campaigns/${id}/media/${media.id}`} loading="lazy" alt={`Hình ảnh ${index + 1} của ${campaign.title}`} data-public-translation="" />
                         </figure>)}
                       </div>
                     </section>}
@@ -175,7 +176,7 @@ export default function CampaignDetailScreen() {
                       </div>
                       <div>
                         <dt>Địa điểm</dt>
-                        <dd>{details.province || campaign.location || (publicPlan?.eventFormat === "ONLINE" ? "Trực tuyến" : "—")}</dd>
+                        <dd data-public-translation="">{details.province || campaign.location || (publicPlan?.eventFormat === "ONLINE" ? "Trực tuyến" : "—")}</dd>
                       </div>
                       <div>
                         <dt>Mục tiêu quyên góp</dt>

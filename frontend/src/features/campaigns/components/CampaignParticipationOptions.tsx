@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Campaign } from "../types/campaigns";
 import DonationPanel from "./donation/DonationPanel";
 import VolunteerRegistrationWizard from "./volunteer/VolunteerRegistrationWizard";
+import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import css from "./CampaignParticipationOptions.module.css";
 
 type Option = "volunteer" | "donation";
@@ -53,6 +54,7 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
   }, [active]);
 
   return (
+    <LocalizedTree>
     <section className={css.participation} aria-label="Chọn cách tham gia chiến dịch">
       <div className={css.options}>
         <button type="button" className={css.option} aria-haspopup="dialog" aria-expanded={active === "volunteer"}
@@ -76,7 +78,7 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
           pressedBackdrop.current = false;
         }}>
         <div className={css.closeBar}>
-          <span>{campaign.title}</span>
+          <span data-public-translation="">{campaign.title}</span>
           <button type="button" ref={closeButton} className={css.close} onClick={() => setActive(null)} aria-label="Đóng cửa sổ">
             <span aria-hidden="true">×</span>
           </button>
@@ -93,5 +95,6 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
         </div>
       </dialog>
     </section>
+    </LocalizedTree>
   );
 }

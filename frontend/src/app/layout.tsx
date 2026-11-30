@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "@/shared/styles/globals.css";
 import "@/shared/styles/site-theme.css";
 import { AuthProvider } from "@/features/auth/components/AuthProvider";
 import NotificationProvider from "@/features/notifications/components/NotificationProvider";
 import { LocaleProvider } from "@/shared/i18n/LocaleProvider";
+import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
+import { AutomaticTranslation } from "@/shared/i18n/AutomaticTranslation";
+import { detectLocale } from "@/shared/i18n/translate";
+
+async function getRequestLocale() {
+  const cookieStore = await cookies();
+  const saved = cookieStore.get("giveaid-locale")?.value;
+  if (saved === "en" || saved === "vi") return saved;
+  return detectLocale((await headers()).get("accept-language") ?? "");
+}
 
 export async function generateMetadata(): Promise<Metadata> {
-  const cookieStore = await cookies();
-  const isEnglish = cookieStore.get("giveaid-locale")?.value === "en";
+  const isEnglish = (await getRequestLocale()) === "en";
   return {
     title: "Give-AID",
     description: isEnglish
@@ -28,14 +37,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The root layout is the shared document shell for all public and dashboard pages.
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const cookieStore = await cookies();
-  const initialLocale = cookieStore.get("giveaid-locale")?.value === "en" ? "en" : "vi";
+  const initialLocale = await getRequestLocale();
   return (
     <html lang={initialLocale} data-scroll-behavior="smooth">
       <body>
         <LocaleProvider initialLocale={initialLocale}>
+          <AutomaticTranslation />
           <AuthProvider>
-            <NotificationProvider>{children}</NotificationProvider>
+            <NotificationProvider><LocalizedTree>{children}</LocalizedTree></NotificationProvider>
           </AuthProvider>
         </LocaleProvider>
       </body>

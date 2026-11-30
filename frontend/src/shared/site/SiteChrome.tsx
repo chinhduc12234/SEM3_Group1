@@ -64,7 +64,7 @@ export function Header() {
                 router.push("/");
                 setOpen(false);
               } catch {
-                setError(t("Chưa đăng xuất được. Vui lòng thử lại."));
+                setError("Chưa đăng xuất được. Vui lòng thử lại.");
               }
             }}
           >
@@ -93,8 +93,9 @@ export function Header() {
           <nav className={chromeStyles.nav} aria-label={t("Điều hướng chính")}>
             {links}
           </nav>
-          <div className={chromeStyles.mobileBell}>
-            <NotificationBell />
+          <div className={chromeStyles.mobileActions}>
+            <div className={chromeStyles.mobileBell}><NotificationBell /></div>
+            <LanguageSwitch />
           </div>
           <div className={chromeStyles.headerActions}>
             <LanguageSwitch />
@@ -112,7 +113,6 @@ export function Header() {
                 if ((e.target as HTMLElement).closest("a")) setOpen(false);
               }}
             >
-              <LanguageSwitch />
               {links}
               {account}
             </nav>
@@ -121,7 +121,7 @@ export function Header() {
       </header>
       {error && (
         <div className="ga-container notice error" role="alert">
-          {error}
+          {t(error)}
           <button className="quiet" onClick={() => setError("")}>
             {t("Đóng")}
           </button>

@@ -1,4 +1,4 @@
-import { dayLabel, field, quantity, replace } from "./OperationsFields";
+import { Checklist, dayLabel, field, quantity, replace } from "./OperationsFields";
 import type { EditPlan, OperationsView, Plan, VolunteerGroup } from "./operationsTypes";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import styles from "../CampaignManagement.module.css";
@@ -7,15 +7,25 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
   plan: Plan; view: OperationsView; activities: { day: Plan["days"][number]; activity: Plan["days"][number]["activities"][number] }[];
   teams: { id: string; name: string }[]; edit: EditPlan;
 }) {
+  function moveGroup(index: number, offset: number) {
+    edit((current) => {
+      const groups = [...current.volunteerGroups];
+      [groups[index], groups[index + offset]] = [groups[index + offset], groups[index]];
+      return { ...current, volunteerGroups: groups };
+    });
+  }
+
   return <LocalizedTree>
-    <p className="muted">Phân bổ số tình nguyện viên dự kiến cho từng đội, ngày và hoạt động.</p>
+    <p className="muted">Hệ thống tự tuyển theo thứ tự nhóm bên dưới, từ trên xuống.</p>
     {plan.volunteerGroups.length === 0 && <p>Chưa có nhóm tình nguyện.</p>}
-    {plan.volunteerGroups.map((group) => {
+    {plan.volunteerGroups.map((group, index) => {
       function update(values: Partial<VolunteerGroup>) {
         edit((p) => ({ ...p, volunteerGroups: replace(p.volunteerGroups, group.id, values) }));
       }
       const linkedActivity = activities.find(({ activity }) => activity.id === group.activityId)?.activity;
-      const eligibleTeams = linkedActivity ? teams.filter(({ id }) => linkedActivity.teamIds.includes(id)) : teams;
+      const eligibleTeams = teams.filter(({ id }) => group.activityIds
+        ? activities.every(({ activity }) => !group.activityIds?.includes(activity.id) || activity.teamIds.includes(id))
+        : !linkedActivity || linkedActivity.teamIds.includes(id));
       const selectedTeam = plan.teams.find((team) => team.id === group.teamId);
       return <div className={styles.operationsItem} key={group.id}>
         <h4>{group.name || "Nhóm chưa đặt tên"}</h4>
@@ -28,13 +38,18 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
             </select>
           </label>
           {quantity("Số tình nguyện viên dự kiến", group.volunteerCount, (volunteerCount) => update({ volunteerCount }))}
-          <label><input type="checkbox" checked={group.isPriority ?? false} onChange={(event) => update({ isPriority: event.target.checked })} /> Ưu tiên lấp suất</label>
+          <label><input type="checkbox" checked={group.isPriority ?? false} onChange={(event) => update({ isPriority: event.target.checked })} /> Nhóm ưu tiên khi chốt đội hình</label>
           <label>Mức xác nhận tối thiểu để bắt đầu
             <input type="number" min={0} max={group.volunteerCount} value={group.minimumConfirmed ?? ""}
               placeholder={group.isPriority ? String(group.volunteerCount) : "0"}
               onChange={(event) => update({ minimumConfirmed: event.target.value === "" ? null : event.target.valueAsNumber })} />
           </label>
           <label><input type="checkbox" checked={group.requiresReview ?? false} onChange={(event) => update({ requiresReview: event.target.checked })} /> Cần điều phối viên xác minh trước khi xếp</label>
+          <label><input type="checkbox" checked={group.activityIds != null}
+            onChange={(event) => update(event.target.checked
+              ? { activityIds: group.activityId ? [group.activityId] : [], dayId: null, activityId: null }
+              : { activityIds: null })} /> Phân công nhiều hoạt động</label>
+          {group.activityIds == null && <>
           <label>Ngày tham gia
             <select value={group.dayId ?? ""} onChange={(e) => update({ dayId: e.target.value || null, activityId: null })}>
               <option value="">Chọn ngày</option>
@@ -52,6 +67,7 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
                 <option key={activity.id} value={activity.id}>{day.title} · {activity.title || "Hoạt động chưa đặt tên"}</option>)}
             </select>
           </label>
+          </>}
           <label>Đội phụ trách
             <select value={group.teamId ?? ""} onChange={(e) => update({ teamId: e.target.value || null })}>
               <option value="">Chọn đội</option>
@@ -62,9 +78,17 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
           </label>
           {field("Ghi chú", group.notes, (notes) => update({ notes }), "textarea")}
         </div>
-        {view.canEdit && <button type="button" className="quiet" onClick={() => edit((p) => ({
-          ...p, volunteerGroups: p.volunteerGroups.filter((item) => item.id !== group.id),
-        }))}>Bỏ nhóm</button>}
+        {group.activityIds != null && <Checklist label="Lịch hoạt động của nhóm"
+          options={activities.filter(({ activity }) => group.teamId && activity.teamIds.includes(group.teamId))
+            .map(({ day, activity }) => ({ id: activity.id, name: dayLabel(day, plan.days.indexOf(day)) + " · " + activity.title }))}
+          values={group.activityIds} change={(activityIds) => update({ activityIds })} />}
+        {view.canEdit && <div className={styles.operationsActions}>
+          <button type="button" className="quiet" disabled={index === 0} onClick={() => moveGroup(index, -1)}>Chuyển lên</button>
+          <button type="button" className="quiet" disabled={index === plan.volunteerGroups.length - 1} onClick={() => moveGroup(index, 1)}>Chuyển xuống</button>
+          <button type="button" className="quiet" onClick={() => edit((p) => ({
+            ...p, volunteerGroups: p.volunteerGroups.filter((item) => item.id !== group.id),
+          }))}>Bỏ nhóm</button>
+        </div>}
       </div>;
     })}
     {view.canEdit && <button type="button" className="secondary" onClick={() => edit((p) => {

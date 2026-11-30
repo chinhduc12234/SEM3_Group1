@@ -24,14 +24,17 @@ export default function OperationsActivities({ selectedDay, plan, view, teams, c
             const updatedTeams = values.teamIds;
             if (updatedTeams) {
               edit((p) => ({ ...p, volunteerGroups: p.volunteerGroups.map((r) =>
-                r.activityId === activity.id && r.teamId && !updatedTeams.includes(r.teamId) ? { ...r, teamId: null } : r) }));
+                r.teamId && !updatedTeams.includes(r.teamId) ? {
+                  ...r, teamId: r.activityId === activity.id ? null : r.teamId,
+                  activityIds: r.activityIds?.filter((id) => id !== activity.id),
+                } : r) }));
             }
           }
           const activeTeams = plan.teams.filter((team) => activity.teamIds.includes(team.id));
           const assignedStaff = new Set(activeTeams.flatMap((team) => [team.leadUserId, ...team.staffUserIds]).filter(Boolean));
           if (activity.leadUserId) assignedStaff.add(activity.leadUserId);
           const volunteerTarget = activeTeams.reduce((count, team) => count + team.volunteersNeeded, 0);
-          const linkedGroups = plan.volunteerGroups.filter((group) => group.activityId === activity.id);
+          const linkedGroups = plan.volunteerGroups.filter((group) => group.activityIds ? group.activityIds.includes(activity.id) : group.activityId === activity.id);
           const saved = view.plan.days.some((day) => day.activities.some((item) => item.id === activity.id));
           const reports = photoReports.reports?.filter((report) => report.activityId === activity.id) ?? [];
           return <article key={activity.id} className={ops.activity}>
@@ -65,7 +68,10 @@ export default function OperationsActivities({ selectedDay, plan, view, teams, c
               `${group.name || "Chưa đặt tên"} (${group.volunteerCount} người dự kiến)`).join(", ")}</p>}
             {view.canEdit && <button type="button" className="quiet" onClick={() => edit((p) => ({
               ...p, days: replace(p.days, day.id, { activities: day.activities.filter((item) => item.id !== activity.id), activitiesDone: false }),
-              volunteerGroups: p.volunteerGroups.map((r) => r.activityId === activity.id ? { ...r, activityId: null } : r),
+              volunteerGroups: p.volunteerGroups.map((r) => ({
+                ...r, activityId: r.activityId === activity.id ? null : r.activityId,
+                activityIds: r.activityIds?.filter((id) => id !== activity.id),
+              })),
             }))}>Bỏ hoạt động</button>}
             </fieldset>
             <ActivityPhotoSection campaignId={campaignId} activityId={activity.id} saved={saved} reports={reports}

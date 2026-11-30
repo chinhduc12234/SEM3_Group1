@@ -2,7 +2,6 @@
 
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { useLocale } from "./LocaleProvider";
-import { en } from "./messages.en";
 import { type Locale, translateText } from "./translate";
 
 function translateNode(node: ReactNode, locale: Locale): ReactNode {
@@ -10,11 +9,12 @@ function translateNode(node: ReactNode, locale: Locale): ReactNode {
   if (Array.isArray(node)) return Children.map(node, (child) => translateNode(child, locale));
   if (!isValidElement<Record<string, unknown>>(node)) return node;
   const props = node.props;
+  if (props.translate === "no" || props["data-public-translation"] === "") return node;
   const nextProps: Record<string, unknown> = {};
-  if (locale === "en") {
+  if (locale === "en" && props["data-public-translation"] !== "attributes") {
     for (const key of ["aria-label", "aria-description", "placeholder", "title", "alt"]) {
       const value = props[key];
-      if (typeof value === "string" && en[value.trim()])
+      if (typeof value === "string")
         nextProps[key] = translateText(value, locale);
     }
   }

@@ -1374,6 +1374,86 @@
   border-color: #126751;
 }
 
+.publishedEditDialog {
+  box-sizing: border-box;
+  width: min(1200px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #dce7df;
+  border-radius: 18px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 24px 70px #102b2066;
+}
+
+.publishedEditDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.publishedEditDialog::backdrop {
+  background: rgb(12 35 26 / 58%);
+}
+
+:global(html):has(.publishedEditDialog[open]) {
+  overflow: hidden;
+}
+
+.publishedEditHeader {
+  display: flex;
+  flex: none;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px clamp(16px, 4vw, 28px);
+  border-bottom: 1px solid #e4ebe6;
+}
+
+.publishedEditHeader h2,
+.publishedEditHeader p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.publishedEditHeader h2 {
+  font-size: 1.25rem;
+}
+
+.publishedEditHeader p {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+
+.publishedEditHeader button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.publishedEditFeedback {
+  flex: none;
+  margin: 12px clamp(16px, 4vw, 28px) 0;
+}
+
+.publishedEditContent {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px clamp(16px, 4vw, 28px) 24px;
+}
+
+.publishedEditContent > :first-child {
+  margin-top: 0;
+}
+
 .conceptForm {
   border: 0;
   padding: 0;
@@ -1490,6 +1570,13 @@
 .operationsItem summary,
 .operationsChoices summary {
   font-weight: 650;
+}
+
+.operationsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
 }
 
 .assignmentHelper {

@@ -98,9 +98,9 @@ export default function FeaturedOrganizations() {
                   </p>
                   <h3>{organization.name}</h3>
                   <p className={orgStyles.featuredOrgLocation}>
-                    <span aria-hidden="true">⌖</span> {organization.province}
+                    <span aria-hidden="true">⌖</span> <span data-public-translation="">{organization.province}</span>
                   </p>
-                  <p className={orgStyles.featuredOrgMission}>
+                  <p className={orgStyles.featuredOrgMission} data-public-translation="">
                     {organization.mission.length > 165
                       ? organization.mission.slice(0, 162).trimEnd() + "…"
                       : organization.mission}

@@ -1,17 +1,79 @@
 import { en } from "./messages.en";
+import additional from "./messages.en.additional.json";
 
 export type Locale = "vi" | "en";
 
-export function translateText(text: string, locale: Locale) {
+export function detectLocale(acceptLanguage: string): Locale {
+  const languages = acceptLanguage.split(",").map((entry) => {
+    const [tag, quality] = entry.trim().toLowerCase().split(";");
+    return { language: tag.split("-")[0], weight: quality ? Number(quality.trim().slice(2)) : 1 };
+  });
+  const preferred = languages
+    .filter(({ language, weight }) => (language === "vi" || language === "en") && weight > 0)
+    .sort((a, b) => b.weight - a.weight)[0]?.language;
+  return preferred === "en" ? "en" : "vi";
+}
+
+const normalize = (text: string) => text.replace(/\s+/g, " ").trim().normalize("NFC");
+const messages = new Map(
+  Object.entries({ ...additional, ...en }).map(([source, result]) => [normalize(source), result.trim()]),
+);
+
+export function hasEnglishTranslation(text: string) {
+  return messages.has(normalize(text));
+}
+
+const templates = Array.from(messages.entries())
+  .filter(([source]) => /\{\d+\}/.test(source))
+  .map(([source, result]) => {
+    const parts = source.split(/(\{\d+\})/);
+    const placeholders: string[] = [];
+    const pattern = parts.map((part) => {
+      if (/^\{\d+\}$/.test(part)) {
+        placeholders.push(part);
+        return "([\\s\\S]+?)";
+      }
+      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }).join("");
+
+    return {
+      pattern: new RegExp("^" + pattern + "$"),
+      placeholders,
+      result,
+      literalLength: source.replace(/\{\d+\}/g, "").length,
+    };
+  })
+  .sort((a, b) => b.literalLength - a.literalLength);
+
+function translateTemplate(text: string) {
+  for (const { pattern, placeholders, result } of templates) {
+    const match = pattern.exec(text);
+    if (!match) continue;
+    const values = new Map(placeholders.map((key, index) => [key, match[index + 1]]));
+    return result.replace(/\{\d+\}/g, (key) => {
+      const value = values.get(key) ?? key;
+      const labels = value.split(", ").map((label) => messages.get(normalize(label)));
+      return labels.every((label) => label !== undefined) ? labels.join(", ") : value;
+    });
+  }
+}
+
+export function translateText(text: string, locale: Locale, formatDisplayValues = false): string {
   if (locale !== "en") return text;
-  const trimmed = text.trim();
-  const translated = en[trimmed];
-  let result = translated;
-  if (result === undefined && trimmed.includes(" · "))
-    result = trimmed
-      .split(" · ")
-      .map((part) => en[part] ?? part)
-      .join(" · ");
+  const trimmed = normalize(text);
+  let result = messages.get(trimmed);
+  const translateSegment = (part: string) => {
+    const demoOwner = part.match(/^Owner Đã duyệt ([A-Z0-9]+)$/i);
+    return messages.get(part) ?? (demoOwner ? `Approved owner ${demoOwner[1]}` : part);
+  };
+  if (result === undefined && /[ăâđêôơư\u1ea0-\u1ef9áàãéèíìóòõúùý]/i.test(trimmed))
+    result = translateTemplate(trimmed);
+  if (result === undefined && trimmed.startsWith("Đại diện: "))
+    result = `Representative: ${translateText(trimmed.slice("Đại diện: ".length), locale)}`;
+  if (result === undefined && trimmed.includes(" · ")) {
+    const translated = trimmed.split(" · ").map(translateSegment).join(" · ");
+    if (translated !== trimmed) result = translated;
+  }
   if (result === undefined) {
     const notificationMessage = trimmed.match(
       /^(.+)\. Mở hồ sơ để xem chi tiết và hướng dẫn xử lý\.$/,
@@ -29,16 +91,21 @@ export function translateText(text: string, locale: Locale) {
     const unread = trimmed.match(/^(\d+) chưa đọc$/);
     const campaignCount = trimmed.match(/^(\d+) chiến dịch$/);
     const profileCount = trimmed.match(/^(\d+) hồ sơ$/);
-    const localizedDate = trimmed.match(
+    const activeOrganizationCount = trimmed.match(/^(\d+) tổ chức đang hoạt động$/);
+    const localizedDate = formatDisplayValues && trimmed.match(
       /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:, (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
     );
-    const localizedTime = trimmed.match(/^(\d{1,2}):(\d{2})$/);
-    const groupedNumber = trimmed.match(/^(\d{1,3})(\.\d{3})+(,\d+)?$/);
+    const localizedTime = formatDisplayValues && trimmed.match(/^(\d{1,2}):(\d{2})$/);
+    const dateRange = formatDisplayValues && trimmed.match(/^(\d{1,2}\/\d{1,2}\/\d{4}) – (\d{1,2}\/\d{1,2}\/\d{4})$/);
+    const groupedNumber = formatDisplayValues && trimmed.match(/^(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?)(?:\s*(VNĐ|VND|₫|đ))?$/);
     if (page) result = `Page ${page[1]}${page[2] ? ` / ${page[2]}` : ""}`;
     else if (unread) result = `${unread[1]} unread`;
     else if (campaignCount) result = `${campaignCount[1]} campaigns`;
+    else if (activeOrganizationCount) result = `${activeOrganizationCount[1]} active organizations`;
     else if (profileCount) result = `${Number(profileCount[1]).toLocaleString("en-US")} records`;
-    else if (localizedDate) {
+    else if (dateRange) {
+      result = `${translateText(dateRange[1], locale, true)} – ${translateText(dateRange[2], locale, true)}`;
+    } else if (localizedDate) {
       const [, day, month, year, hour, minute, second] = localizedDate;
       const date = `${Number(month)}/${Number(day)}/${year}`;
       if (hour === undefined) result = date;
@@ -62,8 +129,8 @@ export function translateText(text: string, locale: Locale) {
         hour12: true,
       }).format(dateTime);
     } else if (groupedNumber) {
-      const [whole, fraction] = trimmed.split(",");
-      result = whole.replace(/\./g, ",") + (fraction ? `.${fraction}` : "");
+      const [whole, fraction] = groupedNumber[1].split(",");
+      result = whole.replace(/\./g, ",") + (fraction ? `.${fraction}` : "") + (groupedNumber[2] ? " VND" : "");
     }
   }
   if (result === undefined) return text;

@@ -5,7 +5,6 @@ import Protected from "@/features/auth/components/Protected";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
 import styles from "../Account.module.css";
 import view from "./VolunteerActivity.module.css";
-import AccountVolunteerTasks from "./AccountVolunteerTasks";
 import { ActivityList, ActivityPager, historyTime, useActivityList } from "../components/AccountActivity";
 import { participationPath, registrationEndpoint, statuses, statusTone, useActivityCampaigns, type Registration } from "./VolunteerActivityData";
 
@@ -18,7 +17,7 @@ function Participation({ campaignFilter }: { campaignFilter?: string }) {
   return <div className={styles.accountSubpage}>
     <header className={`${styles.accountPageHeading} ${styles.activityHero}`}>
       <h1>Hồ sơ tham gia</h1>
-      <p>Theo dõi hồ sơ tình nguyện, xác nhận ca và phản hồi nhiệm vụ được giao.</p>
+      <p>Theo dõi hồ sơ và xem lịch hoạt động của nhóm.</p>
     </header>
     <ActivityList title="Hồ sơ đã gửi">
       {campaignFilter && <p><Link href={participationPath}>Xem tất cả hồ sơ</Link></p>}
@@ -38,7 +37,6 @@ function Participation({ campaignFilter }: { campaignFilter?: string }) {
       ))}
       <ActivityPager page={list.page} next={list.rows.length === 20} disabled={list.loading} onChange={list.setPage} />
     </ActivityList>
-    <AccountVolunteerTasks />
   </div>;
 }
 

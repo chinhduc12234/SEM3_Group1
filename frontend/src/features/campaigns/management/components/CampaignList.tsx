@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { apiBlob } from "@/shared/api/api";
 import type { CampaignManagementModel } from "@/features/campaigns/management/hooks/useCampaignManagement";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
@@ -84,6 +85,7 @@ export default function CampaignList({
   setTypeFilter,
   typeFilter,
 }: Props) {
+  const { t } = useLocale();
   const hasFilters = !!search || statusFilter !== "ALL" || typeFilter !== "ALL" || assignedOnly;
 
   return (
@@ -188,8 +190,9 @@ export default function CampaignList({
                 {manager && (c.legacyPublished || (c.createdBy === actorId && ["DRAFT", "NEEDS_REVISION"].includes(c.status))) && (
                   <button
                     className="secondary"
+                    aria-haspopup="dialog"
                     disabled={busy}
-                    onClick={() => void editCampaign(c.id)}
+                    onClick={(event) => void editCampaign(c.id, event.currentTarget)}
                   >
                     <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none">
                       <path
@@ -223,7 +226,7 @@ export default function CampaignList({
                     className="secondary"
                     disabled={busy}
                     onClick={() => {
-                      if (!window.confirm("Xóa bản nháp này?")) return;
+                      if (!window.confirm(t("Xóa bản nháp này?"))) return;
                       void deleteCampaign(c.id);
                     }}
                   >
