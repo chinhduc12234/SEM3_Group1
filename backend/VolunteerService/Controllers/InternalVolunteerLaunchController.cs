@@ -11,11 +11,49 @@ namespace VolunteerService.Controllers;
 [ApiController, Route("internal/launch/campaigns")]
 public sealed class InternalVolunteerLaunchController(VolunteerDb db, IConfiguration config) : ControllerBase
 {
+    [HttpGet("{campaignId:guid}/activities/{activityId:guid}/open-tasks")]
+    public Task<OpenActivityTask[]> OpenTasks(Guid campaignId, Guid activityId, CancellationToken ct)
+    {
+        RequireInternal();
+        return db.Tasks.AsNoTracking().Where(task => task.CampaignId == campaignId && task.ActivityId == activityId &&
+                task.Status != "COMPLETED" && task.Status != "CANCELLED" &&
+                (task.Assignments.Count(assignment => assignment.Status == "COMPLETED") < task.RequiredVolunteers ||
+                task.Assignments.Any(assignment => assignment.Status != "COMPLETED" &&
+                    assignment.Status != "CANCELLED" && assignment.Status != "DECLINED")))
+            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).Take(50)
+            .Select(task => new OpenActivityTask(task.Id, task.Name)).ToArrayAsync(ct);
+    }
     [HttpGet("{campaignId:guid}/roster")]
     public async Task<LaunchRoster> Roster(Guid campaignId, CancellationToken ct)
     {
         RequireInternal();
         return await Snapshot(campaignId, ct);
+    }
+
+    [HttpPost("{campaignId:guid}/confirmed-attendance-roster")]
+    public async Task<IActionResult> ConfirmedAttendanceRoster(Guid campaignId, Guid[] groupIds, CancellationToken ct)
+    {
+        RequireInternal();
+        if (groupIds.Length > 300) throw new ApiException(400, "Có quá nhiều nhóm trong yêu cầu.");
+        var roster = await db.GroupAssignments.AsNoTracking().Where(item => item.CampaignId == campaignId &&
+                groupIds.Contains(item.GroupId) && item.Status == "ACTIVE" && item.ConfirmedAt != null &&
+                item.Registration.Status == "APPROVED")
+            .Select(item => new { item.RegistrationId, item.GroupId, item.Registration.FullName }).ToArrayAsync(ct);
+        return Ok(roster);
+    }
+
+    [HttpPost("{campaignId:guid}/activities/{activityId:guid}/team-open-tasks")]
+    public Task<OpenActivityTask[]> TeamOpenTasks(Guid campaignId, Guid activityId, Guid[] groupIds, CancellationToken ct)
+    {
+        RequireInternal();
+        if (groupIds.Length > 300) throw new ApiException(400, "Có quá nhiều nhóm trong yêu cầu.");
+        return db.Tasks.AsNoTracking().Where(task => task.CampaignId == campaignId && task.ActivityId == activityId &&
+                groupIds.Contains(task.GroupId) && task.Status != "COMPLETED" && task.Status != "CANCELLED" &&
+                (task.Assignments.Count(assignment => assignment.Status == "COMPLETED") < task.RequiredVolunteers ||
+                task.Assignments.Any(assignment => assignment.Status != "COMPLETED" &&
+                    assignment.Status != "CANCELLED" && assignment.Status != "DECLINED")))
+            .OrderBy(task => task.CreatedAt).ThenBy(task => task.Id).Take(50)
+            .Select(task => new OpenActivityTask(task.Id, task.Name)).ToArrayAsync(ct);
     }
 
     [HttpPost("{campaignId:guid}/roster/hold")]
@@ -60,15 +98,27 @@ public sealed class InternalVolunteerLaunchController(VolunteerDb db, IConfigura
     }
 
     [HttpPost("{campaignId:guid}/recipients")]
-    public Task<Guid[]> Recipients(Guid campaignId, Guid[] groupIds, CancellationToken ct)
+    public Task<Guid[]> Recipients(Guid campaignId, Guid[] groupIds, bool confirmedOnly, CancellationToken ct)
     {
         RequireInternal();
         if (groupIds.Length > 300) throw new ApiException(400, "Có quá nhiều nhóm trong yêu cầu.");
         var now = DateTimeOffset.UtcNow;
         return db.GroupAssignments.AsNoTracking().Where(item => item.CampaignId == campaignId &&
                 groupIds.Contains(item.GroupId) && item.Status == "ACTIVE" && item.Registration.Status == "APPROVED" &&
-                (item.ConfirmedAt != null || item.ConfirmBy == null || item.ConfirmBy > now))
+                (item.ConfirmedAt != null || !confirmedOnly && (item.ConfirmBy == null || item.ConfirmBy > now)))
             .Select(item => item.Registration.UserId).Distinct().ToArrayAsync(ct);
+    }
+
+    [HttpPost("{campaignId:guid}/confirmed-recipients")]
+    public Task<OperationalVolunteerRecipient[]> ConfirmedRecipients(Guid campaignId, Guid[] groupIds, CancellationToken ct)
+    {
+        RequireInternal();
+        if (groupIds.Length > 300) throw new ApiException(400, "Có quá nhiều nhóm trong yêu cầu.");
+        return db.GroupAssignments.AsNoTracking().Where(item => item.CampaignId == campaignId &&
+                groupIds.Contains(item.GroupId) && item.Status == "ACTIVE" && item.ConfirmedAt != null &&
+                item.Registration.Status == "APPROVED")
+            .Select(item => new OperationalVolunteerRecipient(item.Registration.UserId, item.RegistrationId))
+            .Distinct().ToArrayAsync(ct);
     }
 
     private void RequireInternal()

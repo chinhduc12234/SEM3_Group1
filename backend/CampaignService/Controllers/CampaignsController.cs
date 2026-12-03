@@ -53,6 +53,33 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     public Task<CampaignMember[]> AssignmentCandidates(Guid id, CancellationToken ct) => service.AssignmentCandidates(id, Actor, ct);
     [Authorize, HttpPut("{id:guid}/assignments")]
     public Task<CampaignView> Assign(Guid id, CampaignAssignmentRequest request, CancellationToken ct) => service.Assign(id, request, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/execution")]
+    public Task<CampaignExecutionView> Execution(Guid id, CancellationToken ct) => service.Execution(id, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/execution/summary")]
+    public Task<CampaignCloseoutView> Closeout(Guid id, CancellationToken ct) => service.Closeout(id, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/summary/begin")]
+    public Task<CampaignCloseoutView> BeginCloseout(Guid id, VersionRequest request, CancellationToken ct) =>
+        service.BeginCloseout(id, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/summary/submit")]
+    public Task<CampaignCloseoutView> SubmitCloseout(Guid id, SubmitCloseoutRequest request, CancellationToken ct) =>
+        service.SubmitCloseout(id, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/summary/decision")]
+    public Task<CampaignCloseoutView> DecideCloseout(Guid id, DecideCloseoutRequest request, CancellationToken ct) =>
+        service.DecideCloseout(id, request, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/execution/changes")]
+    public Task<ExecutionChangesView> ExecutionChanges(Guid id, CancellationToken ct) => service.ExecutionChanges(id, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/changes")]
+    public Task<ExecutionChangesView> ProposeExecutionChange(Guid id, ProposeExecutionChange request, CancellationToken ct)
+        => service.ProposeChange(id, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/changes/decision")]
+    public Task<ExecutionChangesView> DecideExecutionChange(Guid id, DecideExecutionChange request, CancellationToken ct)
+        => service.DecideChange(id, request, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/execution/activities/{activityId:guid}")]
+    public Task<ActivityFieldWorkView> ExecutionFieldWork(Guid id, Guid activityId, CancellationToken ct)
+        => service.ExecutionFieldWork(id, activityId, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/execution/activities/{activityId:guid}")]
+    public Task<ActivityExecutionState> UpdateExecution(Guid id, Guid activityId, ActivityExecutionRequest request, CancellationToken ct)
+        => service.UpdateExecution(id, activityId, request, Actor, ct);
     [Authorize, HttpGet("{id:guid}/operations")]
     public Task<OperationsView> Operations(Guid id, CancellationToken ct) => service.Operations(id, Actor, ct);
     [HttpGet("{id:guid}/volunteer-openings")]
@@ -79,6 +106,9 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     [Authorize, HttpPut("{id:guid}/budget/expenses/{expenseId:guid}/actual")]
     public Task<BudgetView> SaveActualExpense(Guid id, Guid expenseId, SaveActualExpenseRequest request, CancellationToken ct) =>
         service.SaveActualExpense(id, expenseId, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/budget/unplanned-expenses")]
+    public Task<BudgetView> AddUnplannedExpense(Guid id, RecordUnplannedExpense request, CancellationToken ct) =>
+        service.AddUnplannedExpense(id, request, Actor, ct);
     [Authorize, HttpPost("{id:guid}/media"), RequestSizeLimit(11000000)]
     public Task<CampaignView> Upload(Guid id, [FromForm] string version, [FromForm] string kind, IFormFile file, CancellationToken ct, [FromForm] Guid? replaceId = null) => service.Upload(id, version, kind, file, Actor, ct, replaceId);
     [HttpGet("{id:guid}/media/{mediaId:guid}")]

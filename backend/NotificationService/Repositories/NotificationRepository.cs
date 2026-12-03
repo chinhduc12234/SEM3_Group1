@@ -19,6 +19,10 @@ public sealed class NotificationRepository(NotificationDb db)
                 .Select(x => new NotificationDto(x.Id, x.Kind, x.Title, x.Message, x.Url, x.CreatedAt, x.ReadAt)).ToListAsync(ct));
     }
     public Task<int> Unread(Guid user, CancellationToken ct) => db.Notifications.CountAsync(x => x.UserId == user && x.ReadAt == null, ct);
+    public Task<NotificationDto?> Find(Guid user, Guid id, CancellationToken ct) =>
+        db.Notifications.AsNoTracking().Where(x => x.UserId == user && x.Id == id)
+            .Select(x => new NotificationDto(x.Id, x.Kind, x.Title, x.Message, x.Url, x.CreatedAt, x.ReadAt))
+            .SingleOrDefaultAsync(ct);
     public async Task<bool> Read(Guid user, Guid id, CancellationToken ct)
     {
         if (!await db.Notifications.AnyAsync(x => x.UserId == user && x.Id == id, ct)) return false;

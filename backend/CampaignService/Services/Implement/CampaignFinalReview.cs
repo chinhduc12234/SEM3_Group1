@@ -127,13 +127,22 @@ public sealed partial class CampaignApplication
             expense.Unit, AcceptsInKind(expense))).ToArray();
         var financialTargets = targets.Where(target => categories.Contains(target.Category)).ToArray();
         var inKindTargets = targets.Where(target => target.AcceptsInKind && target.Quantity > 0).ToArray();
+        var changedSlots = campaign.StartedAt.HasValue ? ReadExecutionChanges(campaign)
+            .Where(change => change.Status == "APPROVED" && change.After is not null)
+            .DistinctBy(change => change.Before.ActivityId).ToDictionary(change => change.Before.ActivityId, change => change.After!) : [];
+        var executionStates = campaign.StartedAt.HasValue ? ExecutionStates(campaign) : [];
         var days = snapshot.Operations.Days.OrderBy(day => day.Date).Select(day =>
         {
             var address = online ? null : day.Address ?? (day.Location == campaign.Location ? concept.PlannedAddress : null);
             return new PublicCampaignDay(day.Id, day.Date, day.Title, day.Objective, online ? "Trực tuyến" : day.Location,
                 address?.Province?.Name, address?.District?.Name, address?.Ward?.Name, online ? null : day.MapPin,
-                day.Activities.OrderBy(activity => activity.Start).Select(activity =>
-                    new PublicCampaignActivity(activity.Title, activity.Start, activity.End, online ? "Trực tuyến" : activity.Location)).ToArray());
+                day.Activities.Select(activity =>
+                {
+                    var slot = changedSlots.GetValueOrDefault(activity.Id);
+                    return new PublicCampaignActivity(activity.Title, slot?.Start ?? activity.Start, slot?.End ?? activity.End,
+                        online ? "Trực tuyến" : slot?.Location ?? activity.Location, activity.Id,
+                        executionStates.GetValueOrDefault(activity.Id)?.Status == "CANCELLED");
+                }).OrderBy(activity => activity.Start).ToArray());
         }).ToArray();
         var receiving = snapshot.Budget.Receiving;
         if (receiving?.Goods is { } publicGoods) receiving = receiving with { Goods = publicGoods with { ReceiverUserIds = null } };
@@ -162,6 +171,7 @@ public sealed partial class CampaignApplication
         var point = goods is null ? null : new DonationReceivingPoint(campaign.Id, goods.Address, goods.ReceivingHours,
             goods.Contact, goods.OpensAt, goods.ClosesAt, goods.AppointmentsPerHour, receivers);
         return new(campaign.Id, campaign.OrganizationId, campaign.Title, plan.FundingTargets ?? [], plan.InKindTargets ?? [],
-            managerUsers, snapshot.Budget.Fundraising.OpensOn, snapshot.Budget.Fundraising.ClosesOn, snapshot.Concept.Timezone, point);
+            managerUsers, snapshot.Budget.Fundraising.OpensOn, snapshot.Budget.Fundraising.ClosesOn, snapshot.Concept.Timezone, point,
+            OperationalWritesClosed(campaign));
     }
 }

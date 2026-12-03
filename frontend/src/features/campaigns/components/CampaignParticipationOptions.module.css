@@ -6,6 +6,8 @@
   gap: .75rem;
 }
 
+.options[data-in-kind="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 .options .option {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -111,7 +113,7 @@
 .dialog .close:hover { background: var(--ga-green-soft); }
 
 @media (max-width: 600px) {
-  .options { grid-template-columns: minmax(0, 1fr); }
+  .options, .options[data-in-kind="true"] { grid-template-columns: minmax(0, 1fr); }
   .options .option { min-height: 4.375rem; }
   .dialog {
     max-height: calc(100vh - 1rem);

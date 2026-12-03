@@ -28,7 +28,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         history ? c.Assignments.Where(a => a.RevokedAt == null).Select(a =>
             new CampaignAssignmentView(a.UserId, a.FullName, a.Role, a.IsPrimary)).ToArray() : [],
         history ? c.OperationsConfirmedAt : null, history ? c.BudgetConfirmedAt : null, history && c.BudgetNeedsReview,
-        history ? FinalSubmission(c)?.Id : null, ReadPublicPlan(c));
+        history ? FinalSubmission(c)?.Id : null, ReadPublicPlan(c), PublicOutcome(c));
     public static void Match(Campaign c, string version)
     {
         if (string.IsNullOrEmpty(version) || Convert.ToBase64String(c.Version) != version) throw new ApiException(409, "Chiến dịch đã thay đổi. Vui lòng tải lại.");
@@ -60,6 +60,10 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
     {
         if (r.Concept is not { } concept || r.CampaignType is not ("CAMPAIGN" or "EVENT"))
             throw new ApiException(400, "Chọn loại chiến dịch hoặc sự kiện và nhập thông tin đề xuất.");
+        if (r.Cause.Length != 0 && r.Cause != c.Cause &&
+            !await CampaignCatalog.Query(db, CampaignCatalog.CauseKind)
+                .AnyAsync(category => category.Code == r.Cause && category.IsActive, ct))
+            throw new ApiException(400, "Chọn danh mục thiện nguyện đang hoạt động.");
         if (r.GoalAmount != 0 || r.VolunteerTarget != 0)
             throw new ApiException(400, "Dự toán và chỉ tiêu tình nguyện được lập sau khi ý tưởng được duyệt.");
         if (r.StartDate == DateOnly.MinValue || r.EndDate == DateOnly.MinValue || r.EndDate < r.StartDate)
@@ -323,8 +327,10 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
     public async Task<CampaignMedia> Download(Guid id, Guid mediaId, Guid? actor, CancellationToken ct)
     {
         var c = await Get(id, ct); var media = c.Media.SingleOrDefault(x => x.Id == mediaId) ?? throw new ApiException(404, "Không tìm thấy tệp.");
+        if (media.Kind is TeamExpenseMedia or TeamEvidenceMedia) throw new ApiException(404, "Không tìm thấy tệp.");
         if (media.Kind == ActivityReportKind)
-            await RequireActivityReportAccess(c, actor, ct);
+            await RequireActivityPhotoAccess(c, ReadActivityPhotoReports(c).FirstOrDefault(report => report.Id == mediaId)?.ActivityId
+                ?? throw new ApiException(404, "Không tìm thấy báo cáo ảnh."), actor, false, ct);
         else if (c.Status != "PUBLISHED" || media.Kind is not ("COVER" or "GALLERY" or "FUNDRAISING_QR"))
             await RequireRead(c, actor, ct);
         if (media.StoragePath is not null)

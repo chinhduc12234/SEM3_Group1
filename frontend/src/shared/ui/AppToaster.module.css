@@ -1,0 +1,12 @@
+.toast:global([data-sonner-toast]) {
+  border-radius: .85rem;
+  box-shadow: 0 10px 30px #173e3120;
+  font: inherit;
+}
+
+.title { font-size: .9rem; font-weight: 650; }
+
+.close:focus-visible {
+  outline: 2px solid #176348;
+  outline-offset: 2px;
+}

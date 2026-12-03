@@ -4,6 +4,7 @@ using Shared;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApi(builder.Configuration);
 builder.Services.AddScoped<LaunchReadinessService>();
+builder.Services.AddHostedService<LaunchReadinessNotificationWorker>();
 builder.Services.AddHttpClient("campaign", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["InternalApi:CampaignUrl"] ?? "http://campaign:8080/");

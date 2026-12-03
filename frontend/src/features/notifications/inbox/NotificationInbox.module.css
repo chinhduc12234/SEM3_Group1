@@ -1,18 +1,37 @@
 .inbox {
-  --inbox-font: "Times New Roman", Times, serif;
   max-width: 960px;
   margin: 30px auto;
   padding: 20px;
-  font-family: var(--inbox-font);
+  font-family: "Segoe UI", Arial, sans-serif;
   line-height: 1.45;
 }
-.push {
-  padding: 22px;
-  background: #eff7f3;
-  border: 1px solid #dcebe3;
-  border-radius: 16px;
-  margin-bottom: 24px;
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .6rem 1rem;
 }
+.toolbar .actions { margin: 0; }
+.push {
+  max-inline-size: min(100%, 25rem);
+  background: #fff;
+  border: 1px solid #d5e5db;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.push summary { padding: .7rem .8rem; color: #24543e; font-weight: 700; cursor: pointer; }
+.push summary > span + span { margin-inline-start: .5rem; font-size: .73rem; }
+.push[open] summary { border-bottom: 1px solid #e1ebe4; margin-bottom: .75rem; background: #f1f7f3; }
+.push :is(p, .actions) { margin: 0 .8rem .75rem; }
+.push p { font-size: .875rem; }
+.push summary:focus-visible { outline: 2px solid #176348; outline-offset: 2px; }
+.connectionStatus { color: #465e53; font-size: .83rem; }
+.toolbar .actions button[aria-pressed="true"] {
+  color: #fff;
+  background: #175841;
+  border-color: #175841;
+}
+.pagination { display: flex; justify-content: center; align-items: center; gap: .6rem; }
 .actions {
   display: flex;
   align-items: center;
@@ -23,7 +42,7 @@
 .list {
   list-style: none;
   padding: 0;
-  margin: 22px 0;
+  margin: 16px 0;
 }
 .list li {
   border: 1px solid #e0e8e4;
@@ -36,8 +55,10 @@
   background: #f0faf4;
   border-color: #abd5ba;
 }
+.list li:hover { border-color: #7eaa94; }
 .list li > button {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   width: 100%;
@@ -48,8 +69,7 @@
   border: 0;
   cursor: pointer;
 }
-.list li > button > span:nth-child(2) {
-  flex: 1;
+.itemContent {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -87,14 +107,17 @@
   }
   .list li > button {
     padding: 16px;
-    gap: 10px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 10px;
   }
+  .list .itemAction { grid-column: 2; text-align: start; }
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
 }
 .inbox button {
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 10px 16px;
-  background: #b54530;
+  background: #175841;
   color: #fff;
   font: inherit;
   cursor: pointer;
@@ -144,8 +167,25 @@
 .inboxLabels { display: flex; gap: .35rem .6rem; align-items: center; flex-wrap: wrap; }
 .inbox .inboxHero > div > h1 {
   margin: 0 0 .55rem;
-  font: 400 clamp(1.85rem, 4vw, 2.5rem)/1.15 var(--inbox-font);
+  font-size: clamp(1.65rem, 4vw, 2.3rem);
+  line-height: 1.15;
   letter-spacing: normal;
 }
 .itemTitle { font-size: 1.125rem; font-weight: 700; line-height: 1.25; }
+.itemAction {
+  max-width: 12rem;
+  color: #24543e;
+  font-weight: 700;
+  text-align: end;
+}
+.list li:hover .itemAction { text-decoration: underline; text-underline-offset: .2em; }
+.empty {
+  margin: 1rem 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #465e53;
+  border: 1px dashed #bcd4c5;
+  border-radius: .85rem;
+  background: #f7faf8;
+}
 .list li.isUnread { border-inline-start: 4px solid #379367; }

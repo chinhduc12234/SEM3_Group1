@@ -39,7 +39,7 @@ public sealed record VolunteerGroup(Guid Id, [MaxLength(200)] string Name, [MaxL
         ? ActivityIds.Contains(activityId)
         : DayId == dayId && (ActivityId is null || ActivityId == activityId);
 }
-public sealed record VolunteerGroupCategory(string Id, string Name);
+public sealed record VolunteerGroupCategory(string Id, string Name, bool IsActive);
 public sealed record OperationsMember(Guid UserId, string FullName, bool CanLeadTeam);
 public sealed record OperationsView(string Version, OperationsPlan Plan, DateTimeOffset? ConfirmedAt, bool CanEdit,
     OperationsMember[] Members, bool CanApproveExtraDays, bool HasAutomaticCalendar, VolunteerGroupCategory[] VolunteerGroupCategories,

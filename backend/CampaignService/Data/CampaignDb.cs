@@ -33,6 +33,7 @@ public sealed class Campaign
     public Guid? StartedBy { get; set; }
     public Guid? StartedSubmissionId { get; set; }
     public string? LaunchConfirmations { get; set; }
+    public DateTimeOffset? LaunchReadyNotifiedAt { get; set; }
     public byte[] Version { get; set; } = [];
     public List<CampaignReview> Reviews { get; set; } = [];
     public List<CampaignMedia> Media { get; set; } = [];
@@ -90,8 +91,10 @@ public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext
     public DbSet<CampaignReview> Reviews => Set<CampaignReview>();
     public DbSet<CampaignMedia> Media => Set<CampaignMedia>();
     public DbSet<CampaignNotification> AssignmentNotifications => Set<CampaignNotification>();
+    public DbSet<CampaignCatalogItem> CatalogItems => Set<CampaignCatalogItem>();
     protected override void OnModelCreating(ModelBuilder b)
     {
+        CampaignCatalogItem.Configure(b);
         var c = b.Entity<Campaign>();
         c.HasIndex(x => new { x.OrganizationId, x.Status });
         c.HasIndex(x => new { x.Status, x.StartDate, x.EndDate });

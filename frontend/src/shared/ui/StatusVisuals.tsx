@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Root as Progress, Indicator as ProgressIndicator } from "@radix-ui/react-progress";
 import styles from "./StatusVisuals.module.css";
 
 type Tone = "positive" | "info" | "warning" | "danger" | "neutral";
@@ -20,8 +21,9 @@ export function Stat({ label, value, detail, icon, tone = "neutral" }: {
   </div>;
 }
 
-export function ProgressTrack({ limit, segments, label }: {
+export function ProgressTrack({ limit, segments, label, value }: {
   limit: number; segments: { value: number; tone: Tone }[]; label: string;
+  value?: number;
 }) {
   const maximum = Math.max(0, Number.isFinite(limit) ? limit : 0);
   let available = maximum;
@@ -31,9 +33,19 @@ export function ProgressTrack({ limit, segments, label }: {
     return { width: maximum > 0 ? shown / maximum * 100 : 0, tone };
   });
 
-  return <span className={styles.track} role="img" aria-label={label}>
-    {parts.map(({ width, tone }, index) => width > 0 && <span key={index} data-tone={tone} style={{ width: width + "%" }} />)}
+  const current = value ?? (segments.length === 1 ? segments[0].value : undefined);
+  const measured = current !== undefined && Number.isFinite(current) && maximum > 0;
+  if (!measured) return <span className={styles.track} role="img" aria-label={label}>
+    {parts.map(({ width, tone }, index) => width > 0 &&
+      <span key={index} aria-hidden="true" data-tone={tone} style={{ width: width + "%" }} />)}
   </span>;
+
+  return <Progress asChild value={Math.min(maximum, Math.max(0, current))} max={maximum} aria-label={label}>
+    <span className={styles.track}>{parts.map(({ width, tone }, index) => width > 0 &&
+      <ProgressIndicator key={index} asChild>
+        <span aria-hidden="true" data-tone={tone} style={{ width: width + "%" }} />
+      </ProgressIndicator>)}</span>
+  </Progress>;
 }
 
 export function Legend({ items }: { items: { label: ReactNode; tone: Tone }[] }) {

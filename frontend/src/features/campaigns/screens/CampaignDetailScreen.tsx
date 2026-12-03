@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/shared/api/api";
-import { Campaign, campaignTypes, causes } from "@/features/campaigns/types/campaigns";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
+import { ProgressTrack, Stat, StatGrid } from "@/shared/ui/StatusVisuals";
+import { Campaign, campaignTypes } from "@/features/campaigns/types/campaigns";
+import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses";
 import CampaignLocalizedTree from "@/features/campaigns/components/CampaignLocalizedTree";
 
 type Expense = { name?: string; amount?: number | string; description?: string };
@@ -20,6 +23,8 @@ import CampaignItinerary from "../components/itinerary/CampaignItinerary";
 import CampaignParticipationOptions from "../components/CampaignParticipationOptions";
 export default function CampaignDetailScreen() {
   const { id } = useParams<{ id: string }>();
+  const { locale, t } = useLocale();
+  const catalog = useCampaignCauses();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -41,10 +46,15 @@ export default function CampaignDetailScreen() {
     [campaign?.additionalDetails],
   );
   const publicPlan = campaign?.publicPlan;
+  useEffect(() => {
+    if (!publicPlan || !/^(#activity-[0-9a-f-]{36}|#ket-qua)$/.test(window.location.hash)) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [publicPlan]);
   const schedules = publicPlan ? publicPlan.days.map((day, index) => ({
     id: index + 1, date: day.date ?? "", title: day.title, description: day.description, location: day.location,
     activities: day.activities.map((activity, activityIndex) => ({
-      id: activityIndex + 1, title: activity.title, start: activity.start?.slice(0, 5) ?? "",
+      id: activityIndex + 1, publicId: activity.id, cancelled: activity.cancelled,
+      title: activity.title, start: activity.start?.slice(0, 5) ?? "",
       end: activity.end?.slice(0, 5) ?? "", ward: "", address: activity.location, detail: "",
     })),
   })) : sortSchedules(details.schedules ?? []);
@@ -76,14 +86,14 @@ export default function CampaignDetailScreen() {
               <header className={campaignStyles.detailHeading}>
                 <div>
                   <p className={campaignStyles.eyebrow}>
-                    <span /> {causes[campaign.cause] || campaign.cause} / {campaignTypes[campaign.campaignType]}
+                    <span /> {catalog.label(campaign.cause)} / {campaignTypes[campaign.campaignType]}
                   </p>
                   <h1 data-public-translation="">{campaign.title}</h1>
                   <p className={campaignStyles.detailDeck} data-public-translation="">{publicPlan?.summary || campaign.description}</p>
                   <div className={campaignStyles.detailMeta}>
                     <span>✳ &nbsp; GIVE-AID</span>
                     <span data-public-translation="">{campaign.location}</span>
-                    <span>Đã được tổ chức phê duyệt</span>
+                    <span>{campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
                   </div>
                 </div>
               </header>
@@ -101,8 +111,25 @@ export default function CampaignDetailScreen() {
               )}
               <div className={campaignStyles.storyLayout}>
                 <article className={campaignStyles.story} data-cp-story="">
-                  {campaign.status === "PUBLISHED" &&
+                  {campaign.status === "PUBLISHED" && !campaign.publicOutcome &&
                     <CampaignParticipationOptions key={campaign.id} campaign={campaign} />}
+                  {campaign.publicOutcome && <section className={`${campaignStyles.detailSection} ${campaignStyles.outcome}`} id="ket-qua" aria-labelledby="outcome-title">
+                    <h2 id="outcome-title">{t("Kết quả chương trình")}</h2>
+                    <p className={campaignStyles.detailDeck} data-public-translation="">{campaign.publicOutcome.summary}</p>
+                    <StatGrid label={t("Kết quả thực hiện")}>
+                      <Stat label={t("Hoạt động hoàn thành")} tone="positive" value={campaign.publicOutcome.completedActivities} />
+                      <Stat label={t("Hoạt động đã hủy")} value={campaign.publicOutcome.cancelledActivities} />
+                      <Stat label={t("Lượt tình nguyện viên có mặt")} value={campaign.publicOutcome.volunteerAttendances} />
+                      <Stat label={t("Tổng chi thực tế")} value={new Intl.NumberFormat(locale, {
+                        style: "currency", currency: "VND",
+                      }).format(campaign.publicOutcome.actualExpenses)} />
+                    </StatGrid>
+                    {campaign.publicOutcome.completedActivities + campaign.publicOutcome.cancelledActivities > 0 &&
+                      <ProgressTrack limit={campaign.publicOutcome.completedActivities + campaign.publicOutcome.cancelledActivities}
+                        segments={[{ value: campaign.publicOutcome.completedActivities, tone: "positive" },
+                          { value: campaign.publicOutcome.cancelledActivities, tone: "neutral" }]}
+                        label={`${t("Hoạt động hoàn thành")} ${campaign.publicOutcome.completedActivities} · ${t("Hoạt động đã hủy")} ${campaign.publicOutcome.cancelledActivities}`} />}
+                  </section>}
                   <section className={campaignStyles.detailSection}>
                     <h2>Thông tin chương trình</h2>
                     <div className={campaignStyles.storyBody} data-public-translation="">
@@ -118,7 +145,7 @@ export default function CampaignDetailScreen() {
                     <dl className={campaignStyles.publicGrid}>
                       <div>
                         <dt>Đối tượng thụ hưởng</dt>
-                        <dd data-public-translation="">{campaign.beneficiaryDescription || causes[campaign.cause] || "—"}</dd>
+                        <dd data-public-translation="">{campaign.beneficiaryDescription || catalog.label(campaign.cause) || "—"}</dd>
                       </div>
                       <div>
                         <dt>Thời gian chiến dịch</dt>

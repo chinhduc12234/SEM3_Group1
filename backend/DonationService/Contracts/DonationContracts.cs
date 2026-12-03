@@ -28,7 +28,7 @@ public sealed record DonationTargetProgress(Guid BudgetItemId, string Name, deci
     decimal DonatedAmount, decimal RemainingAmount, bool IsComplete, bool SatisfiedByInKind);
 public sealed record DonationSummary(Guid CampaignId, decimal TargetAmount, decimal DonatedAmount,
     decimal RemainingAmount, int ConfirmedDonationCount, DonationTargetProgress[] Targets,
-    InKindTargetProgress[] InKindTargets, bool IsClosed, string MoneyAvailability = "OPEN");
+    InKindTargetProgress[] InKindTargets, bool IsClosed, string MoneyAvailability = "OPEN", bool OperationalWritesClosed = false);
 public sealed record InKindTargetProgress(Guid BudgetItemId, string Name, decimal TargetQuantity, string Unit,
     decimal ReceivedQuantity, decimal ReservedQuantity, decimal RemainingQuantity, bool IsComplete, bool SatisfiedByMoney)
 {
@@ -57,6 +57,8 @@ public sealed record InKindPledgeView(Guid Id, Guid BudgetItemId, string DonorNa
     string TargetName, decimal Quantity, decimal ReceivedQuantity, string Unit, string? Note,
     string Status, DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, DateTimeOffset? CompletedAt,
     Guid CampaignId = default, Guid? PointId = null, DateTimeOffset? ScheduledAt = null, DateTimeOffset? ExpiresAt = null);
+public sealed record InKindReceptionAppointment(Guid Id, Guid BudgetItemId, string TargetName, decimal Quantity,
+    decimal ReceivedQuantity, string Unit, string Status, DateTimeOffset? ScheduledAt, DateTimeOffset? ExpiresAt);
 public sealed record InKindManagerView(InKindTargetProgress[] Targets, InKindPledgeView[] Pledges);
 public sealed record DonationManagerView(DonationSummary Summary, int PendingCount, DonationManagerRow[] Donations,
     int Page, int PageSize, int TotalCount);
@@ -66,7 +68,8 @@ public sealed record CampaignInKindTarget(Guid Id, string Name, string Category,
     decimal Quantity, string Unit, bool AcceptsInKind);
 public sealed record CampaignDonationContext(Guid CampaignId, Guid OrganizationId, string CampaignTitle,
     CampaignDonationTarget[] Targets, CampaignInKindTarget[] InKindTargets, Guid[] ManagerUserIds,
-    DateOnly? OpensOn = null, DateOnly? ClosesOn = null, string? Timezone = null, InKindReceivingPoint? ReceivingPoint = null);
+    DateOnly? OpensOn = null, DateOnly? ClosesOn = null, string? Timezone = null, InKindReceivingPoint? ReceivingPoint = null,
+    bool OperationalWritesClosed = false);
 public sealed record InKindReceivingPoint(Guid Id, string Address, string ReceivingHours, string Contact,
     TimeOnly? OpensAt, TimeOnly? ClosesAt, int? AppointmentsPerHour, Guid[] ReceiverUserIds);
 public sealed record AccountDonationRecipient(string Email, string FullName);

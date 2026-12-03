@@ -13,6 +13,45 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
 
     public async Task<LaunchReadiness> Read(Guid id, Guid actor, CancellationToken ct) => (await Evaluate(id, actor, ct)).View;
 
+    public async Task NotifyReady(CancellationToken ct)
+    {
+        Guid? after = null;
+        while (!ct.IsCancellationRequested)
+        {
+            var path = "internal/campaign-launch/ready-candidates" + (after is null ? "" : $"?after={after}");
+            var candidates = (await Send<Guid[]>("campaign", path, null, ct))!;
+            if (candidates.Length == 0) return;
+            foreach (var id in candidates)
+            {
+                try
+                {
+                    var context = await Send<LaunchContext>("campaign", $"internal/campaign-launch/{id}/ready-context", null, ct);
+                    if (context is null || context.Started is not null || context.SubmissionId is not { } submission) continue;
+                    var assessment = await Evaluate(context, ct);
+                    if (!assessment.View.Ready) continue;
+                    var command = new LaunchReadyCommand(context.Version, submission, assessment.OperationsStamp, assessment.FinanceStamp);
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    deadline.CancelAfter(TimeSpan.FromSeconds(6));
+                    await WithLaunchHolds(assessment,
+                        token => Send<object>("campaign", $"internal/campaign-launch/{id}/ready", command, token), deadline.Token);
+                }
+                catch (ApiException ex) when (ex.Status is 404 or 409)
+                {
+                    // State changed while reading data from the other services. Recheck next cycle.
+                }
+                catch (ApiException ex) when (ex.Status == 503)
+                {
+                    logger.LogWarning("Could not assess launch readiness notification for {CampaignId}.", id);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    logger.LogWarning("Launch readiness notification check timed out for {CampaignId}.", id);
+                }
+            }
+            after = candidates[^1];
+        }
+    }
+
     public async Task Confirm(Guid id, Guid actor, string section, ReadinessRequest request, CancellationToken ct)
     {
         section = section.ToUpperInvariant();
@@ -39,6 +78,13 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
             throw new ApiException(409, "Chương trình còn điều kiện phải xử lý trước khi bắt đầu.");
         var evidence = JsonSerializer.Serialize(new { result.Context.Version, result.View.ReadinessStamp, result.View.Checks, result.View.Confirmations });
         var command = new LaunchStartCommand(actor, request.Version, submission, result.OperationsStamp, result.FinanceStamp, evidence);
+        return (await WithLaunchHolds(result,
+            token => Send<CampaignStarted>("campaign", $"internal/campaign-launch/{id}/start", command, token), ct))!;
+    }
+
+    private async Task<T> WithLaunchHolds<T>(Evaluation result, Func<CancellationToken, Task<T>> action, CancellationToken ct)
+    {
+        var id = result.Context.CampaignId;
         var rosterPath = $"internal/launch/campaigns/{id}/roster";
         var goodsPath = $"internal/launch/campaigns/{id}/goods";
         HoldLaunchRoster? rosterHold = null;
@@ -55,7 +101,7 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
                 goodsHold = new(goodsRevision, Guid.NewGuid());
                 await Send<object>("donation", goodsPath + "/hold", goodsHold, ct);
             }
-            return (await Send<CampaignStarted>("campaign", $"internal/campaign-launch/{id}/start", command, ct))!;
+            return await action(ct);
         }
         finally
         {
@@ -76,6 +122,12 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
     private async Task<Evaluation> Evaluate(Guid id, Guid actor, CancellationToken ct)
     {
         var context = (await Send<LaunchContext>("campaign", $"internal/campaign-launch/{id}/context/{actor}", null, ct))!;
+        return await Evaluate(context, ct);
+    }
+
+    private async Task<Evaluation> Evaluate(LaunchContext context, CancellationToken ct)
+    {
+        var id = context.CampaignId;
         var root = $"/organizations/{context.OrganizationId}/manage";
         var campaign = $"{root}/campaigns/{id}";
         var ops = $"{root}/operations/{id}?tab=volunteers";
@@ -117,7 +169,8 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
             {
                 var count = roster.Confirmed.GetValueOrDefault(group.Id);
                 checks.Add(new($"GROUP_{group.Id}", count >= group.Minimum ? "PASS" : "BLOCK",
-                    $"{group.Name}: {count}/{group.Minimum} người xác nhận so với mức tối thiểu.", "OPERATIONS", ops));
+                    $"{group.Name}: {count}/{group.Minimum} người xác nhận so với mức tối thiểu.", "OPERATIONS", ops,
+                    count, group.Minimum));
             }
             if (context.Groups.Length == 0)
                 checks.Add(new("NO_GROUPS", "PASS", "Kế hoạch không yêu cầu đội hình tình nguyện.", "OPERATIONS", ops));
@@ -125,7 +178,7 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
 
         checks.Add(new("FUNDING", context.VerifiedFunds >= context.MinimumFunds ? "PASS" : "BLOCK",
             $"Nguồn vốn đã xác nhận {context.VerifiedFunds:N0} ₫, mức tối thiểu {context.MinimumFunds:N0} ₫. Giao dịch sandbox được loại trừ.",
-            "FINANCE", finance));
+            "FINANCE", finance, context.VerifiedFunds, context.MinimumFunds));
         if (context.HasGoodsIntake)
         {
             checks.Add(new("RECEIVER", context.HasGoodsReceiver ? "PASS" : "BLOCK",
@@ -135,7 +188,8 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
             {
                 var open = donations.InKindTargets.Count(target => target.ReceivedQuantity < target.TargetQuantity);
                 checks.Add(new("GOODS", open == 0 ? "PASS" : "WARNING", open == 0
-                    ? "Các hạng mục hiện vật đã đạt." : $"Còn {open} hạng mục hiện vật chưa đủ. Kiểm tra phương án bù trong kế hoạch.", "FINANCE", finance));
+                    ? "Các hạng mục hiện vật đã đạt." : $"Còn {open} hạng mục hiện vật chưa đủ. Kiểm tra phương án bù trong kế hoạch.",
+                    "FINANCE", finance, donations.InKindTargets.Length - open, donations.InKindTargets.Length));
             }
         }
 

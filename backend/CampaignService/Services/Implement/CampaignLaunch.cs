@@ -1,23 +1,60 @@
 using System.Text.Json;
 using CampaignService.Data;
+using Microsoft.EntityFrameworkCore;
 using Shared;
 
 namespace CampaignService.Services;
 
 public sealed partial class CampaignApplication
 {
+    private sealed record LaunchState(LaunchContext Context, Dictionary<Guid, CampaignMember> Members);
+
     public async Task<LaunchContext> LaunchContext(Guid id, Guid actor, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, actor, ct);
-        return await BuildLaunchContext(campaign, actor, permission, ct);
+        return (await BuildLaunchState(campaign, actor, permission, ct)).Context;
     }
+
+    public Task<Guid[]> ReadyNoticeCandidates(Guid? after, CancellationToken ct)
+    {
+        var candidates = repository.Query.Where(campaign => campaign.Status == "PUBLISHED" &&
+            campaign.StartedAt == null && campaign.LaunchReadyNotifiedAt == null && campaign.LaunchConfirmations != null &&
+            campaign.Reviews.Any(review => review.Action == "LAUNCH_OPERATIONS") &&
+            campaign.Reviews.Any(review => review.Action == "LAUNCH_FINANCE"));
+        if (after is { } cursor) candidates = candidates.Where(campaign => campaign.Id.CompareTo(cursor) > 0);
+        return candidates.OrderBy(campaign => campaign.Id).Select(campaign => campaign.Id).Take(40).ToArrayAsync(ct);
+    }
+
+    public async Task<LaunchContext?> ReadyNoticeContext(Guid id, CancellationToken ct)
+    {
+        var campaign = await FindPendingReadyNotice(id, ct);
+        if (campaign is null) return null;
+        var context = (await BuildLaunchState(campaign, null, null, ct)).Context;
+        return context.Confirmations.Length == 2 && context.HasActiveLeads && IsLaunchDate(context) ? context : null;
+    }
+
+    public async Task QueueReadyNotice(Guid id, LaunchReadyCommand request, CancellationToken ct)
+    {
+        var campaign = await FindPendingReadyNotice(id, ct);
+        if (campaign is null) return;
+        Match(campaign, request.Version);
+        var state = await BuildLaunchState(campaign, null, null, ct);
+        EnsureLaunchConditions(state.Context, request.SubmissionId, request.OperationsStamp, request.FinanceStamp);
+        AddReadyNotice(campaign, state, DateTimeOffset.UtcNow);
+        await repository.Save(ct);
+    }
+
+    private Task<Campaign?> FindPendingReadyNotice(Guid id, CancellationToken ct) =>
+        repository.Query.Include(campaign => campaign.Reviews).Include(campaign => campaign.Assignments).AsSplitQuery()
+            .SingleOrDefaultAsync(campaign => campaign.Id == id && campaign.Status == "PUBLISHED" &&
+                campaign.StartedAt == null && campaign.LaunchReadyNotifiedAt == null, ct);
 
     public async Task ConfirmLaunch(Guid id, LaunchConfirmCommand request, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, request.UserId, ct);
-        var context = await BuildLaunchContext(campaign, request.UserId, permission, ct);
+        var context = (await BuildLaunchState(campaign, request.UserId, permission, ct)).Context;
         if (!context.AllowedConfirmations.Contains(request.Section))
             throw new ApiException(403, "Bạn chưa được phân công xác nhận phần này.");
         Match(campaign, request.Version);
@@ -37,37 +74,23 @@ public sealed partial class CampaignApplication
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, request.UserId, ct);
-        var context = await BuildLaunchContext(campaign, request.UserId, permission, ct);
+        var state = await BuildLaunchState(campaign, request.UserId, permission, ct);
+        var context = state.Context;
         if (!context.CanStart) throw new ApiException(403, "Bạn chưa được phân công bắt đầu chương trình.");
         if (context.Started is not null) return context.Started;
         Match(campaign, request.Version);
-        if (context.SubmissionId != request.SubmissionId || !context.HasActiveLeads || !context.HasLocation || context.HasPendingChange ||
-            context.FirstDay is null || context.LastDay is null || context.VerifiedFunds < context.MinimumFunds ||
-            context.HasGoodsIntake && !context.HasGoodsReceiver ||
-            !context.Confirmations.Any(x => x.Section == "OPERATIONS" && x.Stamp == request.OperationsStamp) ||
-            !context.Confirmations.Any(x => x.Section == "FINANCE" && x.Stamp == request.FinanceStamp))
-            throw new ApiException(409, "Điều kiện bắt đầu hoặc xác nhận bộ phận đã thay đổi.");
+        EnsureLaunchConditions(context, request.SubmissionId, request.OperationsStamp, request.FinanceStamp);
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,
-            TimeZoneInfo.FindSystemTimeZoneById(context.Timezone)).DateTime);
-        if (today < context.FirstDay || today > context.LastDay)
-            throw new ApiException(409, "Chương trình chỉ được bắt đầu trong khoảng ngày đã duyệt.");
-
+        var recipients = await OperationalRecipients(campaign, state.Members, ApprovedExecutionDays(campaign), ct);
         var now = DateTimeOffset.UtcNow;
+        AddReadyNotice(campaign, state, now);
         campaign.StartedAt = now;
         campaign.StartedBy = request.UserId;
         campaign.StartedSubmissionId = request.SubmissionId;
         campaign.UpdatedAt = now;
         Audit(campaign, request.UserId, "LAUNCH_STARTED", snapshot: request.Evidence);
-        foreach (var recipient in campaign.Assignments.Where(item => item.RevokedAt == null && item.UserId != request.UserId)
-                     .GroupBy(item => item.UserId))
-        {
-            var eventId = Guid.NewGuid();
-            var notification = new CampaignAssignmentEvent(eventId, campaign.OrganizationId, campaign.Id, recipient.Key,
-                campaign.Title, recipient.Select(item => item.Role).Distinct().ToArray(), CampaignStarted: true);
-            db.AssignmentNotifications.Add(new CampaignNotification { Id = eventId,
-                Payload = JsonSerializer.Serialize(notification, SnapshotJson), NextAttemptAt = now });
-        }
+        EnableTeamExecution(campaign, request.UserId);
+        QueueOperationalNotices(campaign, recipients, "STARTED", now);
         try { await repository.Save(ct); }
         catch (ApiException ex) when (ex.Status == 409)
         {
@@ -79,24 +102,64 @@ public sealed partial class CampaignApplication
         return Started(campaign)!;
     }
 
-    private async Task<LaunchContext> BuildLaunchContext(Campaign campaign, Guid actor, OrganizationPermission permission, CancellationToken ct)
+    private static bool IsLaunchDate(LaunchContext context)
+    {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,
+            TimeZoneInfo.FindSystemTimeZoneById(context.Timezone)).DateTime);
+        return today >= context.FirstDay && today <= context.LastDay;
+    }
+
+    private static void EnsureLaunchConditions(LaunchContext context, Guid submissionId, string operationsStamp, string financeStamp)
+    {
+        if (context.SubmissionId != submissionId || !context.HasActiveLeads || !context.HasLocation || context.HasPendingChange ||
+            context.FirstDay is null || context.LastDay is null || context.VerifiedFunds < context.MinimumFunds ||
+            context.HasGoodsIntake && !context.HasGoodsReceiver ||
+            !context.Confirmations.Any(x => x.Section == "OPERATIONS" && x.Stamp == operationsStamp) ||
+            !context.Confirmations.Any(x => x.Section == "FINANCE" && x.Stamp == financeStamp))
+            throw new ApiException(409, "Điều kiện bắt đầu hoặc xác nhận bộ phận đã thay đổi.");
+        if (!IsLaunchDate(context))
+            throw new ApiException(409, "Chương trình chỉ được bắt đầu trong khoảng ngày đã duyệt.");
+    }
+
+    private void AddReadyNotice(Campaign campaign, LaunchState state, DateTimeOffset now)
+    {
+        if (campaign.LaunchReadyNotifiedAt.HasValue) return;
+        var owners = state.Members.Values.Where(member => member.Roles.Contains("OWNER")).Select(member => member.UserId);
+        var managers = campaign.Assignments.Where(assignment => assignment.Role == "CAMPAIGN_MANAGER" &&
+            assignment.RevokedAt is null && state.Members.TryGetValue(assignment.UserId, out var member) &&
+            member.MembershipId == assignment.MembershipId && member.Roles.Contains(assignment.Role)).Select(item => item.UserId);
+        foreach (var userId in owners.Concat(managers).Distinct())
+        {
+            var eventId = Guid.NewGuid();
+            var payload = new CampaignAssignmentEvent(eventId, campaign.OrganizationId, campaign.Id, userId,
+                campaign.Title, [], CampaignReady: true);
+            db.AssignmentNotifications.Add(new CampaignNotification
+            {
+                Id = eventId, Payload = JsonSerializer.Serialize(payload, SnapshotJson), NextAttemptAt = now
+            });
+        }
+        campaign.LaunchReadyNotifiedAt = now;
+    }
+
+    private async Task<LaunchState> BuildLaunchState(Campaign campaign, Guid? actor, OrganizationPermission? permission, CancellationToken ct)
     {
         var submission = FinalSubmission(campaign);
         var published = campaign.Status == "PUBLISHED" && submission?.SubmittedSnapshot is not null;
         var leadIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
         var sections = Array.Empty<string>();
-        var members = published ? (await access.Members(campaign.OrganizationId, ct)).ToDictionary(item => item.UserId) : null;
+        var members = published ? (await access.Members(campaign.OrganizationId, ct)).ToDictionary(item => item.UserId) : [];
         if (published)
         {
             foreach (var role in AssignmentRoles)
             {
                 var assignment = campaign.Assignments.FirstOrDefault(item => item.Role == role && item.IsPrimary &&
-                    item.RevokedAt == null && members!.TryGetValue(item.UserId, out var member) &&
+                    item.RevokedAt == null && members.TryGetValue(item.UserId, out var member) &&
                     member.MembershipId == item.MembershipId && member.Roles.Contains(role));
                 if (assignment is not null) leadIds.Add(role, assignment.UserId);
             }
-            sections = new[] { ("VOLUNTEER_COORDINATOR", "OPERATIONS"), ("FINANCE_MANAGER", "FINANCE") }
-                .Where(item => HasAssignment(campaign, actor, permission, item.Item1)).Select(item => item.Item2).ToArray();
+            if (actor.HasValue && permission is not null)
+                sections = new[] { ("VOLUNTEER_COORDINATOR", "OPERATIONS"), ("FINANCE_MANAGER", "FINANCE") }
+                    .Where(item => HasAssignment(campaign, actor.Value, permission, item.Item1)).Select(item => item.Item2).ToArray();
         }
         var snapshot = published ? JsonSerializer.Deserialize<FinalSnapshot>(submission!.SubmittedSnapshot!, SnapshotJson) : null;
         var days = snapshot?.Operations.Days.Where(day => day.Date.HasValue).OrderBy(day => day.Date).ToArray() ?? [];
@@ -109,13 +172,13 @@ public sealed partial class CampaignApplication
                 var role = confirmation.Section == "OPERATIONS" ? "VOLUNTEER_COORDINATOR" : "FINANCE_MANAGER";
                 return campaign.Assignments.Any(assignment => assignment.UserId == confirmation.UserId &&
                     assignment.Role == role && assignment.RevokedAt == null &&
-                    members!.TryGetValue(assignment.UserId, out var member) &&
+                    members.TryGetValue(assignment.UserId, out var member) &&
                     assignment.MembershipId == member.MembershipId && member.Roles.Contains(role));
             }).ToArray();
         }
         var goods = snapshot?.Budget.Receiving?.Goods;
         var hasReceiver = goods is null || leadIds.ContainsKey("FINANCE_MANAGER");
-        return new(campaign.Id, campaign.OrganizationId, campaign.Title, campaign.Status, Convert.ToBase64String(campaign.Version),
+        var context = new LaunchContext(campaign.Id, campaign.OrganizationId, campaign.Title, campaign.Status, Convert.ToBase64String(campaign.Version),
             published ? submission!.Id : null, days.FirstOrDefault()?.Date, days.LastOrDefault()?.Date,
             snapshot?.Concept.Timezone ?? "Asia/Ho_Chi_Minh", days.Length > 0 && (snapshot!.Concept.EventFormat == "ONLINE" ||
                 days.All(day => !string.IsNullOrWhiteSpace(day.Location)) || !string.IsNullOrWhiteSpace(campaign.Location)),
@@ -124,8 +187,10 @@ public sealed partial class CampaignApplication
                 .Select(group => new LaunchGroup(group.Id, group.Name, group.MinimumConfirmed ?? (group.IsPriority ? group.VolunteerCount : 0))).ToArray(),
             snapshot?.Budget.MinimumAmount ?? 0, snapshot?.Budget.Funding.Where(item => item.Confirmed).Sum(item => item.Amount) ?? 0,
             goods is not null, hasReceiver, sections,
-            permission.Roles.Contains("OWNER") || HasAssignment(campaign, actor, permission, "CAMPAIGN_MANAGER"),
+            actor.HasValue && permission is not null &&
+                (permission.Roles.Contains("OWNER") || HasAssignment(campaign, actor.Value, permission, "CAMPAIGN_MANAGER")),
             confirmations, Started(campaign));
+        return new(context, members);
     }
 
     private static CampaignStarted? Started(Campaign campaign) =>

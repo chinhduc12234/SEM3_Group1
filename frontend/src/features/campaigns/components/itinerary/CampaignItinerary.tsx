@@ -42,12 +42,13 @@ export default function CampaignItinerary({
                     <h4>Hoạt động trong lịch biểu</h4>
                     {schedule.activities?.length ? (
                       schedule.activities.map((activity, activityIndex) => (
-                        <div className={styles.activity} key={activityIndex}>
+                        <div className={styles.activity} id={activity.publicId ? "activity-" + activity.publicId : undefined} key={activity.publicId ?? activityIndex}>
                           <div className={styles.activityTime}>
                             {activity.start || "—"} – {activity.end || "—"}
                           </div>
                           <div>
                             <h4 data-public-translation={activity.title ? "" : undefined}>{activity.title || `Hoạt động ${activityIndex + 1}`}</h4>
+                            {activity.cancelled && <p><strong>Đã hủy</strong></p>}
                             {activity.detail && <p>{activity.detail}</p>}
                             {(activity.ward || province || activity.address) && <p className={styles.activityPlace}>
                               <strong>Địa điểm:</strong>{" "}

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContext";
-import { focusAreas, labelsForRoles } from "@/features/organizations/types/workspace";
-import WorkspaceImage from "@/features/organizations/workspace/components/WorkspaceImage";
+import { focusAreas } from "@/features/organizations/types/workspace";
+import { ManagementAction, ManagementHeader } from "@/features/campaigns/management/components/ManagementFlow";
 import styles from "@/features/organizations/workspace/Workspace.module.css";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { ProgressTrack, Stat, StatGrid } from "@/shared/ui/StatusVisuals";
@@ -19,7 +19,7 @@ export default function WorkspaceOverviewScreen() {
   const isOwner = data.roles.includes("OWNER");
   useEffect(() => {
     if (!isOwner) router.replace(`${root}/${data.roles.some((role) =>
-      ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role)) ? "work" : "members"}`);
+      ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role)) ? "work" : "field-work"}`);
   }, [data.roles, isOwner, root, router]);
   if (!isOwner) return null;
   const stats = data.statistics;
@@ -38,22 +38,11 @@ export default function WorkspaceOverviewScreen() {
 
   return (
     <div className={styles.ownerDashboard}>
-      <header className={styles.ownerWelcome}>
-        <div className={styles.ownerWelcomeCopy}>
-          <h1>Tổng quan tổ chức</h1>
-        </div>
-        <div className={styles.ownerWelcomeBrand}>
-          {data.profile.hasLogo ? (
-            <WorkspaceImage id={data.id} kind="logo" version={data.profile.version} />
-          ) : (
-            <span aria-hidden="true">{data.profile.displayName.slice(0, 1).toUpperCase()}</span>
-          )}
-          <div>
-            <strong>{data.profile.displayName}</strong>
-            <small>{labelsForRoles(data.roles)}</small>
-          </div>
-        </div>
-      </header>
+      <ManagementHeader title="Tổng quan tổ chức" context={data.profile.displayName}
+        description="Mở việc cần duyệt hoặc tra cứu chương trình đang phụ trách.">
+        <ManagementAction href={`${root}/work`}>Mở việc cần xử lý</ManagementAction>
+        <Link href={`${root}/campaigns`}>Xem tất cả chương trình</Link>
+      </ManagementHeader>
 
       <div className={styles.ownerSectionHeading}>
         <div>

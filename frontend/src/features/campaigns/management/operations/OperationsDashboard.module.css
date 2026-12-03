@@ -43,6 +43,7 @@
 .activityHeader h4 { font-size: 1.1rem; margin: 0; color: var(--ops-ink); }
 .activityHeader p { color: var(--ops-muted); margin: .35rem 0 0; }
 .activityBody { padding: 1rem; }
+.activityList { display: grid; gap: .55rem; }
 .activityBody textarea { min-height: 6rem; }
 .saveBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 0 0; margin-top: 1.25rem; border-top: 1px solid var(--ops-border); }
 .saveBar p { margin: 0; color: var(--ops-muted); }

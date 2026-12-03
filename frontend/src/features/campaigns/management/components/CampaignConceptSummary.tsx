@@ -1,14 +1,15 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { campaignTypes, causes, type PlannedCampaignAddress } from "../../types/campaigns";
+import { campaignTypes, type PlannedCampaignAddress } from "../../types/campaigns";
 import { formatCampaignDate } from "../../formatCampaignDate";
 import { conceptSteps, eventFormats, fieldsForStep, formatPlannedAddress, type ConceptForm } from "../campaignConceptFields";
 import styles from "../CampaignManagement.module.css";
 
 export default function CampaignConceptSummary({
-  values, address, parentTitle, parentHref, editStep,
+  values, causeName, address, parentTitle, parentHref, editStep,
 }: {
   values: ConceptForm;
+  causeName: string;
   address?: PlannedCampaignAddress | null;
   parentTitle?: string | null;
   parentHref?: string;
@@ -24,7 +25,7 @@ export default function CampaignConceptSummary({
         if (index === 0) {
           rows.unshift(
             { label: "Loại hồ sơ", value: campaignTypes[values.campaignType] },
-            { label: "Danh mục thiện nguyện", value: causes[values.cause] },
+            { label: "Danh mục thiện nguyện", value: causeName },
           );
           if (values.campaignType === "EVENT") {
             if (values.parentCampaignId) {

@@ -9,7 +9,8 @@ using Shared;
 namespace DonationService.Services;
 
 public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonationClient campaigns,
-    DonationAccountDirectory accounts, FundraisingProgressService progress, IConfiguration configuration, IHostEnvironment environment)
+    DonationAccountDirectory accounts, FundraisingProgressService progress, DonationLaunchReadiness readiness,
+    IConfiguration configuration, IHostEnvironment environment)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OtpLifetime = TimeSpan.FromMinutes(3);
@@ -19,6 +20,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
 
     public string Availability(CampaignDonationContext context, DonationSummary summary, DateTimeOffset now)
     {
+        if (context.OperationalWritesClosed) return "CLOSED";
         if (!SandboxEnabled) return "UNAVAILABLE";
         if (summary.IsClosed || summary.Targets.Length == 0 || summary.Targets.All(target => target.IsComplete)) return "CLOSED";
         var today = LocalDate(context, now);
@@ -33,9 +35,9 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         if (request.CampaignId == Guid.Empty || request.BudgetItemId == Guid.Empty || request.RequestId == Guid.Empty ||
             request.Amount <= 0 || request.Amount != decimal.Truncate(request.Amount) || request.Amount > 1_000_000_000_000_000m)
             throw new ApiException(400, "Chọn khoản dự toán và nhập số tiền VND nguyên lớn hơn 0.");
-        var context = await campaigns.Get(request.CampaignId, ct, includeRecipients: false);
         var donor = await accounts.Get(userId, ct);
-        await using var gate = await Lock(context.CampaignId, ct);
+        await using var gate = await Lock(request.CampaignId, ct);
+        var context = await campaigns.Get(request.CampaignId, ct, includeRecipients: false);
         var now = DateTimeOffset.UtcNow;
         if (request.RequestId is Guid requestId)
         {
@@ -49,6 +51,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
                 return View(existing, now);
             }
         }
+        await readiness.EnsureEditable(context, ct);
         var target = context.Targets.SingleOrDefault(item => item.Id == request.BudgetItemId)
             ?? throw new ApiException(400, "Khoản dự toán không thuộc mục tiêu gây quỹ công khai của chiến dịch.");
         var summary = await progress.Summary(context, ct);
@@ -75,8 +78,9 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         if (account.Length is < 6 or > 20 || account.Any(character => !char.IsAsciiDigit(character)))
             throw new ApiException(400, "Số tài khoản thử nghiệm chỉ gồm 6–20 chữ số.");
         var campaignId = await FindCampaign(donationId, userId, ct);
-        var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
         await using var gate = await Lock(campaignId, ct);
+        var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
+        await readiness.EnsureEditable(context, ct);
         var donation = await FindDonation(donationId, userId, ct);
         var now = DateTimeOffset.UtcNow;
         if (donation.Status == "CONFIRMED") throw new ApiException(409, "Khoản ủng hộ này đã được xác nhận.");
@@ -116,11 +120,12 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         var existing = await db.Donations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == donationId && x.DonorUserId == userId, ct)
             ?? throw new ApiException(404, "Không tìm thấy khoản ủng hộ.");
         if (existing.Status == "CONFIRMED") return View(existing, DateTimeOffset.UtcNow);
-        var context = await campaigns.Get(existing.CampaignId, ct);
         await using var gate = await Lock(existing.CampaignId, ct);
         var donation = await FindDonation(donationId, userId, ct);
         var now = DateTimeOffset.UtcNow;
         if (donation.Status == "CONFIRMED") return View(donation, now);
+        var context = await campaigns.Get(existing.CampaignId, ct);
+        await readiness.EnsureEditable(context, ct);
         RequireActive(donation, now);
         if (donation.Status != "OTP_PENDING") throw new ApiException(409, "Hãy nhập số tài khoản sandbox để nhận OTP trước.");
         var challenge = await db.SandboxOtpChallenges.SingleOrDefaultAsync(x => x.DonationId == donation.Id, ct)

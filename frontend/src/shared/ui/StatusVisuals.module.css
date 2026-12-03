@@ -86,13 +86,18 @@
   display: flex;
   align-items: stretch;
   width: 100%;
-  min-height: .55rem;
+  min-height: .68rem;
   margin-block: .3rem;
   background: var(--visual-empty);
   overflow: hidden;
   border-radius: 99rem;
 }
 .track > span { display: block; flex: none; background: var(--tone-fill); }
+.track > span + span { border-inline-start: 1px solid #ffffffa6; }
+.track[data-state] > span { transition: width 220ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .track[data-state] > span { transition: none; }
+}
 .legend {
   display: flex;
   flex-wrap: wrap;

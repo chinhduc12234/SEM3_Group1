@@ -1,0 +1,87 @@
+.actionLink {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .55rem .9rem;
+  border: 1px solid #bdd5c8;
+  border-radius: .65rem;
+  background: #fff;
+  color: #145b43;
+  text-align: center;
+  font-weight: 750;
+  text-decoration: none;
+}
+.actionLink:hover { background: #e1f2e8; }
+.blockers { border-color: #eed9d2; background: #fffaf8; }
+.blockerList, .stockList, .historyList { list-style: none; margin: 0; padding: 0; }
+.blockerList li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+  padding: .7rem 0;
+  border-top: 1px solid #efdfda;
+}
+.blockerList a { color: #176049; font-weight: 700; }
+.reconciliation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.metricCard {
+  display: grid;
+  min-width: 0;
+  gap: .9rem;
+  padding: clamp(.8rem, 2vw, 1.1rem);
+  border: 1px solid #dfebe2;
+  border-radius: .75rem;
+  background: #f7faf8;
+}
+.costs, .stockNumbers { margin: 0; }
+.costs { display: grid; gap: .55rem; }
+.costs > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .6rem; }
+.costs dt, .stockNumbers dt { color: #4c6258; font-size: .84rem; }
+.costs dd, .stockNumbers dd { margin: 0; overflow-wrap: anywhere; font-weight: 750; font-variant-numeric: tabular-nums; }
+.costTrack { grid-column: 1 / -1; }
+.stockList { display: grid; gap: .75rem; }
+.stockList li {
+  display: grid;
+  min-width: 0;
+  gap: .35rem;
+  padding: .7rem;
+  border: 1px solid #dfeae2;
+  border-radius: .6rem;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.stockNumbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: .5rem .8rem;
+  padding-top: .55rem;
+  border-top: 1px solid #e1ebe4;
+}
+.anchor { scroll-margin-top: 1rem; }
+.blockers { scroll-margin-top: 1rem; }
+.field { display: grid; gap: .4rem; }
+.field p { font-size: .875rem; }
+.field textarea { font: inherit; }
+.required { color: #7d392c; font-size: .8rem; font-weight: 700; }
+.submissionNotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .7rem;
+}
+.submissionNotes article { display: grid; gap: .5rem; padding: .85rem; background: #f5f9f6; border-radius: .6rem; }
+.history { background: white; }
+.historyList { padding: 0 .85rem .65rem; }
+.historyList li { padding: .6rem 0; border-top: 1px solid #e3ece6; }
+.historyList time { color: #4c6258; font-size: .84rem; }
+.historyList p { margin: .25rem 0 0; }
+
+@media (max-width: 56rem) {
+  .reconciliation { grid-template-columns: minmax(0, 1fr); }
+}

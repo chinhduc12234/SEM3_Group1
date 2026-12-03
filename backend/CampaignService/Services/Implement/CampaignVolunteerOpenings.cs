@@ -12,10 +12,22 @@ public sealed partial class CampaignApplication
             throw new ApiException(404, "Chiến dịch chưa mở đăng ký tình nguyện viên.");
 
         var plan = ReadOperationsPlan(campaign);
-        var days = plan.Days.OrderBy(day => day.Date).Select(day => new CampaignVolunteerOpeningDay(
-            day.Id, day.Date, day.Title, day.Location,
-            day.Activities.Select(activity => new CampaignVolunteerOpeningActivity(
-                activity.Id, activity.Title, activity.Start, activity.End, activity.Location, activity.Tasks)).ToArray())).ToArray();
+        var concept = ReadConcept(campaign);
+        var online = concept?.EventFormat == "ONLINE";
+        var changedActivities = ReadExecutionChanges(campaign).Where(change => change.Status == "APPROVED" && change.After is not null)
+            .Select(change => change.Before.ActivityId).ToHashSet();
+        var activityStates = ExecutionStates(campaign);
+        var teamCancellations = ReadTeamExecutionStates(campaign).Values.Where(row => row.Status == "CANCELLED")
+            .ToLookup(row => row.TeamId, row => row.ActivityId);
+        var days = plan.Days.OrderBy(day => day.Date).Select(day =>
+        {
+            var approved = IsApprovedExecutionDay(day);
+            return new CampaignVolunteerOpeningDay(day.Id, day.Date, day.Title, day.Location,
+                day.Activities.Select(activity => new CampaignVolunteerOpeningActivity(
+                    activity.Id, activity.Title, activity.Start, activity.End, activity.Location, "",
+                    changedActivities.Contains(activity.Id), activityStates.GetValueOrDefault(activity.Id)?.Status == "CANCELLED")).ToArray(),
+                approved ? day.Objective : "", approved && !online ? day.MapPin : null, approved);
+        }).ToArray();
         var dayById = plan.Days.ToDictionary(day => day.Id);
         var activityById = plan.Days.SelectMany(day => day.Activities).ToDictionary(activity => activity.Id);
         var teamById = plan.Teams.ToDictionary(team => team.Id);
@@ -25,7 +37,7 @@ public sealed partial class CampaignApplication
         var memberNames = hasTeamLeader
             ? (await access.Members(campaign.OrganizationId, ct)).ToDictionary(member => member.UserId, member => member.FullName)
             : new Dictionary<Guid, string>();
-        var categoryById = VolunteerGroupCategories.ToDictionary(category => category.Id, category => category.Name, StringComparer.Ordinal);
+        var categoryById = (await ReadVolunteerGroupCategories(ct)).ToDictionary(category => category.Id, category => category.Name, StringComparer.Ordinal);
         var groups = recruitingGroups
             .Select(group =>
             {
@@ -41,13 +53,14 @@ public sealed partial class CampaignApplication
                 return new CampaignVolunteerOpeningGroup(group.Id, group.Name, group.CategoryId,
                     categoryById.GetValueOrDefault(group.CategoryId) ?? group.CategoryId, group.VolunteerCount,
                     day?.Id, day?.Date, day?.Title, activity?.Id, activity?.Title,
-                    group.TeamId, team?.Name, teamLeaderName, group.Notes, group.IsPriority, group.RequiresReview, group.ActivityIds);
+                    group.TeamId, team?.Name, teamLeaderName, group.Notes, group.IsPriority, group.RequiresReview, group.ActivityIds,
+                    group.TeamId is Guid assignedTeam ? teamCancellations[assignedTeam].ToArray() : null);
             }).ToArray();
 
         if (groups.Length == 0)
             throw new ApiException(404, "Chiến dịch chưa có nhóm tình nguyện đang tuyển.");
 
         return new CampaignVolunteerOpenings(campaign.Id, campaign.Title, campaign.StartDate, campaign.EndDate,
-            campaign.Location, days, groups, ReadConcept(campaign)?.Timezone);
+            campaign.Location, days, groups, concept?.Timezone, !campaign.StartedAt.HasValue, OperationalWritesClosed(campaign), online);
     }
 }

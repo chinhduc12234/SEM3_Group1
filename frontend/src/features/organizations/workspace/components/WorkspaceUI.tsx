@@ -3,6 +3,9 @@ import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import styles from "./WorkspaceUI.module.css";
 
 const paths = {
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "m6 6 12 12M18 6 6 18",
+  flag: "M5 21V4m0 1c4-4 8 4 14 0v10c-6 4-10-4-14 0",
   work: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   calendar: "M7 3v4m10-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 14h2m4 0h2m-8 3h2",
   people: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m19 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",

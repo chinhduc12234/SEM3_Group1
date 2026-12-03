@@ -47,7 +47,7 @@ public sealed class VolunteerRegistrationsController(IVolunteerRegistrationServi
 
     [HttpGet("campaigns/{campaignId:guid}/registrations")]
     public async Task<VolunteerRegistrationPage> ListForReview(Guid campaignId,
-        [RegularExpression("^(SUBMITTED|UNDER_REVIEW|APPROVED|WAITLISTED|REJECTED|WITHDRAWN)$")] string status = "SUBMITTED",
+        [RegularExpression("^(PENDING|SUBMITTED|UNDER_REVIEW|APPROVED|WAITLISTED|REJECTED|WITHDRAWN)$")] string status = "SUBMITTED",
         [Range(1, 100000)] int page = 1, [Range(1, 100)] int pageSize = 20, CancellationToken ct = default)
     {
         if (!Guid.TryParse(User.FindFirstValue("sub"), out var reviewerId)) throw new Shared.ApiException(401, "Tài khoản đăng nhập không hợp lệ.");

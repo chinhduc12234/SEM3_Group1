@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
 using Shared;
 using VolunteerService.Contracts;
 using VolunteerService.Data;
@@ -37,7 +39,9 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         var activityId = request.ActivityId;
         var groupId = request.GroupId;
         ValidateIds(userId, campaignId, activityId, groupId);
+        await using var gate = await registrations.LockCampaign(campaignId, ct);
         var access = await RequireTeamLead(userId, campaignId, activityId, groupId, ct);
+        EnsureActivityAvailable(access);
         ValidateRequest(request, access);
         if (request.RequiredVolunteers > access.GroupTarget)
             throw new ApiException(400, "Số người cần cho task không được vượt chỉ tiêu của nhóm trong kế hoạch vận hành.");
@@ -70,7 +74,11 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
     {
         ValidateIds(userId, taskId);
         var task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
+        await using var gate = await registrations.LockCampaign(task.CampaignId, ct);
+        db.ChangeTracker.Clear();
+        task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
         var access = await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct);
+        EnsureActivityAvailable(access);
         if (task.Status is "CANCELLED" or "COMPLETED")
             throw new ApiException(409, "Task đã hủy hoặc hoàn thành nên không thể sửa.");
         ValidateRequest(request, access);
@@ -97,7 +105,11 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
     {
         ValidateIds(userId, taskId);
         var task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
-        await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct);
+        await using var gate = await registrations.LockCampaign(task.CampaignId, ct);
+        db.ChangeTracker.Clear();
+        task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
+        var access = await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct);
+        VolunteerOperationalWrites.EnsureOpen(access.OperationalWritesClosed);
         if (task.Status == "COMPLETED")
             throw new ApiException(409, "Task đã hoàn thành nên không thể hủy.");
         if (task.Status != "CANCELLED")
@@ -124,6 +136,7 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         await using var gate = await registrations.LockCampaign(task.CampaignId, ct);
         db.ChangeTracker.Clear();
         task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
+        EnsureActivityAvailable(await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct));
         if (task.Status is "DRAFT" or "CANCELLED" or "COMPLETED")
             throw new ApiException(409, "Task hiện không nhận phân công volunteer.");
         var registrationIds = request.RegistrationIds ?? [];
@@ -183,7 +196,11 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
     {
         ValidateIds(userId, taskId, assignmentId);
         var task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
-        await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct);
+        await using var gate = await registrations.LockCampaign(task.CampaignId, ct);
+        db.ChangeTracker.Clear();
+        task = await repository.Find(taskId, ct) ?? throw new ApiException(404, "Không tìm thấy task.");
+        var access = await RequireTeamLead(userId, task.CampaignId, task.ActivityId, task.GroupId, ct);
+        VolunteerOperationalWrites.EnsureOpen(access.OperationalWritesClosed);
         var assignment = await repository.FindAssignment(taskId, assignmentId, ct)
             ?? throw new ApiException(404, "Không tìm thấy phân công trong task này.");
         if (assignment.Status is "CANCELLED" or "DECLINED")
@@ -197,7 +214,28 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
     public async Task<MyVolunteerTaskView[]> Mine(Guid userId, CancellationToken ct)
     {
         if (userId == Guid.Empty) throw new ApiException(401, "Tài khoản đăng nhập không hợp lệ.");
-        return (await repository.Mine(userId, ct)).Select(ToMyTaskView).ToArray();
+        var assignments = await repository.Mine(userId, ct);
+        var scopes = assignments.Where(CanRespondToAssignment).Select(AssignmentScope).Distinct();
+        var availability = new ConcurrentDictionary<(Guid CampaignId, Guid ActivityId, Guid GroupId), string>();
+        await Parallel.ForEachAsync(scopes, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = ct },
+            async (scope, token) =>
+            {
+                try
+                {
+                    var access = await campaignAccess.Check(scope.CampaignId, scope.ActivityId, scope.GroupId, userId, token);
+                    availability[scope] = !access.PolicyVerified ? "UNAVAILABLE" : access.OperationalWritesClosed ? "LOCKED"
+                        : access.ActivityCancelled ? "CANCELLED" : "AVAILABLE";
+                }
+                catch (ApiException ex) when (ex.Status == 503)
+                {
+                    availability[scope] = "UNAVAILABLE";
+                }
+                catch (JsonException)
+                {
+                    availability[scope] = "UNAVAILABLE";
+                }
+            });
+        return assignments.Select(row => ToMyTaskView(row, availability.GetValueOrDefault(AssignmentScope(row), "UNAVAILABLE"))).ToArray();
     }
 
     public async Task<MyVolunteerTaskView> Respond(Guid userId, Guid assignmentId, TaskResponseRequest request, CancellationToken ct)
@@ -208,10 +246,8 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         db.ChangeTracker.Clear();
         assignment = await repository.FindMyAssignment(userId, assignmentId, ct)
             ?? throw new ApiException(404, "Không tìm thấy nhiệm vụ của bạn.");
-        if (assignment.Status is "CANCELLED" or "COMPLETED" || assignment.Task.Status is "CANCELLED" or "COMPLETED" ||
-            assignment.Registration.Status != "APPROVED" ||
-            !assignment.Registration.GroupAssignments.Any(group => group.GroupId == assignment.Task.GroupId &&
-                group.Status == "ACTIVE" && group.ConfirmedAt != null))
+        await EnsureAssignedActivityAvailable(assignment.Task, userId, ct);
+        if (!HasActiveTaskMembership(assignment))
             throw new ApiException(409, "Nhiệm vụ hoặc ca tình nguyện hiện không còn hoạt động.");
         var note = request.Note?.Trim();
         if (!request.Accept && string.IsNullOrWhiteSpace(note)) throw new ApiException(400, "Ghi ngắn gọn vướng mắc để trưởng đội xử lý.");
@@ -240,7 +276,11 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         assignment = await repository.FindMyAssignment(userId, assignmentId, ct)
             ?? throw new ApiException(404, "Không tìm thấy phân công task của bạn.");
 
+        var access = await campaignAccess.Check(assignment.Task.CampaignId, assignment.Task.ActivityId, assignment.Task.GroupId, userId, ct);
+        EnsureVerifiedPolicy(access);
+        VolunteerOperationalWrites.EnsureOpen(access.OperationalWritesClosed);
         if (assignment.Status == "COMPLETED") return ToMyTaskView(assignment);
+        EnsureActivityAvailable(access);
         if (assignment.Status is "CANCELLED" or "DECLINED")
             throw new ApiException(409, "Phân công đã bị hủy hoặc từ chối, không thể đánh dấu hoàn thành.");
         if (assignment.Registration.Status != "APPROVED" ||
@@ -257,12 +297,26 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         return ToMyTaskView(assignment);
     }
 
-    private static MyVolunteerTaskView ToMyTaskView(TaskAssignment assignment) => new(
+    private static bool HasActiveTaskMembership(TaskAssignment assignment) =>
+        assignment.Status is not ("CANCELLED" or "COMPLETED") &&
+        assignment.Task.Status is not ("CANCELLED" or "COMPLETED") &&
+        assignment.Registration.Status == "APPROVED" &&
+        assignment.Registration.GroupAssignments.Any(group => group.GroupId == assignment.Task.GroupId &&
+            group.Status == "ACTIVE" && group.ConfirmedAt != null);
+
+    private static bool CanRespondToAssignment(TaskAssignment assignment) =>
+        (assignment.Status is "ASSIGNED" or "ACCEPTED" or "IN_PROGRESS") && HasActiveTaskMembership(assignment);
+
+    private static (Guid CampaignId, Guid ActivityId, Guid GroupId) AssignmentScope(TaskAssignment assignment) =>
+        (assignment.Task.CampaignId, assignment.Task.ActivityId, assignment.Task.GroupId);
+
+    private static MyVolunteerTaskView ToMyTaskView(TaskAssignment assignment, string availability = "AVAILABLE") => new(
         assignment.Id, assignment.TaskId, assignment.Task.CampaignId, assignment.Task.ActivityId,
         assignment.Task.GroupId, assignment.Task.Name, assignment.Task.Description,
         assignment.Task.StartTime, assignment.Task.EndTime, assignment.Task.Priority,
         assignment.Task.Status, assignment.Status, assignment.AssignedAt, assignment.StartedAt,
-        assignment.CompletedAt, assignment.VolunteerNote, assignment.ManagerNote);
+        assignment.CompletedAt, assignment.VolunteerNote, assignment.ManagerNote,
+        CanRespondToAssignment(assignment) ? availability : "INACTIVE");
 
     private async Task<CampaignTaskAccessResult> RequireTeamLead(Guid userId, Guid campaignId,
         Guid activityId, Guid groupId, CancellationToken ct)
@@ -288,6 +342,25 @@ public sealed class VolunteerTaskService(IVolunteerTaskRepository repository,
         if (request.StartTime is TimeOnly taskStart && access.ActivityStart is TimeOnly activityStart && taskStart < activityStart ||
             request.EndTime is TimeOnly taskEnd && access.ActivityEnd is TimeOnly activityEnd && taskEnd > activityEnd)
             throw new ApiException(400, "Thời gian task phải nằm trong khung giờ hoạt động của CampaignService.");
+    }
+
+    private async Task EnsureAssignedActivityAvailable(VolunteerTask task, Guid userId, CancellationToken ct)
+    {
+        var access = await campaignAccess.Check(task.CampaignId, task.ActivityId, task.GroupId, userId, ct);
+        EnsureVerifiedPolicy(access);
+        EnsureActivityAvailable(access);
+    }
+
+    private static void EnsureVerifiedPolicy(CampaignTaskAccessResult access)
+    {
+        if (!access.PolicyVerified)
+            throw new ApiException(503, "Chưa xác minh được quyền cập nhật nhiệm vụ.");
+    }
+
+    private static void EnsureActivityAvailable(CampaignTaskAccessResult access)
+    {
+        VolunteerOperationalWrites.EnsureOpen(access.OperationalWritesClosed);
+        if (access.ActivityCancelled) throw new ApiException(409, "Hoạt động đã bị hủy.");
     }
 
     private static bool IsActiveAssignment(TaskAssignment assignment) =>

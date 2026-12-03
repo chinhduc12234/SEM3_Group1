@@ -3,6 +3,7 @@ import Link from "next/link";
 import { api, downloadDocument } from "@/shared/api/api";
 import { campaignStatuses, type Campaign } from "../../types/campaigns";
 import { conceptForm } from "../campaignConceptFields";
+import { useCampaignCauses } from "../../hooks/useCampaignCauses";
 import CampaignConceptSummary from "./CampaignConceptSummary";
 import styles from "../CampaignManagement.module.css";
 import { formatCampaignDate } from "../../formatCampaignDate";
@@ -42,6 +43,7 @@ export default function CampaignConceptDetails({
   campaign: Campaign;
   mediaPreviews: Record<string, { url?: string; error?: string }>;
 }) {
+  const catalog = useCampaignCauses();
   const [error, setError] = useState("");
   const [related, setRelated] = useState<RelatedCampaigns>();
   const [relatedError, setRelatedError] = useState("");
@@ -72,7 +74,7 @@ export default function CampaignConceptDetails({
         <span className={`badge ${campaign.status}`}>{campaignStatuses[campaign.status]}</span>
       </div>
       {campaign.code && <p className="muted">Mã hồ sơ {campaign.code}</p>}
-      <CampaignConceptSummary values={conceptForm(campaign)} address={campaign.concept?.plannedAddress}
+      <CampaignConceptSummary values={conceptForm(campaign)} causeName={catalog.label(campaign.cause)} address={campaign.concept?.plannedAddress}
         parentTitle={campaign.parentCampaignTitle} parentHref={related?.parent ? `${base}/${related.parent.id}` : undefined} />
       {!!related?.children.length && <section className={styles.reviewBlock}>
         <h4>Sự kiện trực thuộc</h4>

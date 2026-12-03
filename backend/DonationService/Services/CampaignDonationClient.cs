@@ -7,6 +7,24 @@ namespace DonationService.Services;
 
 public sealed class CampaignDonationClient(IHttpClientFactory clients)
 {
+    public async Task<StockActivityAccess> GetStockAccess(Guid campaignId, Guid actor, Guid? activityId, bool write, CancellationToken ct)
+    {
+        try
+        {
+            var path = $"internal/campaigns/{campaignId}/inventory-access/{actor}?write={write}";
+            if (activityId is Guid activity) path += $"&activityId={activity}";
+            using var response = await clients.CreateClient("campaign-internal").GetAsync(path, ct);
+            if (response.StatusCode == HttpStatusCode.NotFound) throw new ApiException(404, "Không tìm thấy chiến dịch hoặc hoạt động.");
+            if (response.StatusCode == HttpStatusCode.Forbidden) throw new ApiException(403, "Bạn không có quyền đối chiếu hoặc bàn giao hiện vật.");
+            if (response.StatusCode == HttpStatusCode.Conflict) throw new ApiException(409, "Hoạt động hiện không cho phép bàn giao hiện vật.");
+            if (!response.IsSuccessStatusCode) throw new ApiException(503, "Chưa xác minh được quyền bàn giao hiện vật.");
+            return await response.Content.ReadFromJsonAsync<StockActivityAccess>(ct)
+                ?? throw new ApiException(503, "Thông tin bàn giao hiện vật không hợp lệ.");
+        }
+        catch (HttpRequestException) { throw new ApiException(503, "Không kết nối được dịch vụ chiến dịch."); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new ApiException(503, "Tải thông tin chiến dịch quá thời gian."); }
+    }
+
     public async Task<CampaignDonationContext> Get(Guid campaignId, CancellationToken ct, bool includeRecipients = true)
     {
         try

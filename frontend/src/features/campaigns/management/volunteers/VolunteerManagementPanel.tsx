@@ -6,7 +6,8 @@ import { Stat, StatGrid, StatusPill } from "@/shared/ui/StatusVisuals";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { WorkspaceEmpty, WorkspaceIcon, WorkspaceLoading } from "@/features/organizations/workspace/components/WorkspaceUI";
-import ops from "../operations/OperationsDashboard.module.css";
+import { ManagementSections } from "../components/ManagementFlow";
+import flow from "../components/ManagementFlow.module.css";
 import VolunteerGroupsPane from "./VolunteerGroupsPane";
 import VolunteerApplicantProfile from "./VolunteerApplicantProfile";
 import RemoveVolunteerDialog from "./RemoveVolunteerDialog";
@@ -16,10 +17,11 @@ import styles from "./VolunteerManagementPanel.module.css";
 export default function VolunteerManagementPanel({ campaignId }: { campaignId: string }) {
   const { locale, t } = useLocale();
   const dateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "vi-VN", { dateStyle: "medium", timeZone: "UTC" });
-  const [pane, setPane] = useState<Pane>("groups");
-  const [status, setStatus] = useState("SUBMITTED");
+  const [selectedPane, setPane] = useState<Pane>();
+  const [status, setStatus] = useState("PENDING");
   const [page, setPage] = useState(1);
   const [view, setView] = useState<GroupsView>();
+  const pane = selectedPane ?? (view?.pendingRegistrations ? "applications" : "groups");
   const [members, setMembers] = useState<GroupMember[]>();
   const [selectedGroup, setSelectedGroup] = useState("");
   const [applications, setApplications] = useState<RegistrationPage>();
@@ -160,19 +162,19 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
     {error && <p className="notice error" role="alert">{error}</p>}
     {!view && !error && <WorkspaceLoading>Đang tải nhóm và chỉ tiêu…</WorkspaceLoading>}
     {view && <>
-      <StatGrid label={t("Tổng quan tuyển tình nguyện")}>
+      <ManagementSections items={[
+        { key: "groups", title: "Nhóm và thành viên", count: view.groups.length },
+        { key: "applications", title: "Duyệt hồ sơ", count: view.pendingRegistrations },
+      ]} value={pane} label="Quản lý tình nguyện viên" onChange={setPane} disabled={busy} />
+      <div className={flow.sectionLead}><p>{pane === "groups"
+        ? "Chọn một nhóm để xem người đã xác nhận và số chỗ còn thiếu."
+        : "Mở một hồ sơ, kiểm tra thông tin rồi quyết định có xếp nhóm hay không."}</p></div>
+      {pane === "groups" && <StatGrid label={t("Tổng quan tuyển tình nguyện")}>
         <Stat label={t("Đã xác nhận ca")} value={view.groups.reduce((sum, group) => sum + group.confirmedCount, 0)} tone="positive" icon={<WorkspaceIcon name="check" />} />
         <Stat label={t("Nhóm đã xếp đủ")} value={`${fullGroups}/${view.groups.length}`} tone="info" icon={<WorkspaceIcon name="people" />} />
         <Stat label={t("Suất chưa xếp")} value={shortfall} icon={<WorkspaceIcon name="calendar" />} />
         <Stat label={t("Hồ sơ chờ duyệt")} value={view.pendingRegistrations} tone={view.pendingRegistrations ? "warning" : "neutral"} icon={<WorkspaceIcon name="file" />} />
-      </StatGrid>
-      <div className={ops.tabs} role="group" aria-label="Quản lý tình nguyện viên">
-        <button type="button" aria-pressed={pane === "groups"} disabled={busy}
-          className="quiet" onClick={() => setPane("groups")}><WorkspaceIcon name="people" />Nhóm và thành viên</button>
-        <button type="button" aria-pressed={pane === "applications"} disabled={busy}
-          className="quiet" onClick={() => setPane("applications")}><WorkspaceIcon name="file" />Duyệt hồ sơ
-          <span>{view.pendingRegistrations}</span></button>
-      </div>
+      </StatGrid>}
 
       {pane === "groups" && <VolunteerGroupsPane groups={view.groups} selectedGroup={selectedGroup}
         onSelectGroup={setSelectedGroup} members={members} error={error} dateFormat={dateFormat} />}

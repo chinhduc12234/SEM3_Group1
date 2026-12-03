@@ -15,6 +15,40 @@ using FirebaseAdmin.Messaging;
 using Google.Apis.Auth.OAuth2;
 using Notification = NotificationService.Models.Notification;
 
+if (args.Contains("--operational-routes"))
+{
+    var orgId = Guid.NewGuid();
+    var campaignId = Guid.NewGuid();
+    var registrationId = Guid.NewGuid();
+    var workspace = $"/organizations/{orgId}/manage";
+    var execution = $"{workspace}/campaigns/{campaignId}";
+    var day = new DateOnly(2026, 12, 4);
+    foreach (var (notice, expected) in new (CampaignOperationalNotice, string)[]
+    {
+        (new("STARTED", "FIELD"), workspace + "/field-work"),
+        (new("STARTED", "TEAM_LEAD"), execution + "/team-execution"),
+        (new("REMINDER", "TEAM_LEAD", ScheduledDate: day), execution + "/team-execution"),
+        (new("STARTED", "OWNER"), execution + "/team-execution"),
+        (new("STARTED", "CAMPAIGN_MANAGER"), execution + "/team-execution"),
+        (new("STARTED", "VOLUNTEER_COORDINATOR"), execution + "/team-execution"),
+        (new("STARTED", "FINANCE_MANAGER"), $"{workspace}/budget/{campaignId}"),
+        (new("STARTED", "ACTIVITY_OPERATOR"), execution + "/execution"),
+        (new("STARTED", "VOLUNTEER", registrationId), $"/account/participation/{registrationId}#my-schedule"),
+        (new("REMINDER", "VOLUNTEER", registrationId, day), $"/account/participation/{registrationId}#schedule-2026-12-04"),
+        (new("COMPLETED", "CAMPAIGN_MANAGER", Summary: new(2, 2, 0)), execution + "/execution/summary"),
+        (new("COMPLETED", "VOLUNTEER_COORDINATOR", Summary: new(2, 2, 0)), execution + "/team-execution"),
+        (new("COMPLETED", "FINANCE_MANAGER", Summary: new(2, 2, 0)), $"{workspace}/budget/{campaignId}"),
+    })
+    {
+        var item = new CampaignAssignmentEvent(Guid.NewGuid(), orgId, campaignId, Guid.NewGuid(), "Campaign",
+            [], OperationalNotice: notice);
+        var actual = OperationalNotifications.Create(item).Url;
+        if (actual != expected) throw new Exception($"{notice.Action}/{notice.Audience}: got {actual}, expected {expected}.");
+    }
+    Console.WriteLine("PASS: 13 operational notification destinations.");
+    return;
+}
+
 if (args.Contains("--validate-firebase"))
 {
     var path = Environment.GetEnvironmentVariable("FIREBASE_TEST_CREDENTIAL") ?? throw new InvalidOperationException("Set FIREBASE_TEST_CREDENTIAL.");

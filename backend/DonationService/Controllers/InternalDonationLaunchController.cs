@@ -6,17 +6,17 @@ using Shared;
 
 namespace DonationService.Controllers;
 
-[ApiController, Route("internal/launch/campaigns/{campaignId:guid}/goods")]
+[ApiController, Route("internal/launch/campaigns/{campaignId:guid}")]
 public sealed class InternalDonationLaunchController(DonationLaunchReadiness readiness, IConfiguration config) : ControllerBase
 {
-    [HttpGet]
+    [HttpGet("goods")]
     public Task<LaunchGoodsSnapshot> Snapshot(Guid campaignId, CancellationToken ct)
     {
         RequireInternal();
         return readiness.Snapshot(campaignId, ct);
     }
 
-    [HttpPost("hold")]
+    [HttpPost("goods/hold")]
     public async Task<IActionResult> Hold(Guid campaignId, HoldLaunchGoods request, CancellationToken ct)
     {
         RequireInternal();
@@ -24,10 +24,33 @@ public sealed class InternalDonationLaunchController(DonationLaunchReadiness rea
         return NoContent();
     }
 
-    [HttpPost("release")]
+    [HttpPost("goods/release")]
     public async Task<IActionResult> Release(Guid campaignId, HoldLaunchGoods request, CancellationToken ct)
     {
         RequireInternal();
+        await readiness.Release(campaignId, request.Token, ct);
+        return NoContent();
+    }
+
+    [HttpGet("closeout")]
+    public Task<DonationCloseoutSnapshot> Closeout(Guid campaignId, CancellationToken ct)
+    {
+        RequireInternal();
+        return readiness.CloseoutSnapshot(campaignId, ct);
+    }
+
+    [HttpPost("closeout/hold")]
+    public Task<DonationCloseoutSnapshot> HoldCloseout(Guid campaignId, DonationCloseoutHoldRequest request, CancellationToken ct)
+    {
+        RequireInternal();
+        return readiness.HoldCloseout(campaignId, request.Token, ct);
+    }
+
+    [HttpPost("closeout/release")]
+    public async Task<IActionResult> ReleaseCloseout(Guid campaignId, DonationCloseoutHoldRequest request, CancellationToken ct)
+    {
+        RequireInternal();
+        if (request.Token == Guid.Empty) throw new ApiException(400, "Mã giữ bản chốt không hợp lệ.");
         await readiness.Release(campaignId, request.Token, ct);
         return NoContent();
     }

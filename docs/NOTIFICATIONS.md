@@ -7,8 +7,9 @@
 | Gửi hoặc gửi lại hồ sơ | Tất cả ADMIN đang hoạt động | Hồ sơ để xét duyệt |
 | APPROVE | Tài khoản nộp hồ sơ | Không gian quản lý tổ chức |
 | REQUEST_CHANGES / REJECT | Tài khoản nộp hồ sơ | Hồ sơ và lý do admin phản hồi |
+| CAMPAIGN_READY | Owner đang hoạt động và quản lý chiến dịch được phân công | Màn hình Sẵn sàng bắt đầu |
 
-EmailJS tiếp tục gửi email độc lập. Chưa chuyển notification khảo sát/campaign của CampaignService sang service này. Không gửi lại các sự kiện lịch sử trước migration.
+EmailJS tiếp tục gửi email độc lập. Các chương trình đã bắt đầu trước migration không nhận lại thông báo sẵn sàng.
 
 ## Kiến trúc
 
@@ -22,6 +23,12 @@ EmailJS tiếp tục gửi email độc lập. Chưa chuyển notification khả
 - SignalR gửi `notificationsChanged` không chứa nội dung hồ sơ. Client gọi API có JWT và kiểm tra phiên Redis để lấy dữ liệu. Reconnect/focus và đối chiếu 30 giây giúp bù cập nhật bị lỡ. Redis backplane hỗ trợ nhiều replica notification.
 - Push có delivery riêng cho từng thiết bị tại thời điểm nhận sự kiện. Lưu kết quả từng delivery để tránh gửi lại các thiết bị đã thành công. Retry tối đa 10 lần; `Unregistered` làm vô hiệu token; đã đọc, đổi chủ token, tắt push hoặc phiên hết hiệu lực thì bỏ qua.
 - FCM là at-least-once: có thể gửi trùng nếu tiến trình mất sau khi provider nhận nhưng trước khi ghi SQL. Dùng tag ổn định theo notification ID để giảm thông báo trùng trên trình duyệt. FCM chấp nhận yêu cầu không đảm bảo hệ điều hành đã hiển thị.
+
+### Sẵn sàng bắt đầu
+
+CampaignLaunchService kiểm tra theo chu kỳ 15 giây và dùng lại bộ điều kiện của màn hình sẵn sàng, gồm cả xác nhận vận hành và tài chính còn hiệu lực. Worker giữ ngắn phiên bản quân số và số hiện vật thực nhận bằng cơ chế dùng khi bắt đầu, rồi giải phóng ngay sau khi gửi yêu cầu nội bộ. CampaignService xác minh phiên bản của chương trình rồi lưu mốc đã lên lịch gửi cùng các bản ghi SQL outbox trong một lần lưu. Mỗi chương trình chỉ tạo một đợt thông báo sẵn sàng. Nếu người có quyền bắt đầu trước lần kiểm tra định kỳ, thao tác bắt đầu cũng ghi thông báo sẵn sàng còn thiếu trong cùng lần lưu.
+
+Kiểm tra các điều kiện và hợp đồng giữa service bằng `dotnet run --project scripts/LaunchReadinessChecks`.
 
 ## Cấu hình local
 

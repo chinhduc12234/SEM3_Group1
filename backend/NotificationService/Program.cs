@@ -12,6 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApi(builder.Configuration);
 builder.Services.AddDbContext<NotificationDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("Database")));
 builder.Services.AddOptions<FirebaseOptions>().BindConfiguration("Firebase").Validate(x => x.IsValid(), "Configure Firebase web settings, credentials and website origin.").ValidateOnStart();
+builder.Services.PostConfigure<FirebaseOptions>(options =>
+{
+    if (builder.Environment.IsDevelopment() && options.Enabled && !File.Exists(options.CredentialPath))
+        options.Enabled = false;
+});
 builder.Services.AddOptions<InternalOptions>().BindConfiguration("InternalApi").Validate(x => x.Key.Length >= 32, "Configure InternalApi:Key (32+ characters).").ValidateOnStart();
 builder.Services.AddScoped<NotificationRepository>();
 builder.Services.AddScoped<NotificationInbox>();
@@ -47,7 +52,10 @@ if (args.Contains("--migrate"))
     await scope.ServiceProvider.GetRequiredService<NotificationDb>().Database.MigrateAsync();
     return;
 }
-if (app.Services.GetRequiredService<IOptions<FirebaseOptions>>().Value.Enabled) _ = app.Services.GetRequiredService<IPushSender>();
+if (app.Services.GetRequiredService<IOptions<FirebaseOptions>>().Value.Enabled)
+    _ = app.Services.GetRequiredService<IPushSender>();
+else if (app.Configuration.GetValue<bool>("Firebase:Enabled"))
+    app.Logger.LogWarning("Firebase push is disabled locally because its credential file is missing. Inbox and SignalR are still available.");
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/hubs/notifications"))

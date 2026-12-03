@@ -2,7 +2,7 @@ import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import type { CampaignManagementModel } from "@/features/campaigns/management/hooks/useCampaignManagement";
 import { campaignStatuses } from "@/features/campaigns/types/campaigns";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
-import { causes } from "@/features/campaigns/types/campaigns";
+import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses";
 import { downloadDocument } from "@/shared/api/api";
 import CampaignRouteMap from "@/features/campaigns/components/itinerary/CampaignRouteMap";
 import { CampaignConceptHistory } from "./CampaignConceptDetails";
@@ -25,6 +25,7 @@ export default function SubmittedCampaignDetails({
 
   submittedDetails,
 }: Props) {
+  const catalog = useCampaignCauses();
   return (
     <LocalizedTree>
       <section>
@@ -43,7 +44,11 @@ export default function SubmittedCampaignDetails({
           </p>
           <p>
             <strong>Đối tượng thụ hưởng:</strong>{" "}
-            {causes[selected.cause] || selected.beneficiaryDescription || selected.cause}
+            {selected.beneficiaryDescription || "—"}
+          </p>
+          <p>
+            <strong>Danh mục thiện nguyện:</strong>{" "}
+            {catalog.label(selected.cause) || "—"}
           </p>
           <p>
             <strong>Ngày bắt đầu:</strong> {selected.startDate}

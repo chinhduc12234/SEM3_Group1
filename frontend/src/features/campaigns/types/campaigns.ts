@@ -95,6 +95,8 @@ export type Campaign = {
   budgetNeedsReview: boolean;
   finalSubmissionId: string | null;
   publicPlan?: PublicCampaignPlan | null;
+  publicOutcome?: { summary: string; completedActivities: number; cancelledActivities: number;
+    volunteerAttendances: number; actualExpenses: number; closedAt: string } | null;
   media: { id: string; kind: string; fileName: string; contentType: string }[];
   reviews: { id: string; action: string; note: string; createdAt: string }[];
 };
@@ -113,7 +115,7 @@ export type PublicCampaignPlan = {
     id: string; date: string | null; title: string; description: string; location: string;
     province: string | null; district: string | null; ward: string | null;
     mapPin: { latitude: number; longitude: number } | null;
-    activities: { title: string; start: string | null; end: string | null; location: string }[];
+    activities: { id?: string | null; title: string; start: string | null; end: string | null; location: string; cancelled?: boolean }[];
   }[];
 };
 

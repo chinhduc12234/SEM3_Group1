@@ -19,6 +19,7 @@ builder.Services.AddScoped<DonationAccountDirectory>();
 builder.Services.AddScoped<DonationSandboxPaymentService>();
 builder.Services.AddScoped<FundraisingProgressService>();
 builder.Services.AddScoped<InKindIntakeService>();
+builder.Services.AddScoped<InKindInventoryService>();
 builder.Services.AddScoped<DonationLaunchReadiness>();
 builder.Services.AddHttpClient("campaign-internal", client =>
 {

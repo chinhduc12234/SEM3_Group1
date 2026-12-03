@@ -28,7 +28,7 @@ public sealed class FirebasePushSender : IPushSender, IDisposable
         Token = token,
 #pragma warning restore CS0618
         // Browser notifications may be visible on shared computers. Details require authenticated GET.
-        Notification = new FirebaseAdmin.Messaging.Notification { Title = "Give-AID", Body = "Bạn có cập nhật hồ sơ tổ chức. Đăng nhập để xem chi tiết." },
+        Notification = new FirebaseAdmin.Messaging.Notification { Title = "Give-AID", Body = "Bạn có thông báo mới. Đăng nhập để xem chi tiết." },
         Data = new Dictionary<string, string> { ["notificationId"] = notificationId.ToString() },
         Webpush = new WebpushConfig { Headers = new Dictionary<string, string> { ["TTL"] = "3600", ["Urgency"] = "normal" },
             Notification = new WebpushNotification { Tag = "giveaid-" + notificationId } }

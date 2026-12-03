@@ -16,7 +16,7 @@ namespace DonationService.Controllers;
 [ApiController, Route("api/donations")]
 public sealed class DonationsController(DonationDb db, CampaignDonationClient campaigns,
     DonationAccountDirectory accounts, DonationSandboxPaymentService sandboxPayments,
-    FundraisingProgressService progress, InKindIntakeService intake) : ControllerBase
+    FundraisingProgressService progress, InKindIntakeService intake, DonationLaunchReadiness readiness) : ControllerBase
 {
     private static readonly JsonSerializerOptions NotificationJson = new(JsonSerializerDefaults.Web);
     private DonationActor Actor => DonationActor.From(User);
@@ -137,12 +137,13 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
         if (request.CampaignId == Guid.Empty || request.BudgetItemId == Guid.Empty || request.Quantity <= 0 ||
             request.Quantity != decimal.Round(request.Quantity, 2))
             throw new ApiException(400, "Chọn món hiện vật và nhập số lượng hợp lệ.");
+        var donor = await accounts.Get(Actor.UserId, ct);
+        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{request.CampaignId:N}");
+        if (!await gate.Acquire(ct)) throw new ApiException(409, "Đang ghi nhận hỗ trợ khác cho chiến dịch này; vui lòng thử lại.");
         var context = await campaigns.Get(request.CampaignId, ct);
+        await readiness.EnsureEditable(context, ct);
         var target = context.InKindTargets.SingleOrDefault(x => x.Id == request.BudgetItemId && x.AcceptsInKind)
             ?? throw new ApiException(400, "Mục tiêu này không nhận hiện vật.");
-        var donor = await accounts.Get(Actor.UserId, ct);
-        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{context.CampaignId:N}");
-        if (!await gate.Acquire(ct)) throw new ApiException(409, "Đang ghi nhận hỗ trợ khác cho chiến dịch này; vui lòng thử lại.");
         var summary = await progress.Summary(context, ct);
         var targetProgress = summary.InKindTargets.Single(x => x.BudgetItemId == target.Id);
         if (summary.IsClosed || targetProgress.IsComplete)
@@ -179,10 +180,11 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
     {
         var located = await db.InKindPledges.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new ApiException(404, "Không tìm thấy đơn hiện vật.");
+        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{located.CampaignId:N}");
+        if (!await gate.Acquire(ct)) throw new ApiException(409, "Đang cập nhật mục tiêu hỗ trợ; vui lòng thử lại.");
         var context = await campaigns.Get(located.CampaignId, ct);
         if (!context.ManagerUserIds.Contains(Actor.UserId)) throw new ApiException(403, "Chỉ quản lý chiến dịch hoặc quản lý ngân sách được duyệt hiện vật.");
-        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{context.CampaignId:N}");
-        if (!await gate.Acquire(ct)) throw new ApiException(409, "Đang cập nhật mục tiêu hỗ trợ; vui lòng thử lại.");
+        await readiness.EnsureEditable(context, ct);
         var pledge = await db.InKindPledges.SingleAsync(x => x.Id == id, ct);
         if (pledge.Status != "PENDING") throw new ApiException(409, "Đơn này đã được xử lý.");
         if (request.Decision == "APPROVE")

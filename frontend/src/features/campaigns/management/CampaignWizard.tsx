@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api/api";
-import { causes, type Campaign, type PlannedCampaignAddress } from "../types/campaigns";
+import type { Campaign, PlannedCampaignAddress } from "../types/campaigns";
+import { useCampaignCauses } from "../hooks/useCampaignCauses";
 import { conceptForm, conceptSteps, eventFormats, fieldsForStep, type ConceptForm } from "./campaignConceptFields";
 import CampaignConceptSummary from "./components/CampaignConceptSummary";
 import CampaignAddressFields from "./components/CampaignAddressFields";
@@ -28,6 +29,7 @@ function fieldValue(values: ConceptForm, key: keyof ConceptForm) {
 }
 
 export default function CampaignWizard({ organizationId, draft, onBusyChange, onSaved }: Props) {
+  const catalog = useCampaignCauses();
   const [values, setValues] = useState(() => conceptForm(draft));
   const [address, setAddress] = useState<PlannedCampaignAddress>(() => draft?.concept?.plannedAddress ?? {
     mode: "CURRENT", province: null, district: null, ward: null, detail: "",
@@ -304,11 +306,17 @@ export default function CampaignWizard({ organizationId, draft, onBusyChange, on
                 </label>
                 <label>
                   <span>Danh mục thiện nguyện <span className={wizard.required}>*</span></span>
-                  <select aria-required="true" value={values.cause} onChange={(e) => change("cause", e.target.value)}>
-                    <option value="">Chọn danh mục</option>
-                    {Object.entries(causes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  <select aria-required="true" disabled={catalog.loading || catalog.failed} value={values.cause}
+                    onChange={(e) => change("cause", e.target.value)}>
+                    <option value="">{catalog.loading ? "Đang tải danh mục…" : "Chọn danh mục"}</option>
+                    {catalog.choices(savedDraft.current?.cause ?? "").map(({ code, name }) =>
+                      <option key={code} value={code}>{name}</option>)}
                   </select>
                 </label>
+                {catalog.failed && <div className={wizard.wide} role="status">
+                  <p>Không tải được danh mục.</p>
+                  <button className="secondary" type="button" onClick={catalog.retry}>Tải lại</button>
+                </div>}
               </>
             )}
             {step === 3 && isEvent && (
@@ -400,7 +408,8 @@ export default function CampaignWizard({ organizationId, draft, onBusyChange, on
             </div>
           </section>
         )}
-        {isReview && <CampaignConceptSummary values={values} address={plannedAddress} parentTitle={parentTitle} editStep={setStep} />}
+        {isReview && <CampaignConceptSummary values={values} causeName={catalog.label(values.cause)}
+          address={plannedAddress} parentTitle={parentTitle} editStep={setStep} />}
         {(step === 0 || isReview) && (coverName || documentNames.length > 0) && (
           <div className={styles.conceptFiles}>
             {displayedCoverUrl && <img src={displayedCoverUrl} alt="Ảnh đại diện của đề xuất" />}

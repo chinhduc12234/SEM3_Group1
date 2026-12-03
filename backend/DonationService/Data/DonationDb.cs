@@ -117,6 +117,7 @@ public sealed class DonationDb(DbContextOptions<DonationDb> options) : DbContext
     public DbSet<InKindPledge> InKindPledges => Set<InKindPledge>();
     public DbSet<InKindReceipt> InKindReceipts => Set<InKindReceipt>();
     public DbSet<InKindReceiptLine> InKindReceiptLines => Set<InKindReceiptLine>();
+    public DbSet<InKindHandover> InKindHandovers => Set<InKindHandover>();
     public DbSet<FundraisingClosure> FundraisingClosures => Set<FundraisingClosure>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -172,6 +173,15 @@ public sealed class DonationDb(DbContextOptions<DonationDb> options) : DbContext
         receiptLine.Property(x => x.Note).HasMaxLength(500);
         receiptLine.HasOne(x => x.Receipt).WithMany(x => x.Lines).HasForeignKey(x => x.ReceiptId);
         receiptLine.HasOne<InKindPledge>().WithMany().HasForeignKey(x => x.PledgeId).OnDelete(DeleteBehavior.Restrict);
+        var handover = b.Entity<InKindHandover>();
+        handover.ToTable("InKindHandovers", table => table.HasCheckConstraint("CK_InKindHandovers_Quantity", "[Quantity] > 0"));
+        handover.Property(x => x.Quantity).HasPrecision(18, 2);
+        handover.Property(x => x.ActivityTitle).HasMaxLength(200);
+        handover.Property(x => x.Note).HasMaxLength(500);
+        handover.Property(x => x.RequestHash).HasMaxLength(64);
+        handover.HasIndex(x => new { x.CampaignId, x.RequestId }).IsUnique();
+        handover.HasIndex(x => new { x.CampaignId, x.BudgetItemId });
+        handover.HasIndex(x => new { x.CampaignId, x.ActivityId, x.RecordedAt });
         var closure = b.Entity<FundraisingClosure>();
         closure.ToTable("FundraisingClosures");
         closure.HasKey(x => x.CampaignId);
