@@ -122,7 +122,7 @@ export default function PersonnelEditor({
             </div>
             <label>
               Họ và tên <span aria-hidden="true">*</span>
-              <input required minLength={2} maxLength={120} value={profile.fullName} onChange={(event) => update("fullName", event.target.value)} placeholder="Nguyễn Văn An" />
+              <input required minLength={2} maxLength={120} value={profile.fullName} onChange={(event) => update("fullName", event.target.value)} placeholder="Nguyễn Văn An" translate="no" />
             </label>
             <label>
               Số điện thoại

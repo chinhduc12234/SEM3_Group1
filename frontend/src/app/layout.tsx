@@ -20,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const isEnglish = (await getRequestLocale()) === "en";
   return {
     title: "Give-AID",
+    other: { google: "notranslate" },
     description: isEnglish
       ? "Give-AID connects caring people with community organizations and causes."
       : "Give-AID kết nối những tấm lòng với các tổ chức và hoạt động vì cộng đồng.",

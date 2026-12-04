@@ -112,14 +112,14 @@ function TeamTasks({ program, shift, group }: Selection) {
           ]} label={`Đã nhận việc ${received}, đã giao ${task.assignedVolunteers} trên ${task.requiredVolunteers} người`} />
           <small>{received} đã nhận việc · {task.assignedVolunteers}/{task.requiredVolunteers} đã giao</small>
           {task.assignments.length > 0 && <ul className={styles.taskPeople}>{task.assignments.map((item) =>
-            <li key={item.id}><strong>{item.volunteerName}</strong>
+            <li key={item.id}><strong translate="no">{item.volunteerName}</strong>
               <StatusPill tone={taskTone(item.status)}>{statusLabels[item.status] ?? item.status}</StatusPill>
               {item.volunteerNote && <p>{item.volunteerNote}</p>}
             </li>)}</ul>}
           {available.length > 0 && task.assignedVolunteers < task.requiredVolunteers && !["COMPLETED", "CANCELLED"].includes(task.status) &&
             <form onSubmit={(event) => void assign(event, task)}><fieldset className={styles.taskForm} disabled={busy}><legend>Giao cho người đã xác nhận ca</legend>
               {available.map((person) => <label className={styles.taskChoice} key={person.registrationId}>
-                <input type="checkbox" name="registration" value={person.registrationId} /> {person.fullName}
+                <input type="checkbox" name="registration" value={person.registrationId} /> <span translate="no">{person.fullName}</span>
               </label>)}
               <button type="submit">Giao việc</button>
             </fieldset></form>}

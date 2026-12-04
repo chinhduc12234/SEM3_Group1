@@ -59,12 +59,18 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
       <div className={css.options}>
         <button type="button" className={css.option} aria-haspopup="dialog" aria-expanded={active === "volunteer"}
           aria-controls="campaign-participation-dialog" ref={volunteerChoice} onClick={() => choose("volunteer")}>
-          <span><strong>Đăng ký tham gia tình nguyện</strong><small>Gửi hồ sơ và theo dõi kết quả xếp ca</small></span>
+          <span className={css.optionCopy}>
+            <strong>Đăng ký tình nguyện</strong>
+            <small>Gửi hồ sơ và theo dõi kết quả xếp ca</small>
+          </span>
           <span className={css.arrow} aria-hidden="true">↗</span>
         </button>
         <button type="button" className={`${css.option} ${css.donation}`} aria-haspopup="dialog" aria-expanded={active === "donation"}
           aria-controls="campaign-participation-dialog" ref={donationChoice} onClick={() => choose("donation")}>
-          <span><strong>Ủng hộ chiến dịch</strong><small>Chọn khoản đóng góp và xem tiến độ gây quỹ</small></span>
+          <span className={css.optionCopy}>
+            <strong>Ủng hộ chiến dịch</strong>
+            <small>Chọn khoản đóng góp và xem tiến độ gây quỹ</small>
+          </span>
           <span className={css.arrow} aria-hidden="true">↗</span>
         </button>
       </div>

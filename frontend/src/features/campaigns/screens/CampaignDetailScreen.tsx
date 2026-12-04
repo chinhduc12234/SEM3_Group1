@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/shared/api/api";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { Campaign, campaignTypes, causes } from "@/features/campaigns/types/campaigns";
 import CampaignLocalizedTree from "@/features/campaigns/components/CampaignLocalizedTree";
 
@@ -20,6 +21,7 @@ import CampaignItinerary from "../components/itinerary/CampaignItinerary";
 import CampaignParticipationOptions from "../components/CampaignParticipationOptions";
 export default function CampaignDetailScreen() {
   const { id } = useParams<{ id: string }>();
+  const { locale } = useLocale();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -193,7 +195,7 @@ export default function CampaignDetailScreen() {
                       <div>
                         <dt>Số lịch biểu</dt>
                         <dd>
-                          {schedules.length} <small>ngày</small>
+                          {schedules.length} <small translate="no">{locale === "vi" ? "ngày" : schedules.length === 1 ? "day" : "days"}</small>
                         </dd>
                       </div>
                       <div>

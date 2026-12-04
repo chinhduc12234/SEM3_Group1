@@ -199,7 +199,7 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
                 if (window.matchMedia("(max-width: 1080px)").matches) detailPanel.current?.focus();
               }}>
               <span className={styles.avatar} aria-hidden="true">{item.fullName.trim().charAt(0).toUpperCase()}</span>
-              <span className={styles.applicantCopy}><strong>{item.fullName}</strong><small>{item.email}</small>
+              <span className={styles.applicantCopy}><strong translate="no">{item.fullName}</strong><small>{item.email}</small>
                 <small>{item.groupPreferences.length} {t("nhóm quan tâm")} · {dateFormat.format(new Date(item.submittedAt))}</small>
               </span>
             </button>)}

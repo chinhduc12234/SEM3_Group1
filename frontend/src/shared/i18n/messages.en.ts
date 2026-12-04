@@ -1,6 +1,9 @@
 // Vietnamese is the source copy. Keep reviewed English equivalents here so every
 // surface uses the same terminology and users never see mixed-language chrome.
 export const en: Record<string, string> = Object.fromEntries([
+  ["Một phần nội dung chưa dịch được. Đang hiển thị bản gốc.", "Some content could not be translated. The original is shown."],
+  ["Thử dịch lại", "Retry translation"],
+  ["Điều hướng quản trị", "Admin navigation"],
   ["Chỉnh sửa chiến dịch", "Edit campaign"],
   ["CCCD", "Vietnamese citizen ID"],
   ["TNV)", "volunteers)"],
@@ -282,7 +285,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Thông tin chiến dịch", "Campaign information"],
   ["Vận hành", "Operations"],
   ["Chờ cập nhật", "Awaiting update"],
-  ["Đang tải hồ sơ…", "Loading record…"],
   ["Đang mở hồ sơ…", "Opening record…"],
   ["Đang tải kế hoạch vận hành…", "Loading the operations plan…"],
   ["Ngày triển khai", "Deployment days"],
@@ -381,7 +383,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Thu hồi lời mời này?", "Revoke this invitation?"],
   ["Vai trò được mời", "Invited roles"],
   ["Thu hồi lời mời", "Revoke invitation"],
-  ["Đang tải nhân sự…", "Loading members…"],
   ["Đang tải lời mời…", "Loading invitations…"],
   ["Không tìm thấy thành viên", "No members found"],
   ["Thử từ khóa khác hoặc điều chỉnh bộ lọc.", "Try a different search or adjust the filters."],
@@ -482,7 +483,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Tìm chiến dịch", "Find campaigns"],
   ["CHIẾN DỊCH CỘNG ĐỒNG", "COMMUNITY CAMPAIGN"],
   ["Những hành trình đang mở", "Campaigns open to you"],
-  [" chiến dịch", " campaigns"],
   ["Đang tải các chiến dịch…", "Loading campaigns…"],
   [
     "Chưa có chiến dịch phù hợp. Hãy thử một từ khóa hoặc danh mục khác.",
@@ -557,7 +557,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Đã lưu hồ sơ.", "Profile saved."],
   ["Đã lưu giấy tờ.", "Document saved."],
   ["Mỗi tệp tối đa 5 MB.", "Each file must be 5 MB or smaller."],
-  ["Hồ sơ ", "Profile: "],
   ["Hành trình của tổ chức", "Your organization's journey"],
   [
     "Theo dõi hồ sơ, bổ sung giấy tờ và nhận phản hồi xét duyệt.",
@@ -698,7 +697,7 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Kích hoạt lại thành viên", "Member access restored"],
   ["Chấp nhận lời mời", "Invitation accepted"],
   ["Từ chối lời mời", "Invitation declined"],
-  ["Thu hồi lời mời", "Invitation revoked"],
+  ["Đã thu hồi lời mời", "Invitation revoked"],
   ["Gửi yêu cầu pháp lý", "Legal update requested"],
   ["Chấp thuận thay đổi pháp lý", "Legal change approved"],
   ["Từ chối thay đổi pháp lý", "Legal change rejected"],
@@ -961,7 +960,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ],
   ["Chiến dịch của tổ chức", "Organization campaigns"],
   ["Chiến dịch và sự kiện", "Campaigns and events"],
-  ["Duyệt và phân công", "Review and assignments"],
   ["Danh sách chiến dịch", "Campaign list"],
   ["Tạo chiến dịch", "Create campaign"],
   ["ĐỀ XUẤT MỚI · 5 BƯỚC", "NEW PROPOSAL · 5 STEPS"],
@@ -1264,7 +1262,7 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Quản lý hồ sơ Owner", "Manage Owner profiles"],
   ["Cùng sẻ chia, cùng thay đổi", "Share kindness, make a difference"],
   ["Hỗ trợ", "Support"],
-  ["Dashboard", "Dashboard"],
+  ["Bảng điều khiển", "Dashboard"],
   [
     "Ảnh chỉ nhận PNG/JPG; tài liệu chỉ nhận PDF/DOCX.",
     "Images must be PNG or JPG; documents must be PDF or DOCX.",
@@ -1863,7 +1861,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Đang chờ tổ chức cập nhật", "Waiting for organization updates"],
   ["Trạng thái khác", "Other status"],
   ["Niềm vui sẻ chia cùng trẻ em vùng cao", "Sharing joy with children in the highlands"],
-  ["Cập nhật lúc ", "Updated at "],
   ["Chưa tải được dữ liệu.", "Could not load the data."],
   ["Tìm tổ chức…", "Search organizations…"],
   ["Đang tải tổ chức…", "Loading organizations…"],
@@ -1918,7 +1915,6 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Đã cập nhật ảnh.", "Image updated."],
   ["Lưu thông tin", "Save information"],
   ["Ảnh bìa", "Cover image"],
-  ["Xác nhận xử lý hồ sơ: ", "Confirm this profile action: "],
   ["Phê duyệt", "Approve"],
   ["Chưa có tệp", "No file available"],
   ["Đã công khai", "Published"],

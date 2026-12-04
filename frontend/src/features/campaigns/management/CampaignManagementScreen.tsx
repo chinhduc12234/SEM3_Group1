@@ -266,7 +266,7 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                         return <section className={managementStyles.reviewBlock} key={role}>
                           <h3>{assignmentRoles[role]}</h3>
                           {people.length ? <ul>{people.map((item) => <li key={item.userId}>
-                            {item.fullName} · {item.isPrimary ? "Phụ trách chính" : "Hỗ trợ"}
+                            <span translate="no">{item.fullName}</span> · {item.isPrimary ? "Phụ trách chính" : "Hỗ trợ"}
                           </li>)}</ul> : <p className="muted">Chờ cập nhật</p>}
                         </section>;
                       })}

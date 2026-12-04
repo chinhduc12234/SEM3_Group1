@@ -65,7 +65,7 @@ export function ActivityPhotoReportList({ campaignId, reports, showActivity }: {
     {reports.map((report) => <li key={report.id}>
       {showActivity && <strong>{report.activityTitle || "Hoạt động"}</strong>}
       {showActivity && <p>{[formatCampaignDate(report.dayDate), report.dayTitle].filter(Boolean).join(" · ")}</p>}
-      <p>{report.sender} · <time dateTime={report.sentAt}>{new Date(report.sentAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</time></p>
+      <p><span translate="no">{report.sender}</span> · <time dateTime={report.sentAt}>{new Date(report.sentAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</time></p>
       {report.note && <p>{report.note}</p>}
       <ReportImage campaignId={campaignId} reportId={report.id} />
     </li>)}

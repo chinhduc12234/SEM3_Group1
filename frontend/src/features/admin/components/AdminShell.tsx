@@ -47,7 +47,7 @@ function Shell({ children }: { children: ReactNode }) {
             id="admin-navigation"
           >
             <p className={adminStyles.sidebarLabel}>KHÔNG GIAN LÀM VIỆC</p>
-            <nav aria-label="Dashboard Admin" onClick={() => setOpen(false)}>
+            <nav aria-label="Điều hướng quản trị" onClick={() => setOpen(false)}>
               <Link href="/admin" aria-current={path === "/admin" ? "page" : undefined}>
                 <Icon name="grid" />
                 Tổng quan<small>01</small>
@@ -99,7 +99,7 @@ function Shell({ children }: { children: ReactNode }) {
             <div className={adminStyles.sidebarUser}>
               <span className={adminStyles.avatar}>{initial}</span>
               <div>
-                <strong>{name}</strong>
+                <strong translate={user?.fullName ? "no" : undefined}>{name}</strong>
                 <small>Quản trị viên hệ thống</small>
               </div>
             </div>

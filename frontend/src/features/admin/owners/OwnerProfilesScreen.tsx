@@ -81,7 +81,7 @@ export default function OwnerProfilesScreen() {
           </div>
           <span>
             {result?.totalCount ?? "—"}
-            <small>OWNER</small>
+            <small>Chủ tổ chức</small>
           </span>
         </section>
         <section className={`${adminStyles.directory} ${adminStyles.ownerDirectory}`}>
@@ -161,7 +161,7 @@ export default function OwnerProfilesScreen() {
                             {owner.fullName.trim().charAt(0).toLocaleUpperCase("vi-VN")}
                           </span>
                           <span>
-                            <strong>{owner.fullName}</strong>
+                            <strong translate="no">{owner.fullName}</strong>
                             <small>{owner.email}</small>
                           </span>
                         </div>
@@ -170,7 +170,7 @@ export default function OwnerProfilesScreen() {
                         <div className={adminStyles.ownerOrgs}>
                           <strong>{owner.organizationCount} tổ chức</strong>
                           {owner.organizations.slice(0, 2).map((org) => (
-                            <small key={org.id}>{org.legalName}</small>
+                            <small translate="no" key={org.id}>{org.legalName}</small>
                           ))}
                           {owner.organizationCount > 2 && (
                             <small>+{owner.organizationCount - 2} tổ chức khác</small>

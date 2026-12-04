@@ -100,7 +100,7 @@ export default function CampaignConceptDetails({
                   {mediaPreviews[id]?.url
                     ? <img src={mediaPreviews[id].url} alt={fileName} />
                     : <p>{mediaPreviews[id]?.error || "Đang tải ảnh…"}</p>}
-                  <figcaption>{fileName}</figcaption>
+                  <figcaption translate="no">{fileName}</figcaption>
                 </figure>
               ))}
             </div>
@@ -108,7 +108,7 @@ export default function CampaignConceptDetails({
           <div className="actions">
             {documents.map(({ id, fileName }) => (
               <button key={id} type="button" className="secondary" onClick={() => void download(id, fileName)}>
-                Tải {fileName}
+                Tải <span translate="no">{fileName}</span>
               </button>
             ))}
           </div>

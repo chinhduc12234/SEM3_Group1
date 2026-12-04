@@ -62,7 +62,7 @@ export default function PersonnelDetail({
             <div className={styles.photoField}>
               <Avatar name={profile.fullName || member.fullName} photo={profile.photo} />
               <div>
-                <strong>{profile.fullName || member.fullName}</strong>
+                <strong translate="no">{profile.fullName || member.fullName}</strong>
                 <Roles roles={profile.roles} />
               </div>
             </div>
@@ -74,7 +74,7 @@ export default function PersonnelDetail({
           <div className={styles.detailSectionLabel}><span>THÔNG TIN HỒ SƠ</span><i /></div>
           <dl className={styles.detailFields}>
             <div><dt>Số điện thoại</dt><dd>{profile.phone || "—"}</dd></div>
-            <div><dt>Số CCCD</dt><dd>{profile.identityNumber || "—"}</dd></div>
+            <div><dt>Số CCCD</dt><dd translate="no">{profile.identityNumber || "—"}</dd></div>
             <div><dt>Email đăng nhập</dt><dd>{profile.email || (profile.userId ? "Không tìm thấy tài khoản" : "Chưa liên kết tài khoản")}</dd></div>
             <div><dt>Tình trạng tài khoản</dt><dd>{profile.userId ? profile.accountActive ? "Tài khoản đang hoạt động" : "Tài khoản không hoạt động" : "Chưa có tài khoản liên kết"}</dd></div>
             <div><dt>Quyền truy cập tổ chức</dt><dd>{profile.isActive ? "Đang được cấp quyền" : "Đã thu hồi quyền"}</dd></div>

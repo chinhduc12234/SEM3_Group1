@@ -1,9 +1,9 @@
-:global(.ga-site):has(.detail),
 .detail {
-  --campaign-font: "Times New Roman", Times, serif;
+  --campaign-font: Arial, Helvetica, sans-serif;
+  --campaign-heading-font: Georgia, "Times New Roman", serif;
   font-family: var(--campaign-font);
 }
-:global(.ga-site):has(.detail) :where(button, input, select, textarea),
+.detail :where(button, input, select, textarea),
 .detail :global(.leaflet-container) {
   font-family: var(--campaign-font);
 }
@@ -397,33 +397,44 @@
 }
 .detail {
   padding-bottom: 110px;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+.detail .back {
+  color: #40594b !important;
+  font-size: .9375rem;
+}
+.detailHeading .eyebrow {
+  font-size: .875rem;
+  letter-spacing: .08em;
 }
 .detailHeading {
   max-width: 1100px;
   margin: 24px 0 0;
 }
 .detailHeading h1 {
-  font-size: clamp(46px, 6.1vw, 80px);
-  max-width: 920px;
+  max-width: 980px;
   margin: 24px 0;
+  font-family: var(--campaign-heading-font);
+  overflow-wrap: anywhere;
 }
 .detailDeck {
-  max-width: 790px;
-  font-size: 17px;
-  line-height: 1.85;
-  color: #6c7e72;
+  max-width: 70ch;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.7;
+  color: #3e5749;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .detailMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 30px;
-  margin-top: 28px;
-  color: #8a9b8e;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  gap: .5rem 1.5rem;
+  margin-top: 1.5rem;
+  color: #40594b;
+  font-size: .9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .detailMeta span:first-child {
   color: #bd644d;
@@ -442,17 +453,18 @@
 .detailCover figcaption {
   display: flex;
   justify-content: space-between;
-  color: #92a097;
-  font-size: 9px;
-  letter-spacing: 0.15em;
-  padding: 13px 0;
+  gap: 1rem;
+  color: #40594b;
+  font-size: .875rem;
+  letter-spacing: .04em;
+  padding: .875rem 0;
   border-bottom: 1px solid #dde5da;
 }
 .storyLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 310px);
-  gap: clamp(28px, 4.2vw, 60px);
-  padding-top: 48px;
+  grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 21rem);
+  gap: clamp(1.75rem, 3.6vw, 3.25rem);
+  padding-top: 3rem;
 }
 .story {
   min-width: 0;
@@ -462,14 +474,22 @@
   margin-bottom: 20px;
 }
 .story h2 {
-  font-size: clamp(34px, 3.5vw, 48px);
-  margin-bottom: 28px;
+  font-family: var(--campaign-heading-font);
+  font-size: clamp(1.875rem, 3.2vw, 2.625rem);
+  letter-spacing: -.025em;
+  margin-bottom: 1.25rem;
+  overflow-wrap: anywhere;
 }
 .storyBody {
-  color: #52675a;
-  font-size: 16px;
-  line-height: 2;
+  color: #253f33;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.detailSection > p + p,
+.storyBody + p {
+  margin-top: .75rem;
+}
+.detailSection > p {
   overflow-wrap: anywhere;
 }
 .storyBody p + p {
@@ -485,12 +505,14 @@
   background: #f2f5ed;
   border: 1px solid var(--ga-line-strong);
   border-top: 4px solid #ab5d49;
-  border-radius: 6px;
-  padding: 20px 24px 24px;
+  border-radius: .75rem;
+  padding: 1.375rem clamp(1.125rem, 2vw, 1.5rem) 1.5rem;
 }
 .facts h2 {
-  font-size: 1.5rem;
+  font-family: var(--campaign-heading-font);
+  font-size: 1.625rem;
   color: var(--ga-green-dark);
+  overflow-wrap: anywhere;
 }
 .facts dl {
   margin: 14px 0 0;
@@ -500,34 +522,35 @@
   border-top: 1px solid #d6e1d4;
 }
 .facts dt {
-  font-size: .9375rem;
-  color: #536b5c;
+  font-size: 1rem;
+  margin-bottom: .25rem;
+  color: #40594b;
 }
 .facts dd {
   margin: 0;
-  font-size: 1.0625rem;
-  line-height: 1.4;
+  font-size: 1.125rem;
+  line-height: 1.5;
   font-weight: 700;
-  color: #2d5740;
+  color: #203f30;
   overflow-wrap: anywhere;
 }
 .facts dd small {
-  font-size: .875rem;
-  font-weight: 400;
+  font-size: .9375rem;
+  font-weight: 500;
 }
 .contact {
   padding-top: 18px;
   border-top: 1px solid #d6e1d4;
 }
 .contact span {
-  font-size: .75rem;
-  letter-spacing: 0.12em;
-  color: #8d4e3c;
+  font-size: .875rem;
+  letter-spacing: .06em;
+  color: #804231;
   font-weight: 700;
 }
 .contact p {
   font-size: 1rem;
-  color: #5a7060;
+  color: #40594b;
   overflow-wrap: anywhere;
 }
 .backList {
@@ -536,12 +559,15 @@
   background: #2c5c43;
   color: white !important;
   margin-top: 24px;
-  padding: 14px;
-  font-size: .9375rem;
+  align-items: center;
+  gap: .75rem;
+  padding: .875rem;
+  font-size: 1rem;
+  line-height: 1.4;
   font-weight: 700;
-  border-radius: 4px;
+  border-radius: .375rem;
 }
-@media (min-width: 961px) and (min-height: 820px) {
+@media (min-width: 961px) and (min-height: 960px) {
   .facts { position: sticky; top: 7rem; align-self: start; }
 }
 @media (max-width: 960px) {
@@ -621,9 +647,6 @@
   .detailHeading {
     margin-top: 15px;
   }
-  .detailHeading h1 {
-    font-size: 45px;
-  }
   .storyLayout {
     padding-top: 48px;
   }
@@ -671,15 +694,15 @@
   letter-spacing: 0.06em;
 }
 .detailHeading h1 {
-  font-size: clamp(34px, 5vw, 62px);
-  line-height: 1.35;
+  font-size: clamp(2rem, 5vw, 3.875rem);
+  line-height: 1.15;
 }
 @media (max-width: 600px) {
   .card h3 {
     font-size: 22px;
   }
   .detailHeading h1 {
-    font-size: 34px;
+    font-size: clamp(1.875rem, 6vw, 2.5rem);
   }
 }
 .grid {
@@ -810,16 +833,17 @@
   border-top: 1px solid #dce5da;
 }
 .publicGrid dt {
-  font-size: 11px;
-  color: #859688;
-  margin-bottom: 5px;
+  font-size: .9375rem;
+  font-weight: 600;
+  color: #40594b;
+  margin-bottom: .375rem;
 }
 .publicGrid dd {
   margin: 0;
-  color: #315640;
-  font-size: 14px;
+  color: #253f33;
+  font-size: 1.0625rem;
   font-weight: 600;
-  line-height: 1.7;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -828,8 +852,8 @@
 }
 .sectionLead {
   color: #617468;
-  font-size: 14px;
-  line-height: 1.8;
+  font-size: 1rem;
+  line-height: 1.65;
   margin: 0 0 18px !important;
 }
 .sectionLead strong {
@@ -840,27 +864,27 @@
   gap: 12px;
   margin: 18px 0;
 }
-.publicCard,
-.scheduleCard {
+.publicCard {
   min-width: 0;
-  background: #f0f3ec;
-  border: 1px solid #dce5da;
-  padding: 20px;
-  margin-top: 14px;
+  margin: 0;
+  padding: clamp(1rem, 2.4vw, 1.625rem);
+  background: #fff;
+  border: 1px solid #d3ded3;
+  border-radius: .75rem;
 }
 .publicCard h3,
 .subheading {
   font-family: var(--campaign-font, Arial, Helvetica, sans-serif) !important;
-  font-size: 16px !important;
+  font-size: 1.125rem !important;
   letter-spacing: 0 !important;
   line-height: 1.5 !important;
   color: #315640;
   margin: 0 0 10px !important;
 }
 .publicCard p {
-  color: #53695b;
-  font-size: 14px;
-  line-height: 1.8;
+  color: #40594b;
+  font-size: 1rem;
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -918,7 +942,7 @@
 }
 .scheduleList {
   display: grid;
-  gap: 14px;
+  gap: 1rem;
 }
 .scheduleCard {
   margin: 0;
@@ -928,36 +952,43 @@
 .scheduleCard > header {
   display: flex;
   align-items: flex-start;
-  gap: 15px;
+  gap: .875rem;
+}
+.scheduleCard > header > div {
+  min-width: 0;
 }
 .dayLabel {
   flex: none;
   background: #2c5c43;
   color: #fff;
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: .375rem .625rem;
+  border-radius: .375rem;
+  font-size: .9375rem;
+  line-height: 1.5;
   font-weight: 700;
 }
 .scheduleCard header h3 {
-  font-family: var(--campaign-font, Arial, Helvetica, sans-serif);
-  font-size: 18px;
-  letter-spacing: 0;
-  line-height: 1.45;
-  color: #2d5740;
+  font-family: var(--campaign-font);
+  font-size: clamp(1.25rem, 1.6vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.35;
+  color: #244d39;
   overflow-wrap: anywhere;
 }
-.scheduleCard header p,
-.scheduleDescription {
-  color: #77877c;
-  font-size: 12px;
-  line-height: 1.7;
-  margin-top: 5px !important;
+.scheduleCard header p {
+  color: #465e50;
+  font-size: 1rem;
+  line-height: 1.6;
+  margin-top: .375rem;
+  overflow-wrap: anywhere;
 }
 .scheduleDescription {
   white-space: pre-wrap;
-  color: #53695b;
-  font-size: 14px;
-  margin: 15px 0 !important;
+  overflow-wrap: anywhere;
+  color: #253f33;
+  font-size: 1.0625rem;
+  margin: 1rem 0 !important;
 }
 .activities {
   margin-top: 18px;
@@ -965,64 +996,43 @@
   padding-top: 14px;
 }
 .activities > h4 {
-  font-size: 12px;
-  color: #8b9a8e;
-  letter-spacing: 0.06em;
-  margin: 0 0 10px;
+  font-size: 1rem;
+  color: #40594b;
+  margin: 0 0 .625rem;
 }
 .activity {
   display: grid;
-  grid-template-columns: 115px minmax(0, 1fr);
-  gap: 14px;
-  padding: 14px 0;
-  border-top: 1px solid #edf0ea;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: 1rem;
+  padding: .875rem 0;
+  border-top: 1px solid #e0e8dd;
 }
 .activityTime {
-  color: #2d694b;
-  font-size: 13px;
+  color: #204d37;
+  font-size: 1rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
 }
 .activity h4 {
-  font-size: 14px;
-  color: #315640;
-  margin: 0 0 6px;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  color: #244d39;
+  margin: 0 0 .375rem;
+  overflow-wrap: anywhere;
 }
 .activity p {
-  color: #53695b;
-  font-size: 13px;
-  line-height: 1.8;
+  color: #40594b;
+  font-size: 1rem;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .activity .activityPlace {
-  margin-top: 7px !important;
-  color: #77877c;
-  font-size: 12px;
+  margin-top: .375rem;
 }
 .routeMapWrap {
   margin-top: 18px;
-}
-.routeMapWrap > p,
-.routeMapWrap > small {
-  display: block;
-  color: #748579;
-  font-size: 11px;
-  line-height: 1.7;
-  margin: 10px 0;
-}
-.routeMapWrap > button {
-  border: 0;
-  background: #2c5c43;
-  color: #fff;
-  padding: 11px 16px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.routeMapWrap :global(.notice) {
-  padding: 12px;
-  background: #edf2eb;
-  color: #53695b;
-  font-size: 12px;
 }
 @media (max-width: 600px) {
   .publicGrid {
@@ -1031,6 +1041,10 @@
   .publicCard,
   .scheduleCard {
     padding: 16px;
+  }
+  .scheduleCard > header {
+    flex-direction: column;
+    gap: .625rem;
   }
   .activity {
     grid-template-columns: 1fr;

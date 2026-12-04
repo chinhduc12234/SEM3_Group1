@@ -384,7 +384,7 @@ export default function CampaignWizard({ organizationId, draft, onBusyChange, on
               {storedGallery.map(({ id, fileName }) => (
                 <figure key={id}>
                   {storedPreviews[id]?.url && <img src={storedPreviews[id].url} alt={fileName} />}
-                  <figcaption>{fileName}</figcaption>
+                  <figcaption translate="no">{fileName}</figcaption>
                 </figure>
               ))}
               {galleryPreviews.map(({ file, url }) => (

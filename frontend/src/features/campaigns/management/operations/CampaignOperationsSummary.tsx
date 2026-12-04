@@ -20,7 +20,11 @@ export default function CampaignOperationsSummary({ view }: { view: OperationsVi
   const categories = new Map(view.volunteerGroupCategories.map(({ id, name }) => [id, name]));
   const activityNames = new Map(days.flatMap((day) => day.activities.map((a) => [a.id, a.title] as const)));
   const dateNames = new Map(days.map((day) => [day.id, formatCampaignDate(day.date)]));
-  const person = (id: string | null) => id ? members.get(id) || "Nhân sự không còn hoạt động" : "Chưa chỉ định";
+  function person(id: string | null) {
+    if (!id) return "Chưa chỉ định";
+    const name = members.get(id);
+    return name ? <span translate="no">{name}</span> : "Nhân sự không còn hoạt động";
+  }
   const dates = days.map((day) => day.date).filter((date): date is string => !!date).sort();
   const firstDate = dates[0];
   const lastDate = dates.at(-1);

@@ -51,7 +51,11 @@ export default function CampaignOperationsOverview({ campaign, loadMapOnDemand =
   const categoryNames = new Map(view?.volunteerGroupCategories.map((category) => [category.id, category.name]));
   const activityNames = new Map(days.flatMap((day) => day.activities.map((activity) => [activity.id, activity.title] as const)));
   const dayNames = new Map(days.map((day) => [day.id, formatCampaignDate(day.date)]));
-  const person = (id: string | null) => id ? memberNames.get(id) || "Nhân sự không còn hoạt động" : "Chưa chỉ định";
+  function person(id: string | null) {
+    if (!id) return "Chưa chỉ định";
+    const name = memberNames.get(id);
+    return name ? <span translate="no">{name}</span> : "Nhân sự không còn hoạt động";
+  }
 
   return <div>
     {showReports && <section id="activity-reports" className={styles.reviewBlock} style={{ scrollMarginTop: "8rem" }}>

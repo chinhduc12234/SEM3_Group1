@@ -32,7 +32,7 @@ export default function CampaignDonationDisclosure({ campaignId, revision }: { c
       {rows?.length === 0 && <p>Chưa có khoản được xác nhận trên trang này.</p>}
       {!!rows?.length && <ul className={styles.targetList}>{rows.map((row, index) => <li key={index}>
         <strong>{vi.format(row.amount)}</strong><span>{row.targetName}</span>
-        <small>{row.donorName || "Ẩn danh"}{row.confirmedAt && " · " + new Date(row.confirmedAt).toLocaleDateString("vi-VN")}</small>
+        <small>{row.donorName ? <span translate="no">{row.donorName}</span> : "Ẩn danh"}{row.confirmedAt && " · " + new Date(row.confirmedAt).toLocaleDateString("vi-VN")}</small>
       </li>)}</ul>}
       {(page > 1 || rows?.length === 20) && <nav className={styles.pagination} aria-label="Phân trang kê khai">
         <button type="button" className={styles.secondary} disabled={page === 1 || !rows} onClick={() => setPage(page - 1)}>Trang trước</button>

@@ -65,7 +65,7 @@ function Detail() {
         <div className="page-title">
           <div>
             <p className="eyebrow">Hồ sơ tổ chức</p>
-            <h1>{data.profile.legalName}</h1>
+            <h1 translate="no">{data.profile.legalName}</h1>
             <span className={"badge " + data.status}>{statuses[data.status]}</span>
           </div>
           {data.applicantUserId === user?.id &&

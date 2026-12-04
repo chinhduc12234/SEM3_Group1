@@ -96,7 +96,7 @@ export default function FeaturedOrganizations() {
                   <p className={orgStyles.featuredOrgType}>
                     {types[organization.type] || "Tổ chức cộng đồng"}
                   </p>
-                  <h3>{organization.name}</h3>
+                  <h3 translate="no">{organization.name}</h3>
                   <p className={orgStyles.featuredOrgLocation}>
                     <span aria-hidden="true">⌖</span> <span data-public-translation="">{organization.province}</span>
                   </p>

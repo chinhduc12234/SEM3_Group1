@@ -40,6 +40,16 @@ public sealed class EmailDelivery(IHttpClientFactory clients, IDataProtectionPro
         payload.Parameters["application_url"] = $"{root}/organizations/{notification.OrganizationId}";
         payload.Parameters["management_url"] = $"{root}/organizations/mine";
         payload.Parameters["login_url"] = $"{root}/login";
+        // Add English equivalents for bilingual provider templates, including messages already queued.
+        var (englishTitle, englishStatus) = notification.Action switch
+        {
+            "APPROVE" => ("Your organization has been approved", "Approved"),
+            "REQUEST_CHANGES" => ("Your organization application needs changes", "Changes requested"),
+            "REJECT" => ("Your organization application was rejected", "Rejected"),
+            _ => ("We received your organization application", "Pending review")
+        };
+        payload.Parameters["review_title_en"] = englishTitle;
+        payload.Parameters["review_status_en"] = englishStatus;
         using var response = await clients.CreateClient("emailjs").PostAsJsonAsync("api/v1.0/email/send", new
         {
             service_id = config.ServiceId,

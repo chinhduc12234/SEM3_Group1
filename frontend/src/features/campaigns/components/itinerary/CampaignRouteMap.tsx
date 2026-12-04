@@ -1,7 +1,7 @@
 "use client";
 import routeMapStyles from "@/features/campaigns/components/itinerary/CampaignRouteMap.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -19,6 +19,9 @@ export type RouteStop = {
   pin?: { latitude: number; longitude: number } | null;
 };
 type Point = { lon: number; lat: number; label: string };
+type RoutePreview = { stops: RouteStop[] } & (
+  { expanded: true } | { expanded: false; below: boolean; maxHeight: number }
+);
 type PhotonFeature = {
   properties: {
     name?: string;
@@ -108,8 +111,21 @@ export default function CampaignRouteMap({
   const mapRef = useRef<HTMLDivElement>(null),
     mapInstance = useRef<Leaflet.Map | null>(null),
     abortRef = useRef<AbortController | null>(null);
-  const [status, setStatus] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [preview, setPreview] = useState<RoutePreview | null>(null);
+  const previewTitleId = useId();
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  function keepPreviewOpen() {
+    window.clearTimeout(closeTimer.current);
+  }
+
+  function schedulePreviewClose() {
+    keepPreviewOpen();
+    closeTimer.current = window.setTimeout(() => {
+      setPreview((current) => current?.expanded ? current : null);
+    }, 180);
+  }
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
   const editable = !!onPick;
@@ -119,7 +135,9 @@ export default function CampaignRouteMap({
     : `Ngày ${stop.day} · Hoạt động ${stop.activity}`;
   useEffect(() => {
     setStatus("");
+    setPreview(null);
     return () => {
+      keepPreviewOpen();
       abortRef.current?.abort();
       mapInstance.current?.remove();
       mapInstance.current = null;
@@ -129,7 +147,6 @@ export default function CampaignRouteMap({
     if ((!stops.length && !editable) || !mapRef.current) return;
     const controller = new AbortController();
     abortRef.current = controller;
-    setBusy(true);
     setStatus("Đang tìm vị trí các hoạt động…");
     try {
       const points: { point: Point; stop: RouteStop }[] = [];
@@ -169,7 +186,12 @@ export default function CampaignRouteMap({
         if (controller.signal.aborted || !mapRef.current) return;
         const map = L.map(mapRef.current);
         mapInstance.current = map;
-        if (editable) map.on("click", ({ latlng }: Leaflet.LeafletMouseEvent) => {
+        map.on("movestart zoomstart resize", () => {
+          setPreview((current) => current?.expanded ? current : null);
+        });
+        map.on("click", ({ latlng }: Leaflet.LeafletMouseEvent) => {
+          setPreview(null);
+          if (!editable) return;
           const { lat, lng } = latlng.wrap();
           pick.current?.({ latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) });
         });
@@ -192,28 +214,40 @@ export default function CampaignRouteMap({
             weight: 2,
             fillColor: "#bd262d",
             fillOpacity: 1,
-          }).addTo(map);
-          const content = document.createElement("div");
-          items.forEach((stop) => {
-            const line = document.createElement("div");
-            for (const text of [label(stop), stop.date, stop.detail || stop.ward, stop.start, ...(stop.schedule ?? [])].filter(Boolean)) {
-              const row = document.createElement("div");
-              row.textContent = text;
-              if (isPublic) row.setAttribute("data-public-translation", "");
-              line.appendChild(row);
-            }
-            content.appendChild(line);
+            bubblingMouseEvents: false,
           });
-          marker.bindPopup(content);
-          const tooltip = document.createElement("span");
-          for (const [index, stop] of items.entries()) {
-            if (index) tooltip.append(", ");
-            const title = document.createElement("span");
-            title.textContent = label(stop);
-            if (isPublic) title.setAttribute("data-public-translation", "");
-            tooltip.appendChild(title);
-          }
-          marker.bindTooltip(tooltip, { direction: "top" });
+          const showPreview = () => {
+            keepPreviewOpen();
+            const height = map.getSize().y;
+            const y = map.latLngToContainerPoint(marker.getLatLng()).y;
+            const below = y < height / 2;
+            const maxHeight = (below ? height - y : y) - 28;
+            setPreview((current) => current?.expanded ? current : { stops: items, expanded: false, below, maxHeight });
+          };
+          const showDetails = () => {
+            keepPreviewOpen();
+            setPreview({ stops: items, expanded: true });
+          };
+          marker.on("mouseover", showPreview);
+          marker.on("mouseout", schedulePreviewClose);
+          marker.on("click", showDetails);
+          marker.on("add", () => {
+            const element = marker.getElement();
+            if (!element) return;
+            element.setAttribute("tabindex", "0");
+            element.setAttribute("role", "button");
+            element.setAttribute("aria-label", "Lịch trình hoạt động");
+            element.addEventListener("focus", showPreview);
+            element.addEventListener("blur", schedulePreviewClose);
+            element.addEventListener("keydown", (event: Event) => {
+              const key = (event as KeyboardEvent).key;
+              if (key !== "Enter" && key !== " ") return;
+              event.preventDefault();
+              event.stopPropagation();
+              showDetails();
+            });
+          });
+          marker.addTo(map);
         });
         if (points.length) map.fitBounds(
           L.latLngBounds(points.map(({ point }) => [point.lat, point.lon] as Leaflet.LatLngTuple)),
@@ -228,8 +262,6 @@ export default function CampaignRouteMap({
       );
     } catch {
       if (!controller.signal.aborted) setStatus("Không thể hiển thị bản đồ. Vui lòng thử lại.");
-    } finally {
-      if (!controller.signal.aborted) setBusy(false);
     }
   }
   useEffect(() => {
@@ -237,7 +269,7 @@ export default function CampaignRouteMap({
   }, [autoShow, stopKey]);
   return (
     <LocalizedTree>
-      <div>
+      <div className={isPublic ? routeMapStyles.publicRoute : undefined}>
         {editable && <p className="muted">Bấm vào bản đồ để đặt ghim tại điểm triển khai.</p>}
         {stops.some((stop) => !stop.pin && stop.ward) && <p className="muted">Các điểm chưa đặt ghim được ước lượng theo xã/phường.</p>}
         {!editable && stops.length === 0 && <p className="notice">Chưa có địa điểm để hiển thị.</p>}
@@ -259,12 +291,43 @@ export default function CampaignRouteMap({
             {status}
           </p>
         )}
-        <div
-          ref={mapRef}
-          className={routeMapStyles.routeMap}
-          hidden={!stops.length && !editable}
-          aria-label="Bản đồ địa điểm hoạt động"
-        />
+        <div className={routeMapStyles.mapFrame} hidden={!stops.length && !editable}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && preview) {
+              event.stopPropagation();
+              setPreview(null);
+            }
+          }}>
+          <div ref={mapRef} className={routeMapStyles.routeMap} aria-label="Bản đồ địa điểm hoạt động" />
+          {preview && (
+            <section className={routeMapStyles.mapPreview} aria-labelledby={previewTitleId}
+              data-placement={!preview.expanded && preview.below ? "bottom" : "top"}
+              style={preview.expanded ? undefined : { maxHeight: preview.maxHeight }}
+              onMouseEnter={keepPreviewOpen} onMouseLeave={schedulePreviewClose}>
+              <div className={routeMapStyles.previewHeader}>
+                <strong id={previewTitleId}>Lịch trình hoạt động</strong>
+                {preview.expanded && <button type="button" aria-label="Đóng" onClick={() => setPreview(null)}>×</button>}
+              </div>
+              <ol className={routeMapStyles.previewList}>
+                {preview.stops.map((stop, index) => (
+                  <li key={index}>
+                    <span className={routeMapStyles.previewDay}>{"Ngày " + stop.day}</span>
+                    <div className={routeMapStyles.previewActivity}>
+                      <strong>{stop.title || "Hoạt động " + stop.activity}</strong>
+                      {preview.expanded && <>
+                        {(stop.date || stop.start) && <div>{[stop.date, stop.start].filter(Boolean).join(" · ")}</div>}
+                        {(stop.detail || stop.ward) && <div>{stop.detail || stop.ward}</div>}
+                        {stop.schedule?.length ? (
+                          <ul>{stop.schedule.map((entry, entryIndex) => <li key={entryIndex}>{entry}</li>)}</ul>
+                        ) : null}
+                      </>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
         <small>
           Dữ liệu © OpenStreetMap contributors.{" "}
           <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">

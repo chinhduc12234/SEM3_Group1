@@ -94,7 +94,7 @@ export default function AdminDashboardScreen() {
         <div className={adminStyles.pageHeading}>
           <div>
             <p className={adminStyles.eyebrow}>GÓC NHÌN TỔNG QUAN</p>
-            <h1>Chào mừng trở lại, {user?.fullName}.</h1>
+            <h1>Chào mừng trở lại, <span translate="no">{user?.fullName}</span>.</h1>
             <p>Theo dõi hồ sơ và cùng chăm sóc những kết nối của Give-AID.</p>
           </div>
           <button
@@ -195,9 +195,9 @@ export default function AdminDashboardScreen() {
                   <li key={item.id}>
                     <span className={adminStyles.orgAvatar}>{item.legalName.charAt(0)}</span>
                     <div>
-                      <strong>{item.legalName}</strong>
+                      <strong translate="no">{item.legalName}</strong>
                       <small>
-                        {item.registrationNumber} ·{" "}
+                        <span translate="no">{item.registrationNumber}</span> ·{" "}
                         {item.submittedAt
                           ? new Date(item.submittedAt).toLocaleDateString("vi-VN")
                           : "Chưa gửi"}

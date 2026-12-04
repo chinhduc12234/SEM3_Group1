@@ -134,7 +134,7 @@ export default function CampaignDirectoryScreen() {
               <span>CHIẾN DỊCH CỘNG ĐỒNG</span>
               <h3>Những hành trình đang mở</h3>
             </div>
-            {data && <p>{data.totalCount} chiến dịch</p>}
+            {data && <p>{data.totalCount + " chiến dịch"}</p>}
           </div>
           {error && (
             <p className={campaignStyles.state} role="alert">

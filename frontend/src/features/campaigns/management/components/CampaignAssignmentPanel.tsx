@@ -59,14 +59,17 @@ export default function CampaignAssignmentPanel({ campaign, busy, onSave }: {
                 }}>
                   <option value="">Chọn người phụ trách</option>
                   {primary && !eligible(primary) && <option value={primary.userId}>Người đã chọn không còn đủ quyền</option>}
-                  {available.map((member) => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
+                  {available.map((member) => <option translate="no" key={member.userId} value={member.userId}>{member.fullName}</option>)}
                 </select>
               </label>
               {!available.length && <p className="muted">Chưa có nhân sự đủ quyền cho vai trò này.</p>}
-              {helpers.map((item) => <div className={styles.assignmentHelper} key={item.userId}>
-                <span>{available.find((member) => member.userId === item.userId)?.fullName || "Nhân sự không còn đủ quyền"}</span>
-                <button type="button" className="quiet" onClick={() => setItems((current) => current.filter((x) => x !== item))}>Bỏ</button>
-              </div>)}
+              {helpers.map((item) => {
+                const name = available.find((member) => member.userId === item.userId)?.fullName;
+                return <div className={styles.assignmentHelper} key={item.userId}>
+                  <span translate={name ? "no" : undefined}>{name || "Nhân sự không còn đủ quyền"}</span>
+                  <button type="button" className="quiet" onClick={() => setItems((current) => current.filter((x) => x !== item))}>Bỏ</button>
+                </div>;
+              })}
               {available.some((member) => !items.some((item) => item.role === role && item.userId === member.userId)) &&
                 <label>
                   Nhân sự hỗ trợ
@@ -76,7 +79,7 @@ export default function CampaignAssignmentPanel({ campaign, busy, onSave }: {
                   }}>
                     <option value="">Thêm người hỗ trợ</option>
                     {available.filter((member) => !items.some((item) => item.role === role && item.userId === member.userId))
-                      .map((member) => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
+                      .map((member) => <option translate="no" key={member.userId} value={member.userId}>{member.fullName}</option>)}
                   </select>
                 </label>}
             </fieldset>;

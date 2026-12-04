@@ -49,7 +49,7 @@ export default function WorkspaceOverviewScreen() {
             <span aria-hidden="true">{data.profile.displayName.slice(0, 1).toUpperCase()}</span>
           )}
           <div>
-            <strong>{data.profile.displayName}</strong>
+            <strong translate="no">{data.profile.displayName}</strong>
             <small>{labelsForRoles(data.roles)}</small>
           </div>
         </div>

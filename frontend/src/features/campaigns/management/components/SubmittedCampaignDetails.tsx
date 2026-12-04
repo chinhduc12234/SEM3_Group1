@@ -100,7 +100,7 @@ export default function SubmittedCampaignDetails({
                   })
                 }
               >
-                Tải biểu mẫu {media.fileName}
+                Tải biểu mẫu <span translate="no">{media.fileName}</span>
               </button>
             ))}
         </section>
@@ -134,7 +134,7 @@ export default function SubmittedCampaignDetails({
                         {mediaPreviews[media.id]?.error || "Đang tải ảnh xem trước…"}
                       </p>
                     )}
-                    <figcaption>{media.fileName}</figcaption>
+                    <figcaption translate="no">{media.fileName}</figcaption>
                     <button
                       type="button"
                       className="secondary"

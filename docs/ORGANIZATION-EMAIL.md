@@ -42,6 +42,8 @@ Chung: `to_email`, `to_name`, `organization_name`, `application_id`, `registrati
 
 Kết quả: `review_title`, `review_status`, `reviewed_at`, `approved_at` (chỉ phê duyệt), `review_reason`, `is_approved`, `is_changes_requested`, `is_rejected`.
 
+Để hiển thị email song ngữ, thêm bản tiếng Anh vào cả hai template trên EmailJS. Dùng {{review_title}} và {{review_status}} cho tiếng Việt, {{review_title_en}} và {{review_status_en}} cho tiếng Anh. Giữ nguyên lý do xét duyệt do quản trị viên nhập. Các mẫu hộp thư được quản lý ở EmailJS, nên cần cập nhật ở đó để thấy thay đổi. Biến mới dùng được cả với email đã nằm trong hàng đợi.
+
 Tên, số đăng ký, đại diện, lý do và thời gian được chụp lại tại sự kiện. Email/họ tên tài khoản được lấy khi gửi; URL và support email dùng cấu hình deployment hiện tại. Không gửi mật khẩu, CCCD, ngày sinh, JWT hoặc tài liệu pháp lý lên EmailJS. Dùng `{{variable}}` trong template cho nội dung người dùng, không dùng triple braces để chèn HTML không escape.
 
 ## Độ tin cậy và vận hành

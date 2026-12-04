@@ -104,7 +104,7 @@ export default function BudgetReceivingFields({ receiving, expenses, campaignId,
               const previous = goods.receiverUserIds ?? [];
               onChange({ bank, goods: { ...goods, receiverUserIds: event.target.checked
                 ? [...previous, candidate.userId] : previous.filter((id) => id !== candidate.userId) } });
-            }} /> {candidate.fullName}
+            }} /> <span translate="no">{candidate.fullName}</span>
           </label>)}
         </fieldset>
         <fieldset>

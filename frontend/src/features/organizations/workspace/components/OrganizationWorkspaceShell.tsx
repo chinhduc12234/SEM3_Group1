@@ -152,7 +152,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <span aria-hidden="true">{initials}</span><strong translate="no">{user.fullName}</strong>
               </Link>
               : <span className={workspaceStyles.workspaceUser} title={user.fullName} translate="no">
-                <span aria-hidden="true">{initials}</span><strong>{user.fullName}</strong>
+                <span aria-hidden="true">{initials}</span><strong translate="no">{user.fullName}</strong>
               </span>)}
           </div>
         </header>

@@ -1,0 +1,25 @@
+.notice {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .625rem 1rem;
+  max-width: min(32rem, calc(100% - 2rem));
+  padding: .75rem 1rem;
+  border: 1px solid #d8bc89;
+  border-radius: .625rem;
+  background: #fff9eb;
+  color: #573c19;
+  box-shadow: 0 4px 18px #3a291926;
+  font: 0.9375rem/1.5 Arial, sans-serif;
+}
+.notice button {
+  padding: .375rem .625rem;
+  border: 1px solid currentColor;
+  border-radius: .375rem;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}

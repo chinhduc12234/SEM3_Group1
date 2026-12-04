@@ -25,7 +25,7 @@ export function person(label: string, members: Member[], value: string | null, c
   return <label>{label}<select value={value ?? ""} onChange={(e) => change(e.target.value || null)}>
     <option value="">Chưa chọn</option>
     {value && !members.some((member) => member.userId === value) && <option value={value}>{unavailableLabel}</option>}
-    {members.map(({ userId, fullName }) => <option key={userId} value={userId}>{fullName}</option>)}
+    {members.map(({ userId, fullName }) => <option translate="no" key={userId} value={userId}>{fullName}</option>)}
   </select></label>;
 }
 

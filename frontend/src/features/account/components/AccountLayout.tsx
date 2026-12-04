@@ -57,7 +57,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           <div className={accountStyles.accountSidebarUser}>
             <AccountAvatar userId={user?.id ?? ""} name={user?.fullName ?? "User"} />
             <div>
-              <strong>{user?.fullName ?? "Tài khoản"}</strong>
+              <strong translate={user?.fullName ? "no" : undefined}>{user?.fullName ?? "Tài khoản"}</strong>
               <small>Không gian cá nhân</small>
             </div>
           </div>

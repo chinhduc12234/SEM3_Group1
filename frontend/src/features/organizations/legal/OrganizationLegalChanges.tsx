@@ -128,7 +128,7 @@ function ProposalForm({ id, onDone }: { id: string; onDone: () => Promise<void> 
                     onChange={(e) => setProfile({ ...profile, identityType: e.target.value })}
                   >
                     <option value="CCCD">CCCD</option>
-                    <option value="PASSPORT">PASSPORT</option>
+                    <option value="PASSPORT">Hộ chiếu</option>
                   </select>
                 </label>
                 <label>
@@ -362,7 +362,7 @@ export default function OrganizationLegalChanges({
                     <dd>{column.profile.organizationType}</dd>
                     <dt>Giấy tờ định danh</dt>
                     <dd>
-                      {column.profile.identityType} · {column.identityNumber}
+                      {column.profile.identityType} · <span translate="no">{column.identityNumber}</span>
                     </dd>
                   </dl>
                 </div>

@@ -41,13 +41,13 @@ export default function VolunteerGroupsPane({ groups, selectedGroup, onSelectGro
         <section className={styles.teamLeader} aria-label="Trưởng nhóm, không tính vào chỉ tiêu tình nguyện viên">
           <span className={styles.leaderAvatar}><WorkspaceIcon name="people" /></span>
           <div><span className={styles.leaderLabel}>TRƯỞNG NHÓM · KHÔNG TÍNH VÀO CHỈ TIÊU</span>
-            <strong>{selected.teamLeaderName || "Chưa phân công trưởng nhóm"}</strong>
+            <strong translate={selected.teamLeaderName ? "no" : undefined}>{selected.teamLeaderName || "Chưa phân công trưởng nhóm"}</strong>
             {selected.teamName && <small>{selected.teamName}</small>}</div>
         </section>
         {!members && !error && <WorkspaceLoading>Đang tải thành viên…</WorkspaceLoading>}
         {!!members?.length && <div className={styles.memberList}>{members.map((member) => <article key={member.registrationId}>
           <span className={styles.avatar} aria-hidden="true">{member.fullName.trim().charAt(0).toUpperCase()}</span>
-          <div><strong>{member.fullName}</strong><small>{member.email} · {member.phoneNumber}</small></div>
+          <div><strong translate="no">{member.fullName}</strong><small>{member.email} · {member.phoneNumber}</small></div>
         </article>)}</div>}
         {members?.length === 0 && <WorkspaceEmpty compact title="Chưa có tình nguyện viên nào được duyệt vào nhóm này." icon="people" />}
     </section>}

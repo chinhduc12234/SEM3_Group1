@@ -9,10 +9,13 @@ function translateNode(node: ReactNode, locale: Locale): ReactNode {
   if (Array.isArray(node)) return Children.map(node, (child) => translateNode(child, locale));
   if (!isValidElement<Record<string, unknown>>(node)) return node;
   const props = node.props;
-  if (props.translate === "no" || props["data-public-translation"] === "") return node;
+  if (props.translate === "no" || props["data-public-translation"] === "" ||
+    node.type === "textarea" || node.type === "code" || node.type === "pre" ||
+    (node.type === "option" && props.value === undefined)) return node;
   const nextProps: Record<string, unknown> = {};
-  if (locale === "en" && props["data-public-translation"] !== "attributes") {
-    for (const key of ["aria-label", "aria-description", "placeholder", "title", "alt"]) {
+  if (props["data-public-translation"] !== "attributes") {
+    for (const key of ["aria-label", "aria-description", "aria-valuetext", "placeholder", "title", "alt", "label"]) {
+      if (key === "label" && node.type !== "option" && node.type !== "optgroup") continue;
       const value = props[key];
       if (typeof value === "string")
         nextProps[key] = translateText(value, locale);

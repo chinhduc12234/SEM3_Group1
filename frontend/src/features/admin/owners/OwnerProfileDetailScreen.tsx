@@ -82,12 +82,12 @@ const date = (value: string) =>
     ? new Date(value).toLocaleDateString("vi-VN")
     : new Date(value + "T00:00:00").toLocaleDateString("vi-VN");
 
-function Field({ label, value }: { label: string; value: string | null | undefined }) {
+function Field({ label, value, preserve }: { label: string; value: string | null | undefined; preserve?: boolean }) {
   return (
     <LocalizedTree>
       <div className={adminStyles.ownerField}>
         <dt>{label}</dt>
-        <dd>{value?.trim() || "Chưa cung cấp"}</dd>
+        <dd translate={preserve && value?.trim() ? "no" : undefined}>{value?.trim() || "Chưa cung cấp"}</dd>
       </div>
     </LocalizedTree>
   );
@@ -159,7 +159,7 @@ export default function OwnerProfileDetailScreen() {
         <div className={`${adminStyles.pageHeading} ${adminStyles.ownerHeading}`}>
           <div>
             <p className={adminStyles.eyebrow}>HỒ SƠ TÀI KHOẢN OWNER</p>
-            <h1>{data.account.fullName}</h1>
+            <h1 translate="no">{data.account.fullName}</h1>
             <p>Thông tin tài khoản và các hồ sơ tổ chức đã đăng ký.</p>
           </div>
         </div>
@@ -171,12 +171,12 @@ export default function OwnerProfileDetailScreen() {
             >
               {data.account.isActive ? "Tài khoản đang hoạt động" : "Tài khoản đã khóa"}
             </span>
-            <h2>{data.account.fullName}</h2>
+            <h2 translate="no">{data.account.fullName}</h2>
             <a href={`mailto:${data.account.email}`}>{data.account.email}</a>
           </div>
           <div className={adminStyles.ownerProfileMeta}>
             <span>VAI TRÒ</span>
-            <strong>OWNER</strong>
+            <strong>Chủ tổ chức</strong>
             <span>OWNER TỪ</span>
             <strong>{date(data.ownerSince)}</strong>
           </div>
@@ -205,7 +205,7 @@ export default function OwnerProfileDetailScreen() {
                 <span className={adminStyles.eyebrow}>
                   HỒ SƠ TỔ CHỨC · OWNER TỪ {date(org.ownerSince)}
                 </span>
-                <h3>{org.profile.legalName}</h3>
+                <h3 translate="no">{org.profile.legalName}</h3>
                 <p>
                   {org.profile.province} ·{" "}
                   {typeLabels[org.profile.organizationType] || org.profile.organizationType}
@@ -216,17 +216,17 @@ export default function OwnerProfileDetailScreen() {
             <div className={adminStyles.ownerInfoBlock}>
               <h4>Thông tin pháp lý</h4>
               <dl className={adminStyles.ownerFields}>
-                <Field label="Tên pháp lý" value={org.profile.legalName} />
+                <Field label="Tên pháp lý" value={org.profile.legalName} preserve />
                 <Field
                   label="Loại hình tổ chức"
                   value={typeLabels[org.profile.organizationType] || org.profile.organizationType}
                 />
-                <Field label="Mã số đăng ký" value={org.profile.registrationNumber} />
+                <Field label="Mã số đăng ký" value={org.profile.registrationNumber} preserve />
                 <Field label="Ngày đăng ký" value={date(org.profile.registrationDate)} />
                 <Field label="Cơ quan cấp phép" value={org.profile.registrationAuthority} />
                 <Field label="Ngày thành lập" value={date(org.profile.foundedDate)} />
-                <Field label="Mã số thuế" value={org.profile.taxCode} />
-                <Field label="Số CCCD / hộ chiếu đã kê khai" value={org.identityNumber} />
+                <Field label="Mã số thuế" value={org.profile.taxCode} preserve />
+                <Field label="Số CCCD / hộ chiếu đã kê khai" value={org.identityNumber} preserve />
                 <Field
                   label="Địa chỉ trụ sở"
                   value={`${org.profile.address}, ${org.profile.province}`}
@@ -248,7 +248,7 @@ export default function OwnerProfileDetailScreen() {
             <div className={adminStyles.ownerInfoBlock}>
               <h4>Người đại diện đã kê khai</h4>
               <dl className={adminStyles.ownerFields}>
-                <Field label="Họ tên" value={org.profile.representativeName} />
+                <Field label="Họ tên" value={org.profile.representativeName} preserve />
                 <Field label="Chức vụ" value={org.profile.representativeTitle} />
                 <Field label="Ngày sinh" value={date(org.profile.representativeBirthDate)} />
                 <Field label="Email" value={org.profile.representativeEmail} />
@@ -278,7 +278,7 @@ export default function OwnerProfileDetailScreen() {
                       <span>
                         <strong>{kindLabels[file.kind] || file.kind}</strong>
                         <small>
-                          {file.fileName} · {Math.max(1, Math.ceil(file.size / 1024))} KB · tải lên{" "}
+                          <span translate="no">{file.fileName}</span> · {Math.max(1, Math.ceil(file.size / 1024))} KB · tải lên{" "}
                           {date(file.uploadedAt)}
                         </small>
                       </span>

@@ -114,7 +114,7 @@ export default function OrganizationDirectoryScreen() {
           </h2>
           {result?.items.map((item) => (
             <article className={`panel ${workspaceStyles.directoryCard}`} key={item.id}>
-              <h3>{item.legalName}</h3>
+              <h3 translate="no">{item.legalName}</h3>
               <div className={workspaceStyles.tags}>
                 {item.focusAreas.map((x) => (
                   <span className="badge" key={x}>
@@ -124,7 +124,7 @@ export default function OrganizationDirectoryScreen() {
               </div>
               <p>{item.mission}</p>
               <p className="muted">
-                Đại diện: {item.representativeName} · {item.representativeTitle}
+                Đại diện: <span translate="no">{item.representativeName}</span> · {item.representativeTitle}
               </p>
               <p>
                 <strong>{item.memberCount}</strong> thành viên hoạt động ·{" "}
@@ -164,7 +164,7 @@ export default function OrganizationDirectoryScreen() {
           {changes?.items.map((item) => (
             <div className="upload-row" key={item.id}>
               <div>
-                <strong>{item.organizationName}</strong>
+                <strong translate="no">{item.organizationName}</strong>
                 <p>{item.reason}</p>
                 <small>{new Date(item.createdAt).toLocaleString("vi-VN")}</small>
               </div>

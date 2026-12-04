@@ -197,8 +197,8 @@ function Administration() {
                                 {item.legalName.charAt(0)}
                               </span>
                               <div>
-                                <strong>{item.legalName}</strong>
-                                <small>{item.registrationNumber}</small>
+                                <strong translate="no">{item.legalName}</strong>
+                                <small translate="no">{item.registrationNumber}</small>
                               </div>
                             </div>
                           </td>
@@ -292,8 +292,8 @@ function Administration() {
           <h2 id="delete-organization-title">Xóa tổ chức?</h2>
           <div id="delete-organization-description">
             <p className={adminStyles.deleteTarget}>
-              <strong>{selected?.legalName}</strong>
-              <span>{selected?.registrationNumber}</span>
+              <strong translate="no">{selected?.legalName}</strong>
+              <span translate="no">{selected?.registrationNumber}</span>
             </p>
             <p>Hồ sơ, giấy tờ và quyền truy cập không gian làm việc của tổ chức sẽ bị xóa vĩnh viễn.</p>
           </div>

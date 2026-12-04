@@ -44,7 +44,7 @@ export function Header() {
       </Link>
       <Link href="/ve-chung-toi" aria-current={pathname === "/ve-chung-toi" ? "page" : undefined}>{t("Về chúng tôi")}</Link>
       <Link href="/ho-tro-khach-hang" aria-current={pathname === "/ho-tro-khach-hang" ? "page" : undefined}>{t("Hỗ trợ")}</Link>
-      {user?.roles.includes("ADMIN") && <Link href="/admin">Dashboard</Link>}
+      {user?.roles.includes("ADMIN") && <Link href="/admin">{t("Bảng điều khiển")}</Link>}
     </>
   );
   const account = (
@@ -54,7 +54,7 @@ export function Header() {
           <NotificationBell />
           <Link className={`${chromeStyles.loginLink} ${chromeStyles.accountName}`} href="/account">
             <AccountAvatar userId={user.id} name={user.fullName} />
-            <span className={chromeStyles.accountNameText}>{user.fullName}</span>
+            <span translate="no" className={chromeStyles.accountNameText}>{user.fullName}</span>
           </Link>
           <button
             className="ga-button ga-button-small"

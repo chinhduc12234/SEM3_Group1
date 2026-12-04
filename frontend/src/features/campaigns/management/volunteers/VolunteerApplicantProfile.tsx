@@ -15,11 +15,11 @@ export default function VolunteerApplicantProfile({ detail, dateFormat }: {
     ["Ngày sinh", dateOfBirth || "—"],
     ["Nghề nghiệp", detail.occupation || "—"],
     ["Kỹ năng", detail.skills || "—"],
-    ["Sức khỏe", detail.healthNote || "—"],
+    ["Sức khỏe", detail.healthNote || "—", true],
     ["Kinh nghiệm", detail.experience || "—"],
     ["Động lực", detail.motivation || "—"],
-    ["Liên hệ khẩn cấp", emergencyContact || "—"],
-  ];
+    ["Liên hệ khẩn cấp", emergencyContact || "—", true],
+  ] as const;
   const tone = detail.status === "APPROVED" ? "positive"
     : detail.status === "REJECTED" ? "danger"
     : detail.status === "SUBMITTED" ? "info" : "warning";
@@ -29,7 +29,7 @@ export default function VolunteerApplicantProfile({ detail, dateFormat }: {
       <span className={styles.avatar} aria-hidden="true">{detail.fullName.trim().charAt(0).toUpperCase()}</span>
       <div>
         <p className={styles.kicker}>HỒ SƠ TÌNH NGUYỆN</p>
-        <h3>{detail.fullName}</h3>
+        <h3 translate="no">{detail.fullName}</h3>
       </div>
       <StatusPill tone={tone}>
         {applicationStatuses[detail.status as keyof typeof applicationStatuses] ?? detail.status}
@@ -37,8 +37,8 @@ export default function VolunteerApplicantProfile({ detail, dateFormat }: {
     </header>
     {detail.reviewNote && <p className={styles.reviewNote}>{detail.reviewNote}</p>}
     <dl>
-      {fields.map(([label, value]) => (
-        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      {fields.map(([label, value, preserve]) => (
+        <div key={label}><dt>{label}</dt><dd translate={preserve ? "no" : undefined}>{value}</dd></div>
       ))}
     </dl>
   </LocalizedTree>;

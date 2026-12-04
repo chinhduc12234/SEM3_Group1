@@ -134,7 +134,7 @@ export default function CampaignDonationsTab({ campaignId }: { campaignId: strin
         {!view.donations.length ? <p className={css.empty}>Chưa có giao dịch phù hợp.</p> : <div className={css.tableWrap}>
           <table className={css.table}><thead><tr><th>Người ủng hộ</th><th>Ủng hộ cho</th><th>Số tiền</th><th>Tài khoản thử nghiệm</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
             <tbody>{view.donations.map((row) => <tr key={row.id}>
-              <td>{row.donorName}<small>{row.donorEmail}</small><small>{row.reference}</small></td>
+              <td><span translate="no">{row.donorName}</span><small>{row.donorEmail}</small><small>{row.reference}</small></td>
               <td>{row.targetName}</td><td>{money(row.amount)}</td><td>{row.payerAccountLast4 ? `•••• ${row.payerAccountLast4}` : "Chưa nhập"}</td>
               <td><StatusPill tone={row.status === "CONFIRMED" ? "positive" : row.status === "EXPIRED" ? "neutral" : "warning"}>{donationStatuses[row.status] ?? row.status}</StatusPill></td>
               <td>{time(row.confirmedAt ?? row.createdAt)}</td>
@@ -158,7 +158,7 @@ export default function CampaignDonationsTab({ campaignId }: { campaignId: strin
         {!pledges.length ? <p className={css.empty}>Chưa có đề nghị tặng hiện vật.</p> : <div className={css.tableWrap}>
           <table className={css.table}><thead><tr><th>Người tặng</th><th>Hiện vật</th><th>Ghi chú</th><th>Đã nhận</th><th>Trạng thái / thao tác</th></tr></thead>
             <tbody>{visiblePledges.map((row) => <tr key={row.id}>
-              <td>{row.donorName}<small>{row.donorEmail}</small></td><td>{row.quantity} {row.unit} · {row.targetName}</td>
+              <td><span translate="no">{row.donorName}</span><small>{row.donorEmail}</small></td><td>{row.quantity} {row.unit} · {row.targetName}</td>
               <td>{row.note || "—"}</td><td>{row.receivedQuantity} / {row.quantity} {row.unit}
                 <ProgressTrack limit={row.quantity} segments={[{ value: row.receivedQuantity, tone: "positive" }]}
                   label={`Đã thực nhận ${row.receivedQuantity} trên ${row.quantity} ${row.unit}`} /></td>

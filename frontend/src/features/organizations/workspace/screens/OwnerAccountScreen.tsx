@@ -90,10 +90,10 @@ export default function OwnerAccountScreen() {
           </div>
           <div>
             <p className="eyebrow">CHỦ TỔ CHỨC</p>
-            <h2>{user?.fullName}</h2>
-            <p className="muted">{data.profile.displayName}</p>
+            <h2 translate="no">{user?.fullName}</h2>
+            <p translate="no" className="muted">{data.profile.displayName}</p>
           </div>
-          <span className={workspaceStyles.ownerAccountBadge}>OWNER</span>
+          <span className={workspaceStyles.ownerAccountBadge}>Chủ tổ chức</span>
         </section>
 
         <div className={workspaceStyles.ownerAccountGrid}>

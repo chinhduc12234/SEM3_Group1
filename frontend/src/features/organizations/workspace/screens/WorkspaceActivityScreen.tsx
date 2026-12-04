@@ -14,7 +14,7 @@ const actions: Record<string, string> = {
   MEMBER_REACTIVATED: "Kích hoạt lại thành viên",
   INVITATION_ACCEPTED: "Chấp nhận lời mời",
   INVITATION_DECLINED: "Từ chối lời mời",
-  INVITATION_REVOKED: "Thu hồi lời mời",
+  INVITATION_REVOKED: "Đã thu hồi lời mời",
   LEGAL_CHANGE_REQUESTED: "Gửi yêu cầu pháp lý",
   LEGAL_CHANGE_APPROVED: "Chấp thuận thay đổi pháp lý",
   LEGAL_CHANGE_REJECTED: "Từ chối thay đổi pháp lý",

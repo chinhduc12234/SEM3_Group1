@@ -62,22 +62,48 @@ if (!process.argv.includes("--check")) {
   process.stdout.write(JSON.stringify(sourceCopy) + "\n");
 } else {
   const directory = path.join(root, "shared/i18n");
-  const reviewed = {};
-  const output = ts.transpileModule(fs.readFileSync(path.join(directory, "messages.en.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("exports", output)(reviewed);
-  const messages = { ...require(path.join(directory, "messages.en.additional.json")), ...reviewed.en };
-  const placeholders = (text) => (text.match(/\{\d+\}/g) ?? []).sort().join();
-  const invalid = sourceCopy.filter((source) =>
-    !Object.hasOwn(messages, source) || !messages[source].trim() ||
-    placeholders(source) !== placeholders(messages[source])
-  );
-  if (invalid.length) {
-    console.error(invalid.join("\n"));
-    console.error(`${invalid.length} source strings are missing a valid English translation.`);
-    process.exitCode = 1;
-  } else {
-    console.log(`Checked English translations for ${sourceCopy.length} source strings.`);
+  const messages = new Map();
+  const invalid = [];
+  const identical = [];
+  const normalize = (text) => text.trim().replace(/\s+/g, " ").normalize("NFC");
+  const placeholders = (text) => (text.match(/\$?\{\{[\w.]+\}\}|\$?\{[\w.]+\}|%(?:\d+\$)?[sdif]/g) ?? []).sort().join("|");
+  const tags = (text) => (text.match(/<\/?[a-z][^>]*>/gi) ?? []).join("|");
+
+  function addPair(source, target, file, node) {
+    const key = normalize(source);
+    const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+    const location = path.basename(file.fileName) + ":" + line;
+    if (!key || !target.trim() || placeholders(source) !== placeholders(target) || tags(source) !== tags(target)) {
+      invalid.push(location + ": empty text or mismatched placeholders/tags: " + key);
+    }
+    if (messages.has(key)) invalid.push(location + ": duplicate source key: " + key);
+    messages.set(key, target);
+    if (key === normalize(target)) identical.push(key);
   }
+
+  const reviewedPath = path.join(directory, "messages.en.ts");
+  const reviewed = ts.createSourceFile(reviewedPath, fs.readFileSync(reviewedPath, "utf8"), ts.ScriptTarget.Latest, true);
+  function readPairs(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(reviewed) === "Object.fromEntries") {
+      for (const pair of node.arguments[0].elements) {
+        addPair(pair.elements[0].text, pair.elements[1].text, reviewed, pair);
+      }
+      return;
+    }
+    ts.forEachChild(node, readPairs);
+  }
+  readPairs(reviewed);
+  const supplementalPath = path.join(directory, "messages.en.additional.json");
+  const supplemental = ts.parseJsonText(supplementalPath, fs.readFileSync(supplementalPath, "utf8"));
+  for (const property of supplemental.statements[0].expression.properties) {
+    addPair(property.name.text, property.initializer.text, supplemental, property);
+  }
+
+  const missing = sourceCopy.filter((source) => !messages.has(source));
+  if (invalid.length) console.error(invalid.join("\n"));
+  if (missing.length) console.error(missing.map((source) => "Missing EN: " + source).join("\n"));
+  console.log("Catalog pairs: " + messages.size + ". Extracted strings: " + sourceCopy.length +
+    ". Missing: " + missing.length + ". Invalid or duplicate: " + invalid.length + ".");
+  if (identical.length) console.log("Identical pairs for review: " + identical.join(" | "));
+  if (invalid.length || missing.length) process.exitCode = 1;
 }

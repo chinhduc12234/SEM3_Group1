@@ -45,7 +45,7 @@ export default function CampaignAttachments({
                     {mediaPreviews[m.id]?.error || "Đang tải ảnh xem trước…"}
                   </p>
                 )}
-                <figcaption>{m.fileName}</figcaption>
+                <figcaption translate="no">{m.fileName}</figcaption>
                 <button
                   type="button"
                   className="secondary"
@@ -68,7 +68,7 @@ export default function CampaignAttachments({
           .filter((m) => m.kind === "DOCUMENT" || !m.contentType.startsWith("image/"))
           .map((m) => (
             <p key={m.id}>
-              {m.kind}: {m.fileName}{" "}
+              {m.kind}: <span translate="no">{m.fileName}</span>{" "}
               <button
                 className="secondary"
                 disabled={busy}

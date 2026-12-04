@@ -139,7 +139,7 @@ export default function CampaignSupport({
             )}
             {documents.map((document) => (
               <p className={styles.downloadRow} key={document.id}>
-                <strong>Biểu mẫu tuyển tình nguyện:</strong> {document.fileName}
+                <strong>Biểu mẫu tuyển tình nguyện:</strong> <span translate="no">{document.fileName}</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -174,7 +174,7 @@ export default function CampaignSupport({
                       alt={`Ảnh bằng chứng ${index + 1}`}
                       loading="lazy"
                     />
-                    <figcaption>{media.fileName}</figcaption>
+                    <figcaption translate="no">{media.fileName}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -191,7 +191,7 @@ export default function CampaignSupport({
                       alt={`Hình ảnh ${index + 1} của chiến dịch ${campaign.title}`}
                       loading="lazy"
                     />
-                    <figcaption>{media.fileName}</figcaption>
+                    <figcaption translate="no">{media.fileName}</figcaption>
                   </figure>
                 ))}
               </div>

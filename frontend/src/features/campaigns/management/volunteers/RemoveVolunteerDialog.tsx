@@ -12,7 +12,7 @@ export default function RemoveVolunteerDialog({ dialog, name, busy, error, onRem
       onCancel={(event) => { if (busy) event.preventDefault(); }}>
       <h3 id={removalTitleId}>Xóa hồ sơ tình nguyện?</h3>
       <p id={removalDescriptionId}>
-        <strong>{name}</strong><br />
+        <strong translate="no">{name}</strong><br />
         Hồ sơ sẽ được gỡ khỏi chiến dịch. Các suất đã xếp và nhiệm vụ đang giao sẽ bị hủy. Người này vẫn có thể đăng nhập và sử dụng tài khoản Give-AID bình thường.
       </p>
       {error && <p className="notice error" role="alert">{error}</p>}

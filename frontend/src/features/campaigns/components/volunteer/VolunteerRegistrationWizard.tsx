@@ -45,7 +45,7 @@ function invalidPhoneField(form: VolunteerForm): PhoneField | undefined {
 
 function ReviewFields({ fields }: { fields: [string, string][] }) {
   return <dl className={styles.reviewFields}>
-    {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd translate="no">{value}</dd></div>)}
   </dl>;
 }
 
@@ -365,7 +365,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                                     {day.date && formatCampaignDate(day.date)} · <span data-public-translation="">{activity.title}</span>
                                   </li>))}
                               </ul>}
-                              {group.teamLeaderName && <small>Phụ trách: {group.teamLeaderName}</small>}
+                              {group.teamLeaderName && <small>Phụ trách: <span translate="no">{group.teamLeaderName}</span></small>}
                               {group.notes && <small data-public-translation="">{group.notes}</small>}
                               {counts && (
                                 <div className={styles.capacity}>

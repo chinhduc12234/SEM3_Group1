@@ -22,10 +22,12 @@ type Openings = {
 const stages = ["Gửi hồ sơ", "Xếp nhóm"];
 const openStatuses = ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED", "APPROVED"];
 
-function Details({ fields }: { fields: readonly (readonly [string, string | null])[] }) {
+function Details({ fields }: { fields: readonly (readonly [string, string | null, boolean?])[] }) {
   const present = fields.filter(([, value]) => value?.trim());
   return present.length > 0 && <dl className={view.fields}>
-    {present.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {present.map(([label, value, preserve]) => (
+      <div key={label}><dt>{label}</dt><dd translate={preserve ? "no" : undefined}>{value}</dd></div>
+    ))}
   </dl>;
 }
 
@@ -78,7 +80,7 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
   const optionalFields = profile ? [
     ["Ngày sinh", profile.dateOfBirth ? formatCampaignDate(profile.dateOfBirth) : null],
     ["Nghề nghiệp", profile.occupation], ["Kỹ năng", profile.skills], ["Kinh nghiệm", profile.experience],
-    ["Lý do tham gia", profile.motivation], ["Người liên hệ khẩn cấp", profile.emergencyContactName],
+    ["Lý do tham gia", profile.motivation], ["Người liên hệ khẩn cấp", profile.emergencyContactName, true],
     ["Số điện thoại liên hệ khẩn cấp", profile.emergencyContactPhone],
   ] as const : [];
 
@@ -112,7 +114,7 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
       {profile && (
         <div className={view.detailGrid}>
           <ActivityList title="Thông tin liên hệ">
-            <Details fields={[["Họ và tên", profile.fullName], ["Email", profile.email], ["Số điện thoại", profile.phoneNumber]]} />
+            <Details fields={[["Họ và tên", profile.fullName, true], ["Email", profile.email], ["Số điện thoại", profile.phoneNumber]]} />
           </ActivityList>
           <ActivityList title="Lịch trình hoạt động">
             <p><Link href={`/chien-dich/${registration.campaignId}`}>Mở trang chiến dịch</Link></p>
@@ -131,7 +133,7 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
           const active = offer.status === "OFFERED" || offer.status === "CONFIRMED";
           return <div key={offer.id}><strong>{group?.name || "Ca tình nguyện"}</strong>
             {group?.teamName && <span>{group.teamName}</span>}
-            {group?.teamLeaderName && <span>Phụ trách: {group.teamLeaderName}</span>}
+            {group?.teamLeaderName && <span>Phụ trách: <span translate="no">{group.teamLeaderName}</span></span>}
             <StatusPill tone={active ? "positive" : "neutral"}>{active ? "Đã xếp vào nhóm" : "Ca đã kết thúc"}</StatusPill>
             {schedule.length > 0 && <ul>
               {schedule.map((day) => {

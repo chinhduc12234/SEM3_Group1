@@ -17,8 +17,8 @@ export default function WorkspaceSummary({ data }: { data: Workspace }) {
           )}
           <div>
             <p className="eyebrow">Tổ chức đang hoạt động</p>
-            <h1>{data.profile.displayName}</h1>
-            <p>{data.legalName}</p>
+            <h1 translate="no">{data.profile.displayName}</h1>
+            <p translate="no">{data.legalName}</p>
             {data.roles.length > 0 && (
               <span className="badge ACTIVE">{labelsForRoles(data.roles)}</span>
             )}
@@ -60,12 +60,12 @@ export default function WorkspaceSummary({ data }: { data: Workspace }) {
             <div>
               <dt>Đại diện pháp lý</dt>
               <dd>
-                {data.representativeName} · {data.representativeTitle}
+                <span translate="no">{data.representativeName}</span> · {data.representativeTitle}
               </dd>
             </div>
             <div>
               <dt>Số đăng ký</dt>
-              <dd>{data.registrationNumber}</dd>
+              <dd translate="no">{data.registrationNumber}</dd>
             </div>
             <div>
               <dt>Email liên hệ</dt>

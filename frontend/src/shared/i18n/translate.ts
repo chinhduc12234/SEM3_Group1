@@ -19,8 +19,28 @@ const messages = new Map(
   Object.entries({ ...additional, ...en }).map(([source, result]) => [normalize(source), result.trim()]),
 );
 
-export function hasEnglishTranslation(text: string) {
-  return messages.has(normalize(text));
+const vietnameseLetters = /[ăâđêôơư\u1ea0-\u1ef9áàãéèíìóòõúùý]/i;
+const englishCopy = new Set(Array.from(messages.values(), normalize));
+const vietnameseCopy = new Map<string, string | null>();
+for (const [source, translation] of messages) {
+  const key = normalize(translation);
+  if (!vietnameseCopy.has(key)) vietnameseCopy.set(key, source);
+  else if (vietnameseCopy.get(key) !== source) vietnameseCopy.set(key, null);
+}
+
+export function hasReviewedTranslation(text: string, locale: Locale) {
+  const normalized = normalize(text);
+  return messages.has(normalized) || (locale === "en" ? englishCopy.has(normalized) : !!vietnameseCopy.get(normalized));
+}
+
+export function needsAutomaticTranslation(source: string, translated: string, locale: Locale) {
+  const original = normalize(source);
+  if (hasReviewedTranslation(source, locale)) return false;
+  if (locale === "vi") return true;
+  const result = normalize(translated);
+  if (englishCopy.has(result)) return false;
+  // A translated template can still contain untranslated values from the API.
+  return result === original || vietnameseLetters.test(result);
 }
 
 const templates = Array.from(messages.entries())
@@ -59,14 +79,18 @@ function translateTemplate(text: string) {
 }
 
 export function translateText(text: string, locale: Locale, formatDisplayValues = false): string {
-  if (locale !== "en") return text;
   const trimmed = normalize(text);
+  if (locale === "vi") {
+    if (messages.has(trimmed)) return text;
+    const result = vietnameseCopy.get(trimmed);
+    return result ? preserveOuterWhitespace(text, result) : text;
+  }
   let result = messages.get(trimmed);
   const translateSegment = (part: string) => {
     const demoOwner = part.match(/^Owner Đã duyệt ([A-Z0-9]+)$/i);
     return messages.get(part) ?? (demoOwner ? `Approved owner ${demoOwner[1]}` : part);
   };
-  if (result === undefined && /[ăâđêôơư\u1ea0-\u1ef9áàãéèíìóòõúùý]/i.test(trimmed))
+  if (result === undefined && vietnameseLetters.test(trimmed))
     result = translateTemplate(trimmed);
   if (result === undefined && trimmed.startsWith("Đại diện: "))
     result = `Representative: ${translateText(trimmed.slice("Đại diện: ".length), locale)}`;
@@ -100,12 +124,15 @@ export function translateText(text: string, locale: Locale, formatDisplayValues 
     const groupedNumber = formatDisplayValues && trimmed.match(/^(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?)(?:\s*(VNĐ|VND|₫|đ))?$/);
     if (page) result = `Page ${page[1]}${page[2] ? ` / ${page[2]}` : ""}`;
     else if (unread) result = `${unread[1]} unread`;
-    else if (campaignCount) result = `${campaignCount[1]} campaigns`;
+    else if (campaignCount) {
+      const count = Number(campaignCount[1]);
+      result = count.toLocaleString("en-US") + (count === 1 ? " campaign" : " campaigns");
+    }
     else if (activeOrganizationCount) result = `${activeOrganizationCount[1]} active organizations`;
     else if (profileCount) result = `${Number(profileCount[1]).toLocaleString("en-US")} records`;
     else if (dateRange) {
       result = `${translateText(dateRange[1], locale, true)} – ${translateText(dateRange[2], locale, true)}`;
-    } else if (localizedDate) {
+    } else if (localizedDate && Number(localizedDate[2]) >= 1 && Number(localizedDate[2]) <= 12) {
       const [, day, month, year, hour, minute, second] = localizedDate;
       const date = `${Number(month)}/${Number(day)}/${year}`;
       if (hour === undefined) result = date;
@@ -134,6 +161,10 @@ export function translateText(text: string, locale: Locale, formatDisplayValues 
     }
   }
   if (result === undefined) return text;
+  return preserveOuterWhitespace(text, result);
+}
+
+function preserveOuterWhitespace(text: string, result: string) {
   const start = text.match(/^\s*/)?.[0] ?? "";
   const end = text.match(/\s*$/)?.[0] ?? "";
   return `${start}${result}${end}`;

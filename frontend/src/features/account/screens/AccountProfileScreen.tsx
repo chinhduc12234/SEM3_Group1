@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import accountStyles from "@/features/account/Account.module.css";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Protected from "@/features/auth/components/Protected";
@@ -192,7 +193,7 @@ function AccountPage() {
           </div>
           <div className={accountStyles.userProfileSummary}>
             <span className={accountStyles.userProfileKicker}>TÀI KHOẢN GIVE-AID</span>
-            <h2>{displayName}</h2>
+            <h2 translate={profile?.fullName || user?.fullName ? "no" : undefined}>{displayName}</h2>
             <p>{profile?.email || user?.email}</p>
             <span className={accountStyles.userMemberBadge}>Thành viên cộng đồng</span>
           </div>
@@ -207,11 +208,7 @@ function AccountPage() {
             className={`${accountStyles.userProfileCard} ${accountStyles.userProfileDetails}`}
           >
             <div className={accountStyles.userSectionHeading}>
-              <div>
-                <span className={accountStyles.userProfileKicker}>THÔNG TIN CỦA BẠN</span>
-                <h2>Thông tin cá nhân</h2>
-              </div>
-              <span className={accountStyles.userSectionNumber}>01</span>
+              <h2>Thông tin cá nhân</h2>
             </div>
             {loading ? (
               <p className={accountStyles.userProfileMuted}>Đang tải hồ sơ…</p>
@@ -219,9 +216,10 @@ function AccountPage() {
               profile && (
                 <form onSubmit={saveProfile}>
                   <div className={accountStyles.userFormGrid}>
-                    <label>
-                      Họ và tên
+                    <div className={accountStyles.userField}>
+                      <label htmlFor="account-profile-name">Họ và tên</label>
                       <input
+                        id="account-profile-name"
                         required
                         minLength={2}
                         maxLength={200}
@@ -229,10 +227,12 @@ function AccountPage() {
                         value={profile.fullName}
                         onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
                       />
-                    </label>
-                    <label>
-                      Email
+                    </div>
+                    <div className={accountStyles.userField}>
+                      <label htmlFor="account-profile-email">Email</label>
                       <input
+                        id="account-profile-email"
+                        aria-describedby="account-profile-email-hint"
                         required
                         type="email"
                         maxLength={256}
@@ -240,11 +240,12 @@ function AccountPage() {
                         value={profile.email ?? ""}
                         onChange={(e) => setProfile({ ...profile, email: e.target.value })}
                       />
-                      <small>Email đăng nhập tài khoản.</small>
-                    </label>
-                    <label>
-                      Số điện thoại
+                      <small id="account-profile-email-hint">Email đăng nhập tài khoản.</small>
+                    </div>
+                    <div className={accountStyles.userField}>
+                      <label htmlFor="account-profile-phone">Số điện thoại</label>
                       <input
+                        id="account-profile-phone"
                         type="tel"
                         maxLength={25}
                         autoComplete="tel"
@@ -252,20 +253,23 @@ function AccountPage() {
                         value={profile.phoneNumber ?? ""}
                         onChange={(e) => setProfile({ ...profile, phoneNumber: e.target.value })}
                       />
-                    </label>
-                    <label>
-                      Ngày sinh
+                    </div>
+                    <div className={accountStyles.userField}>
+                      <label htmlFor="account-profile-birth">Ngày sinh</label>
                       <input
+                        id="account-profile-birth"
+                        aria-describedby="account-profile-birth-hint"
                         type="date"
                         autoComplete="bday"
                         value={profile.dateOfBirth?.slice(0, 10) ?? ""}
                         onChange={(e) => setProfile({ ...profile, dateOfBirth: e.target.value })}
                       />
-                      <small>Chỉ hiển thị với bạn.</small>
-                    </label>
-                    <label className={accountStyles.userFieldFull}>
-                      Địa chỉ
+                      <small id="account-profile-birth-hint">Chỉ hiển thị với bạn.</small>
+                    </div>
+                    <div className={accountStyles.userFieldFull}>
+                      <label htmlFor="account-profile-address">Địa chỉ</label>
                       <textarea
+                        id="account-profile-address"
                         rows={3}
                         maxLength={400}
                         autoComplete="street-address"
@@ -273,11 +277,10 @@ function AccountPage() {
                         value={profile.address ?? ""}
                         onChange={(e) => setProfile({ ...profile, address: e.target.value })}
                       />
-                    </label>
+                    </div>
                   </div>
                   <div className={accountStyles.userProfileFormFooter}>
-                    <p>Thông tin của bạn được dùng để liên hệ về hoạt động Give-AID.</p>
-                    <button disabled={busy || loading}>{busy ? "Đang lưu…" : "Lưu hồ sơ"}</button>
+                    <button type="submit" disabled={busy || loading}>{busy ? "Đang lưu…" : "Lưu hồ sơ"}</button>
                   </div>
                 </form>
               )
@@ -288,18 +291,11 @@ function AccountPage() {
             <section
               className={`${accountStyles.userProfileCard} ${accountStyles.userProfileAbout}`}
             >
-              <span className={accountStyles.userProfileKicker}>GIỚI THIỆU</span>
-              <h2>Mỗi hành trình sẻ chia bắt đầu từ một kết nối.</h2>
-              <p>
-                Hồ sơ được cập nhật giúp bạn đồng hành cùng các chiến dịch cộng đồng dễ dàng hơn.
-              </p>
-              <div className={accountStyles.userProfileSideStat}>
-                <span>✧</span>
-                <div>
-                  <strong>Give-AID</strong>
-                  <small>Cùng sẻ chia, cùng thay đổi</small>
-                </div>
-              </div>
+              <h2>Quyền riêng tư</h2>
+              <p>Thông tin của bạn được dùng để liên hệ về hoạt động Give-AID.</p>
+              <Link href="/account/policies" className={accountStyles.userProfilePolicyLink}>
+                Chính sách <span aria-hidden="true">→</span>
+              </Link>
             </section>
           </aside>
         </div>
@@ -313,9 +309,6 @@ function AccountPage() {
             {message}
           </p>
         )}
-        <p className={accountStyles.userProfileFootnote}>
-          Give-AID · Thông tin cá nhân của bạn luôn được bảo vệ.
-        </p>
       </div>
     </LocalizedTree>
   );

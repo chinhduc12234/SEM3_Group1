@@ -81,7 +81,7 @@ function Mine() {
               {invitations.map((item) => (
                 <div className="upload-row" key={item.id}>
                   <div>
-                    <strong>{item.organizationName}</strong>
+                    <strong translate="no">{item.organizationName}</strong>
                     <p>{labelsForRoles(JSON.parse(item.rolesJson) as string[])}</p>
                     <small>Hết hạn: {new Date(item.expiresAt).toLocaleString("vi-VN")}</small>
                   </div>
@@ -114,7 +114,7 @@ function Mine() {
                 {organizations.map((item) => (
                   <article className={`card ${orgStyles.mineCard}`} key={item.id}>
                     <span className="badge ACTIVE">Đang hoạt động</span>
-                    <h2>{item.legalName}</h2>
+                    <h2 translate="no">{item.legalName}</h2>
                     <p>{labelsForRoles(item.roles || [])}</p>
                     <Link className="button" href={`/organizations/${item.id}/manage`}>
                       Vào không gian tổ chức <span aria-hidden="true">→</span>
@@ -165,7 +165,7 @@ function Mine() {
                 {items.map((item) => (
                   <article className={`card ${orgStyles.mineCard}`} key={item.id}>
                     <span className={"badge " + item.status}>{statuses[item.status]}</span>
-                    <h2>{item.legalName}</h2>
+                    <h2 translate="no">{item.legalName}</h2>
                     <p className="muted">
                       Tạo ngày {new Date(item.createdAt).toLocaleDateString("vi-VN")}
                     </p>
