@@ -19,6 +19,8 @@ const Context = createContext<{
   error: string;
   revision: number;
   connected: boolean;
+  pushEnabled: boolean;
+  pushOptIn: boolean;
   pushState: string;
   busy: boolean;
   refresh(): Promise<void>;
@@ -33,6 +35,8 @@ export default function NotificationProvider({ children }: { children: ReactNode
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [connected, setConnected] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushOptIn, setPushOptIn] = useState(false);
   const [pushState, setPushState] = useState("");
   const [busy, setBusy] = useState(false);
   const currentUser = useRef(user?.id);
@@ -64,6 +68,8 @@ export default function NotificationProvider({ children }: { children: ReactNode
       const config = await api<PushConfig>("/api/notifications/config");
       unsubscribe.current?.();
       unsubscribe.current = await registerBrowserPush(config, false);
+      setPushEnabled(true);
+      setPushOptIn(true);
       setPushState("Đã bật thông báo trình duyệt.");
     } catch (ex) {
       setPushState((ex as Error).message);
@@ -77,6 +83,8 @@ export default function NotificationProvider({ children }: { children: ReactNode
       unsubscribe.current?.();
       unsubscribe.current = null;
       await disableBrowserPush();
+      setPushEnabled(false);
+      setPushOptIn(false);
       setPushState("Đã tắt push cho phiên đăng nhập này.");
     } catch (ex) {
       setPushState((ex as Error).message);
@@ -87,6 +95,9 @@ export default function NotificationProvider({ children }: { children: ReactNode
   useEffect(() => {
     setInbox(null);
     setError("");
+    setPushEnabled(false);
+    const requestedPush = !!user && optedIntoPush();
+    setPushOptIn(requestedPush);
     setPushState("");
     if (!user) return;
     let disposed = false;
@@ -148,7 +159,7 @@ export default function NotificationProvider({ children }: { children: ReactNode
     window.addEventListener("giveaid-notifications-changed", update);
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", visibility);
-    if (optedIntoPush() && "Notification" in window && Notification.permission === "granted") {
+    if (requestedPush && "Notification" in window && Notification.permission === "granted") {
       void api<PushConfig>("/api/notifications/config")
         .then((config) => registerBrowserPush(config, false))
         .then((stop) => {
@@ -156,6 +167,7 @@ export default function NotificationProvider({ children }: { children: ReactNode
           else {
             unsubscribe.current?.();
             unsubscribe.current = stop;
+            setPushEnabled(true);
             setPushState("Đã bật thông báo trình duyệt.");
           }
         })
@@ -184,6 +196,8 @@ export default function NotificationProvider({ children }: { children: ReactNode
         error,
         revision,
         connected,
+        pushEnabled,
+        pushOptIn,
         pushState,
         busy,
         refresh,

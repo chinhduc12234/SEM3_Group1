@@ -6,6 +6,8 @@ import { ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import { GoodsProgress, MoneyProgress, type MoneyTarget as Target, type GoodsTarget as InKindTarget } from "../../components/donation/FundraisingProgress";
 import InKindReceiptForm from "./InKindReceiptForm";
 import css from "./CampaignDonationsTab.module.css";
+import InKindInventoryPanel from "./InKindInventoryPanel";
+import type { BudgetView } from "./budget";
 
 type Donation = { id: string; donorName: string; donorEmail: string; targetName: string; payerAccountLast4: string | null; amount: number; status: string; reference: string; createdAt: string; confirmedAt: string | null };
 type Pledge = { id: string; budgetItemId: string; donorName: string; donorEmail: string; targetName: string; quantity: number; receivedQuantity: number; unit: string; note: string | null; status: string; createdAt: string; reviewedAt: string | null; completedAt: string | null; scheduledAt?: string | null };
@@ -31,7 +33,9 @@ function Pagination({ page, pages, total, onChange }: { page: number; pages: num
   </nav>;
 }
 
-export default function CampaignDonationsTab({ campaignId }: { campaignId: string }) {
+export default function CampaignDonationsTab({ campaignId, activities = [], readOnly = false }: {
+  campaignId: string; activities?: BudgetView["activities"]; readOnly?: boolean;
+}) {
   const [view, setView] = useState<ManagerView>();
   const [inKind, setInKind] = useState<InKindView>();
   const [receiveQuantities, setReceiveQuantities] = useState<Record<string, string>>({});
@@ -152,7 +156,9 @@ export default function CampaignDonationsTab({ campaignId }: { campaignId: strin
     {activeTab === "in-kind" && <div id="donation-panel-in-kind" role="tabpanel" aria-labelledby="donation-tab-in-kind" className={css.tabPanel}>
       {actionError && <p role="alert">{actionError}</p>}
       {inKind && <GoodsProgress targets={inKind.targets} />}
-      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} onReceived={() => setRetry(value => value + 1)} />}
+      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly}
+        onReceived={() => setRetry(value => value + 1)} />}
+      {!!inKind?.targets.length && <InKindInventoryPanel campaignId={campaignId} activities={activities} refresh={retry} />}
       <section aria-labelledby="in-kind-review-title">
         <h4 id="in-kind-review-title">Đề nghị tặng hiện vật</h4>
         {!pledges.length ? <p className={css.empty}>Chưa có đề nghị tặng hiện vật.</p> : <div className={css.tableWrap}>
@@ -166,11 +172,11 @@ export default function CampaignDonationsTab({ campaignId }: { campaignId: strin
                 {pledgeStatuses[row.status] ?? row.status}
               </StatusPill>
                 {row.scheduledAt && <small>{time(row.scheduledAt)} · {row.id}</small>}
-                {row.status === "PENDING" && <div className={css.rowActions}>
+                {!readOnly && row.status === "PENDING" && <div className={css.rowActions}>
                   <button type="button" className={css.approveButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "APPROVE")}><span aria-hidden="true">✓</span> Duyệt</button>
                   <button type="button" className={css.rejectButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "REJECT")}><span aria-hidden="true">×</span> Từ chối</button>
                 </div>}
-                {row.status === "APPROVED" && <div className={css.rowActions}>
+                {!readOnly && row.status === "APPROVED" && <div className={css.rowActions}>
                   <input aria-label={`Số lượng thực nhận ${row.targetName}`} type="number" min="0" max={row.quantity - row.receivedQuantity} step="0.01" value={receiveQuantities[row.id] ?? "0"} onChange={(event) => setReceiveQuantities((current) => ({ ...current, [row.id]: event.target.value }))} />
                   <button type="button" className={css.receiveButton} disabled={!!acting || Number(receiveQuantities[row.id] ?? 0) <= 0 || Number(receiveQuantities[row.id]) > row.quantity - row.receivedQuantity} onClick={() => void receivePledge(row.id)}><span aria-hidden="true">↓</span> Ghi nhận nhận hàng</button>
                 </div>}

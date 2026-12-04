@@ -3,17 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { Campaign } from "../types/campaigns";
 import DonationPanel from "./donation/DonationPanel";
+import InKindDonationPanel from "./donation/InKindDonationPanel";
 import VolunteerRegistrationWizard from "./volunteer/VolunteerRegistrationWizard";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import css from "./CampaignParticipationOptions.module.css";
 
-type Option = "volunteer" | "donation";
+type Option = "volunteer" | "donation" | "in-kind";
 
 export default function CampaignParticipationOptions({ campaign }: { campaign: Campaign }) {
   const [active, setActive] = useState<Option | null>(null);
   const [opened, setOpened] = useState<Partial<Record<Option, true>>>({});
   const [resumeDonationId, setResumeDonationId] = useState<string>();
   const volunteerChoice = useRef<HTMLButtonElement>(null);
+  const inKindChoice = useRef<HTMLButtonElement>(null);
+  const acceptsInKind = !!campaign.publicPlan?.receiving?.goods && !!campaign.publicPlan.inKindTargets?.length;
   const donationChoice = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
@@ -23,7 +26,7 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
 
   function choose(option: Option) {
     if (!active) {
-      returnFocus.current = (option === "volunteer" ? volunteerChoice : donationChoice).current;
+      returnFocus.current = (option === "volunteer" ? volunteerChoice : option === "in-kind" ? inKindChoice : donationChoice).current;
     }
     setOpened((current) => ({ ...current, [option]: true }));
     setActive(option);
@@ -31,13 +34,19 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("tham-gia") === "hien-vat" && acceptsInKind) {
+      returnFocus.current = inKindChoice.current;
+      setOpened({ "in-kind": true });
+      setActive("in-kind");
+      return;
+    }
     if (params.get("tham-gia") !== "ung-ho") return;
     const resume = params.get("donation");
     if (resume && /^[a-f0-9-]{36}$/i.test(resume)) setResumeDonationId(resume);
     returnFocus.current = donationChoice.current;
     setOpened({ donation: true });
     setActive("donation");
-  }, []);
+  }, [acceptsInKind]);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -56,7 +65,7 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
   return (
     <LocalizedTree>
     <section className={css.participation} aria-label="Chọn cách tham gia chiến dịch">
-      <div className={css.options}>
+      <div className={css.options} data-in-kind={acceptsInKind}>
         <button type="button" className={css.option} aria-haspopup="dialog" aria-expanded={active === "volunteer"}
           aria-controls="campaign-participation-dialog" ref={volunteerChoice} onClick={() => choose("volunteer")}>
           <span className={css.optionCopy}>
@@ -73,10 +82,16 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
           </span>
           <span className={css.arrow} aria-hidden="true">↗</span>
         </button>
+        {acceptsInKind && <button type="button" className={css.option} aria-haspopup="dialog"
+          aria-expanded={active === "in-kind"} aria-controls="campaign-participation-dialog"
+          ref={inKindChoice} onClick={() => choose("in-kind")}>
+          <span><strong>Ủng hộ hiện vật</strong><small>Đặt lịch giao hoặc xem điểm tiếp nhận</small></span>
+          <span className={css.arrow} aria-hidden="true">↗</span>
+        </button>}
       </div>
 
       <dialog ref={dialog} id="campaign-participation-dialog" className={css.dialog} data-mode={active ?? undefined}
-        aria-labelledby={active === "volunteer" ? "volunteer-form-title" : "donation-title"}
+        aria-labelledby={active === "volunteer" ? "volunteer-form-title" : active === "in-kind" ? "in-kind-title" : "donation-title"}
         onCancel={(event) => { event.preventDefault(); setActive(null); }}
         onPointerDown={(event) => { pressedBackdrop.current = event.target === event.currentTarget; }}
         onClick={(event) => {
@@ -93,6 +108,9 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
           <div id="campaign-volunteer-panel" hidden={active !== "volunteer"}>
             {opened.volunteer && <VolunteerRegistrationWizard campaign={campaign} active={active === "volunteer"}
               onDonate={() => choose("donation")} />}
+          </div>
+          <div id="campaign-in-kind-panel" hidden={active !== "in-kind"}>
+            {opened["in-kind"] && <InKindDonationPanel campaign={campaign} />}
           </div>
           <div id="campaign-donation-panel" hidden={active !== "donation"}>
             {opened.donation && <DonationPanel campaign={campaign} resumeId={resumeDonationId}

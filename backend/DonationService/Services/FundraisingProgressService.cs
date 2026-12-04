@@ -74,7 +74,8 @@ public sealed class FundraisingProgressService(DonationDb db)
         var targetAmount = financialTargets.Sum(x => x.TargetAmount);
         var donatedAmount = financialTargets.Sum(x => x.DonatedAmount);
         return new(context.CampaignId, targetAmount, donatedAmount, financialTargets.Sum(x => x.RemainingAmount),
-            confirmed.Values.Sum(x => x.Count), financialTargets, inKindTargets, complete);
+            confirmed.Values.Sum(x => x.Count), financialTargets, inKindTargets, complete,
+            OperationalWritesClosed: context.OperationalWritesClosed);
     }
 
     public async Task CloseIfComplete(CampaignDonationContext context, CancellationToken ct)

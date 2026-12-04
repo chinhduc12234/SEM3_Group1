@@ -35,7 +35,8 @@ def request(method, path, token=None, body=None, expected=200, raw=None, content
             status, result = response.status, response.read()
     except urllib.error.HTTPError as error:
         status, result = error.code, error.read()
-    assert status == expected, f'{label or path}: expected {expected}, got {status}: {result[:500]!r}'
+    assert status in ((expected,) if isinstance(expected, int) else expected), \
+        f'{label or path}: expected {expected}, got {status}: {result[:500]!r}'
     if label:
         passed.append(label)
         print('PASS', label)

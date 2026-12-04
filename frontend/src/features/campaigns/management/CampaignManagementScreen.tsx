@@ -19,6 +19,9 @@ import CampaignOperationsOverview from "./operations/CampaignOperationsOverview"
 import CampaignExtraDayApprovals from "./review/CampaignExtraDayApprovals";
 import CampaignBudgetOverview from "./budget/CampaignBudgetOverview";
 import { assignmentRoles, campaignStatuses, campaignTypes, type AssignmentRole } from "../types/campaigns";
+import { ManagementAction, ManagementHeader } from "./components/ManagementFlow";
+import { managementNextAction } from "./managementNextAction";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 
 const detailTabs = [
   ["assignments", "Phân công"],
@@ -36,6 +39,7 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
   createPage?: boolean; campaignId?: string; workflowPage?: boolean;
 }) {
   const model = useCampaignManagement(createPage, campaignId);
+  const { t } = useLocale();
   const requestedTab = useSearchParams().get("tab");
   const activeTab = detailTabs.find(([tab]) => tab === requestedTab)?.[0] ?? "information";
   const {
@@ -95,6 +99,10 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
     assignment.role === "CAMPAIGN_MANAGER" && assignment.userId === actorId);
   const backHref = canList ? campaignsPath : `/organizations/${id}/manage${operations ? "/operations" : finance ? "/budget" : ""}`;
   const backLabel = manager ? "Chiến dịch và sự kiện" : owner ? "Duyệt và phân công" : operations ? "Vận hành" : finance ? "Ngân sách" : "Không gian tổ chức";
+  const detail = selected ? `${campaignsPath}/${selected.id}` : "";
+  const next = selected && managementNextAction(selected.status, {
+    owner, manager, assigned: canSubmitFinal, own: !!actorId && selected.createdBy === actorId,
+  }, !selected.finalSubmissionId);
   if (!canOpenPage)
     return (
       <LocalizedTree>
@@ -112,41 +120,32 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
           </p>
         )}
         {campaignId && <>
-          <Link href={backHref} className={managementStyles.detailBack}>← {backLabel}</Link>
           {error && <p className="notice error" role="alert">{error}</p>}
           {!selected && !error && <p role="status">Đang tải hồ sơ…</p>}
-          {selected && <header className={managementStyles.detailHeader}>
-            <div className={managementStyles.detailMeta}>
+          {selected && <>
+            <ManagementHeader title={selected.title || "Đề xuất chưa có tên"}
+              back={workflowPage ? { href: detail, label: "Hồ sơ chiến dịch" } : { href: backHref, label: backLabel }}
+              context={<>
               <span>{campaignTypes[selected.campaignType]}</span>
               <StatusPill tone={selected.status === "PUBLISHED" ? "positive" : selected.status.includes("REJECTED") ? "danger" : "info"}>
                 {campaignStatuses[selected.status] ?? selected.status}
               </StatusPill>
-            </div>
-            <h1>{selected.title || "Đề xuất chưa có tên"}</h1>
-            {detailPage && selected.status === "PUBLISHED" && selected.finalSubmissionId &&
-              <Link className="secondary" href={`${campaignsPath}/${selected.id}/readiness`}>Sẵn sàng và bắt đầu</Link>}
+              </>}>
+              {detailPage && next && <ManagementAction href={detail + next.suffix}>{t(next.label)}</ManagementAction>}
+              {detailPage && !next && selected.status === "PUBLISHED" && selected.finalSubmissionId &&
+                <Link href={detail + "/readiness"}>Kiểm tra sẵn sàng</Link>}
+            </ManagementHeader>
             {lifecyclePosition !== undefined && (selected.status !== "PUBLISHED" || !!selected.finalSubmissionId) &&
-              <ProcessSteps labels={lifecycle} current={lifecyclePosition} finished={selected.status === "PUBLISHED"} />}
-          </header>}
+              <div className={managementStyles.detailLifecycle}><ProcessSteps labels={lifecycle} current={lifecyclePosition}
+                finished={selected.status === "PUBLISHED"} /></div>}
+          </>}
         </>}
         {!createPage && !campaignId && (
           <>
-            {(canList || !linkedCampaign) && <header className={managementStyles.campaignOverviewHeader}>
-              <div>
-                <p className={managementStyles.campaignEyebrow}>KHÔNG GIAN TỔ CHỨC · CHIẾN DỊCH</p>
-                <h1>{manager ? "Chiến dịch và sự kiện" : "Duyệt và phân công"}</h1>
-                <p>{manager
-                  ? "Tạo đề xuất, theo dõi tiến độ và phối hợp cùng đội ngũ trong một nơi."
-                  : "Xem các đề xuất đang chờ và điều phối người phụ trách theo từng chiến dịch."}</p>
-              </div>
-              {manager && <button
-                className={managementStyles.campaignCreateAction}
-                disabled={busy}
-                onClick={() => router.push(`/organizations/${id}/manage/campaigns/create`)}
-              >
-                <span aria-hidden="true">＋</span> Tạo chiến dịch
-              </button>}
-            </header>}
+            {(canList || !linkedCampaign) && <ManagementHeader title={manager ? "Chiến dịch và sự kiện" : "Duyệt và phân công"}
+              description="Tìm chương trình và mở việc tiếp theo ngay trên dòng tương ứng.">
+              {manager && <ManagementAction href={`/organizations/${id}/manage/campaigns/create`}>Tạo chiến dịch</ManagementAction>}
+            </ManagementHeader>}
             {error && !editingSelected && (
               <p className="notice error" role="alert">
                 {error}

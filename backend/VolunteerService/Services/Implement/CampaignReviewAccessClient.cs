@@ -14,7 +14,7 @@ public sealed class CampaignReviewAccessClient(IHttpClientFactory clients) : ICa
         {
             using var response = await clients.CreateClient("campaign-internal")
                 .GetAsync($"internal/campaigns/{campaignId}/volunteer-review-access/{userId}", ct);
-            if (response.StatusCode == HttpStatusCode.NotFound) return false;
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return false;
             if (!response.IsSuccessStatusCode)
                 throw new ApiException(503, "Chưa xác minh được quyền xét duyệt tình nguyện viên.");
             return (await response.Content.ReadFromJsonAsync<CampaignReviewAccessResult>(ct))?.CanReview

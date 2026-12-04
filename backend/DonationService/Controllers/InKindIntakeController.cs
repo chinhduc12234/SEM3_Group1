@@ -33,6 +33,10 @@ public sealed class InKindIntakeController(InKindIntakeService intake) : Control
     [HttpDelete("in-kind/appointments/{id:guid}")]
     public Task<InKindPledgeView> Cancel(Guid id, CancellationToken ct) => intake.ChangeSchedule(id, Actor, null, ct);
 
+    [HttpGet("campaigns/{campaignId:guid}/in-kind/appointments/{id:guid}")]
+    public Task<InKindReceptionAppointment> Lookup(Guid campaignId, Guid id, CancellationToken ct) =>
+        intake.LookupAppointment(campaignId, id, Actor, ct);
+
     [HttpPost("campaigns/{campaignId:guid}/in-kind/receipts")]
     public async Task<IActionResult> Receive(Guid campaignId, ReceiveInKindBatchRequest request, CancellationToken ct) =>
         Created($"/api/donations/campaigns/{campaignId}/in-kind/receipts", await intake.Receive(campaignId, Actor, request, ct));

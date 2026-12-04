@@ -8,6 +8,7 @@ import { LocaleProvider } from "@/shared/i18n/LocaleProvider";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { AutomaticTranslation } from "@/shared/i18n/AutomaticTranslation";
 import { detectLocale } from "@/shared/i18n/translate";
+import AppToaster from "@/shared/ui/AppToaster";
 
 async function getRequestLocale() {
   const cookieStore = await cookies();
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <LocaleProvider initialLocale={initialLocale}>
           <AutomaticTranslation />
+          <AppToaster />
           <AuthProvider>
             <NotificationProvider><LocalizedTree>{children}</LocalizedTree></NotificationProvider>
           </AuthProvider>

@@ -1,0 +1,374 @@
+[
+  {
+    "type": "CAMPAIGN",
+    "stage": "DRAFT",
+    "title": "Tủ sách sau giờ học",
+    "cause": "EDUCATION",
+    "location": "Không gian sinh hoạt thiếu nhi, khu vực Hóc Môn, TP.HCM",
+    "description": "Cùng học sinh và phụ huynh xây một góc đọc sách có thể mở sau giờ học. Đội phụ trách chọn sách phù hợp lứa tuổi, sắp xếp kệ và hướng dẫn nhóm học sinh tự quản việc mượn trả.",
+    "beneficiaries": "Học sinh tiểu học cần thêm tài liệu đọc ngoài giờ",
+    "goal": "Bổ sung 60 bộ sách thiếu nhi và hình thành một nhóm phụ trách góc đọc.",
+    "image": "causes/education.jpg",
+    "activities": [
+      {
+        "title": "Chọn sách và lập danh mục",
+        "description": "Kiểm tra tình trạng sách, chia theo lứa tuổi và lập danh sách mượn trả."
+      },
+      {
+        "title": "Sắp xếp góc đọc",
+        "description": "Đặt sách lên kệ, dán nhãn và hướng dẫn nhóm học sinh quản lý."
+      },
+      {
+        "title": "Ghi nhận lượt mượn đầu tiên",
+        "description": "Hướng dẫn học sinh lập thẻ mượn, kiểm tra sổ theo dõi và bàn giao chìa khóa tủ cho giáo viên."
+      }
+    ],
+    "expenseName": "Bộ sách thiếu nhi",
+    "quantity": 60,
+    "unit": "bộ",
+    "unitPrice": 75000,
+    "fundingName": "Đóng góp từ nhóm độc giả địa phương",
+    "outcome": "Mục tiêu bàn giao 60 bộ sách đã phân loại và tổ chức một buổi hướng dẫn mượn trả."
+  },
+  {
+    "type": "CAMPAIGN",
+    "stage": "APPROVED",
+    "title": "Bữa sáng trước cổng trường",
+    "cause": "COMMUNITY",
+    "location": "Nhà sinh hoạt cộng đồng, khu vực Bình Chánh, TP.HCM",
+    "description": "Phối hợp với phụ huynh và nhóm bếp thiện nguyện để chuẩn bị bữa sáng cho học sinh có hoàn cảnh khó khăn. Đồ ăn được chia theo khẩu phần, ghi rõ thành phần và phát theo từng khung giờ.",
+    "beneficiaries": "Học sinh có hoàn cảnh khó khăn và gia đình cần hỗ trợ bữa sáng",
+    "goal": "Chuẩn bị 120 suất sáng và tổ chức hai điểm nhận có luồng di chuyển rõ ràng.",
+    "image": "community.jpg",
+    "activities": [
+      {
+        "title": "Kiểm đếm suất ăn",
+        "description": "Đối chiếu số lượng, ghi nhãn thành phần và phân theo điểm nhận."
+      },
+      {
+        "title": "Phát suất sáng",
+        "description": "Hướng dẫn phụ huynh nhận theo ca và ghi lại số suất đã bàn giao."
+      },
+      {
+        "title": "Thu dọn và đối chiếu số suất",
+        "description": "Ghi nhận số suất đã phát và chuyển phần còn nguyên niêm phong về bàn điều phối."
+      }
+    ],
+    "expenseName": "Suất ăn sáng đóng gói",
+    "quantity": 120,
+    "unit": "suất",
+    "unitPrice": 30000,
+    "fundingName": "Quỹ bữa sáng của hội",
+    "outcome": "Mục tiêu phát 120 suất ăn và đối chiếu số suất còn lại sau từng ca."
+  },
+  {
+    "type": "CAMPAIGN",
+    "stage": "PREPARING",
+    "title": "Đường sạch quanh khu phố",
+    "cause": "ENVIRONMENT",
+    "location": "Khu dân cư ven kênh, khu vực Tân Phú, TP.HCM",
+    "description": "Dọn rác ở các lối đi thường xuyên có người qua lại và phân loại vật liệu tái chế tại điểm tập kết. Tình nguyện viên chia thành nhóm dọn tuyến và nhóm kiểm đếm.",
+    "beneficiaries": "Người dân và tiểu thương sinh hoạt tại khu dân cư ven kênh",
+    "goal": "Dọn ba tuyến đi bộ và bàn giao rác đã phân loại cho đơn vị thu gom.",
+    "image": "volunteers.jpg",
+    "activities": [
+      {
+        "title": "Kiểm tra tuyến và phát dụng cụ",
+        "description": "Đánh dấu các điểm tập kết và bàn giao găng tay, kẹp rác cho từng nhóm."
+      },
+      {
+        "title": "Thu gom và phân loại",
+        "description": "Dọn từng đoạn đã phân công, tách rác tái chế và cân lượng bàn giao."
+      },
+      {
+        "title": "Bàn giao các túi đã phân loại",
+        "description": "Cân số rác thu gom, ghi nhận theo loại và bàn giao cho đơn vị tiếp nhận tại điểm hẹn."
+      }
+    ],
+    "expenseName": "Bộ dụng cụ thu gom",
+    "quantity": 36,
+    "unit": "bộ",
+    "unitPrice": 85000,
+    "fundingName": "Quỹ môi trường khu phố",
+    "outcome": "Mục tiêu dọn đủ ba tuyến và ghi khối lượng rác tại điểm bàn giao."
+  },
+  {
+    "type": "CAMPAIGN",
+    "stage": "READY",
+    "title": "Góc học tập đủ sáng",
+    "cause": "EDUCATION",
+    "location": "Nhà văn hóa khu dân cư, khu vực Trảng Bom, tỉnh Đồng Nai",
+    "description": "Tập hợp đèn bàn, vở và dụng cụ học tập để hỗ trợ học sinh học buổi tối tại nhà. Mỗi bộ được kiểm tra trước khi trao và có hướng dẫn sử dụng ngắn gọn.",
+    "beneficiaries": "Học sinh cần bổ sung đèn bàn và đồ dùng học tập tại nhà",
+    "goal": "Trao 45 bộ học tập và ghi nhận số lượng theo từng điểm phân phối.",
+    "image": "causes/children-user.png",
+    "activities": [
+      {
+        "title": "Kiểm tra và đóng bộ",
+        "description": "Kiểm tra đèn, ghép vở với đồ dùng và dán nhãn cho từng bộ."
+      },
+      {
+        "title": "Bàn giao cho phụ huynh",
+        "description": "Hướng dẫn sử dụng đèn và đối chiếu số lượng đã nhận theo ca."
+      },
+      {
+        "title": "Kiểm tra góc học tập sau bàn giao",
+        "description": "Hướng dẫn gia đình bố trí ánh sáng và kiểm tra từng bộ theo danh mục."
+      }
+    ],
+    "expenseName": "Bộ đèn bàn và đồ dùng học tập",
+    "quantity": 45,
+    "unit": "bộ",
+    "unitPrice": 145000,
+    "fundingName": "Đóng góp từ nhóm phụ huynh đồng hành",
+    "outcome": "Mục tiêu bàn giao đủ 45 bộ học tập đã kiểm tra."
+  },
+  {
+    "type": "CAMPAIGN",
+    "stage": "ACTIVE",
+    "title": "Giỏ hàng cuối tuần",
+    "cause": "COMMUNITY",
+    "location": "Điểm sinh hoạt cộng đồng, khu vực Gò Vấp, TP.HCM",
+    "description": "Chuẩn bị giỏ nhu yếu phẩm cho các hộ gặp khó khăn về thu nhập. Đội hiện trường tiếp nhận hàng theo danh mục, chia theo hộ và bố trí nhận theo ca để giảm thời gian chờ.",
+    "beneficiaries": "Hộ gia đình thu nhập thấp cần hỗ trợ nhu yếu phẩm",
+    "goal": "Bàn giao 80 giỏ gồm lương thực khô và vật phẩm vệ sinh thiết yếu.",
+    "image": "organization-outreach.png",
+    "activities": [
+      {
+        "title": "Kiểm đếm nhu yếu phẩm",
+        "description": "Ghi số lượng thực nhận, kiểm tra hạn dùng và lập bảng phân bổ."
+      },
+      {
+        "title": "Trao giỏ theo ca",
+        "description": "Hướng dẫn người nhận, bàn giao giỏ và tổng hợp số lượng cuối ca."
+      },
+      {
+        "title": "Đối chiếu danh sách bàn giao",
+        "description": "Rà những hộ chưa đến nhận, niêm phong phần còn lại và hẹn giờ nhận bổ sung."
+      }
+    ],
+    "expenseName": "Giỏ nhu yếu phẩm gia đình",
+    "quantity": 80,
+    "unit": "giỏ",
+    "unitPrice": 175000,
+    "fundingName": "Đóng góp từ nhóm cư dân đồng hành",
+    "outcome": "Mục tiêu trao đủ 80 giỏ và đối chiếu lượng hàng còn lại sau hoạt động."
+  },
+  {
+    "type": "CAMPAIGN",
+    "stage": "CLOSED",
+    "title": "Vườn nhỏ bên lớp học",
+    "cause": "ENVIRONMENT",
+    "location": "Sân sinh hoạt thiếu nhi, khu vực Long Thành, tỉnh Đồng Nai",
+    "description": "Cải tạo một khoảng sân thành vườn nhỏ để học sinh theo dõi sự phát triển của cây. Hội chuẩn bị đất, cây giống và thẻ hướng dẫn, đồng thời lên lịch chăm sóc cùng phụ huynh.",
+    "beneficiaries": "Học sinh tiểu học và nhóm phụ huynh phụ trách chăm sóc vườn",
+    "goal": "Bố trí 40 chậu cây và bàn giao lịch tưới, chăm sóc cho nhóm phụ trách.",
+    "image": "together.jpg",
+    "activities": [
+      {
+        "title": "Chuẩn bị đất và cây giống",
+        "description": "Chia đất, kiểm đếm cây và sắp xếp chậu theo từng luống."
+      },
+      {
+        "title": "Trồng và bàn giao vườn",
+        "description": "Hướng dẫn học sinh trồng cây, gắn thẻ và bàn giao lịch chăm sóc."
+      },
+      {
+        "title": "Kiểm tra hệ thống tưới",
+        "description": "Thử tưới từng luống, đánh dấu cây cần theo dõi và bàn giao lịch chăm sóc cho lớp."
+      }
+    ],
+    "expenseName": "Chậu, đất và cây giống",
+    "quantity": 40,
+    "unit": "bộ",
+    "unitPrice": 95000,
+    "fundingName": "Quỹ vườn học đường",
+    "outcome": "Đã hoàn thành hai hoạt động, bố trí 40 chậu cây và bàn giao bảng lịch tưới. Đại diện nhóm phụ huynh đã nhận hướng dẫn chăm sóc theo từng luống."
+  },
+  {
+    "type": "EVENT",
+    "stage": "DRAFT",
+    "title": "Đổi chai nhựa lấy cây xanh",
+    "cause": "ENVIRONMENT",
+    "location": "Sân sinh hoạt khu dân cư, khu vực Tân Bình, TP.HCM",
+    "description": "Người tham gia mang chai nhựa đã rửa sạch đến bàn tiếp nhận và nhận cây giống mang về. Tình nguyện viên phụ trách cân, phân loại và hướng dẫn chăm cây.",
+    "beneficiaries": "Cư dân và học sinh muốn thực hành phân loại rác tái chế",
+    "goal": "Chuẩn bị 50 cây giống và có một điểm cân, thu gom riêng.",
+    "image": "slide-1.jpg",
+    "activities": [
+      {
+        "title": "Tiếp nhận chai nhựa",
+        "description": "Cân theo lượt, tách nhựa theo nhóm và ghi khối lượng tiếp nhận."
+      },
+      {
+        "title": "Trao cây và hướng dẫn chăm sóc",
+        "description": "Phát cây giống, hướng dẫn cách đặt chậu và lịch tưới."
+      },
+      {
+        "title": "Cân và bàn giao nhựa",
+        "description": "Cân riêng chai PET, ghi số lượng cây đã trao và bàn giao bao thu gom cho điểm tái chế."
+      }
+    ],
+    "expenseName": "Cây giống kèm chậu",
+    "quantity": 50,
+    "unit": "chậu",
+    "unitPrice": 45000,
+    "fundingName": "Đóng góp từ nhóm làm vườn cộng đồng",
+    "outcome": "Mục tiêu trao 50 chậu cây và bàn giao chai nhựa đã cân cho nhóm thu gom."
+  },
+  {
+    "type": "EVENT",
+    "stage": "APPROVED",
+    "title": "Buổi hướng dẫn chăm sóc sức khỏe tại nhà",
+    "cause": "HEALTH",
+    "location": "Nhà sinh hoạt cộng đồng, khu vực Biên Hòa, tỉnh Đồng Nai",
+    "description": "Mời người cao tuổi và người chăm sóc đến nghe chuyên viên chia sẻ về cách chuẩn bị cho buổi khám, giữ thông tin sức khỏe và nhận biết khi cần liên hệ cơ sở y tế.",
+    "beneficiaries": "Người cao tuổi và người thân phụ trách chăm sóc",
+    "goal": "Bố trí 55 chỗ ngồi và phát tài liệu để người tham dự có thể đọc lại ở nhà.",
+    "image": "causes/seniors.png",
+    "activities": [
+      {
+        "title": "Đón khách và phát tài liệu",
+        "description": "Kiểm tra danh sách, ưu tiên chỗ ngồi thuận tiện và phát tài liệu."
+      },
+      {
+        "title": "Chia sẻ và giải đáp",
+        "description": "Điều phối câu hỏi và tổng hợp tài liệu tham khảo cho người tham dự."
+      },
+      {
+        "title": "Thực hành theo nhóm nhỏ",
+        "description": "Hướng dẫn người tham gia thực hành thao tác đã trao đổi và tổng hợp câu hỏi cần giải đáp."
+      }
+    ],
+    "expenseName": "Tập tài liệu chăm sóc sức khỏe",
+    "quantity": 55,
+    "unit": "tập",
+    "unitPrice": 24000,
+    "fundingName": "Quỹ sinh hoạt sức khỏe cộng đồng",
+    "outcome": "Mục tiêu phát tài liệu đủ cho 55 người và tổng hợp câu hỏi sau buổi chia sẻ."
+  },
+  {
+    "type": "EVENT",
+    "stage": "PREPARING",
+    "title": "Ngày hội đọc sách cùng em",
+    "cause": "EDUCATION",
+    "location": "Không gian đọc cộng đồng, khu vực Phú Nhuận, TP.HCM",
+    "description": "Tổ chức đọc truyện theo nhóm nhỏ và hướng dẫn các em làm thẻ đọc. Người đồng hành chuẩn bị truyện phù hợp với từng độ tuổi và hỗ trợ các em còn ngại đọc thành tiếng.",
+    "beneficiaries": "Trẻ từ 7 đến 11 tuổi và phụ huynh tham gia cùng",
+    "goal": "Tạo bốn nhóm đọc và phát 48 bộ truyện, thẻ đọc cho trẻ tham gia.",
+    "image": "auth-children.jpg",
+    "activities": [
+      {
+        "title": "Đón trẻ và xếp nhóm đọc",
+        "description": "Phát thẻ, chia nhóm theo lứa tuổi và giới thiệu tình nguyện viên hướng dẫn."
+      },
+      {
+        "title": "Đọc truyện và chia sẻ",
+        "description": "Tổ chức đọc luân phiên, hướng dẫn làm thẻ đọc và thu phản hồi."
+      },
+      {
+        "title": "Trưng bày sản phẩm sau giờ đọc",
+        "description": "Mời từng nhóm giới thiệu tranh tóm tắt, đối chiếu sách mượn và bàn giao lại cho thư viện."
+      }
+    ],
+    "expenseName": "Truyện thiếu nhi và bộ thẻ đọc",
+    "quantity": 48,
+    "unit": "bộ",
+    "unitPrice": 55000,
+    "fundingName": "Đóng góp của câu lạc bộ đọc sách",
+    "outcome": "Mục tiêu duy trì bốn nhóm đọc và phát 48 bộ truyện, thẻ đọc."
+  },
+  {
+    "type": "EVENT",
+    "stage": "READY",
+    "title": "Phiên chợ sách chuyền tay",
+    "cause": "EDUCATION",
+    "location": "Sảnh nhà văn hóa, khu vực Bửu Long, tỉnh Đồng Nai",
+    "description": "Sách giáo khoa và truyện đã qua sử dụng được kiểm tra, phân theo cấp học rồi xếp để người tham gia tự chọn. Hội bố trí bàn riêng cho sách cần sửa và cho lượt bàn giao cuối buổi.",
+    "beneficiaries": "Học sinh và gia đình cần thêm sách học, sách đọc",
+    "goal": "Chuẩn bị 100 bìa bảo quản và tổ chức khu nhận sách theo cấp học.",
+    "image": "slide-3.jpg",
+    "activities": [
+      {
+        "title": "Phân loại sách theo cấp học",
+        "description": "Kiểm tra tình trạng, thay bìa hỏng và gắn nhãn cấp học."
+      },
+      {
+        "title": "Mở bàn nhận sách",
+        "description": "Hướng dẫn chọn sách, ghi lượng sách đã giao và thu dọn cuối buổi."
+      },
+      {
+        "title": "Kiểm kê sách dành cho đợt sau",
+        "description": "Ghi số sách còn lại theo cấp học, đóng thùng và chuyển về kho hội."
+      }
+    ],
+    "expenseName": "Bìa bảo quản và nhãn sách",
+    "quantity": 100,
+    "unit": "bộ",
+    "unitPrice": 20000,
+    "fundingName": "Quỹ sách trao tay",
+    "outcome": "Mục tiêu bàn giao sách theo từng cấp học và kiểm đếm sách còn lại."
+  },
+  {
+    "type": "EVENT",
+    "stage": "ACTIVE",
+    "title": "Ca trưa ấm lòng",
+    "cause": "COMMUNITY",
+    "location": "Điểm phát suất ăn cộng đồng, khu vực Thủ Đức, TP.HCM",
+    "description": "Hai bàn tiếp nhận và bàn giao suất trưa phối hợp để phục vụ người lao động và người chăm bệnh có hoàn cảnh khó khăn. Suất ăn được phân loại theo thành phần và trao theo lượt.",
+    "beneficiaries": "Người lao động khó khăn và người nhà đang chăm bệnh",
+    "goal": "Chuẩn bị và phát 100 suất ăn có nhãn thành phần.",
+    "image": "causes/community.jpg",
+    "activities": [
+      {
+        "title": "Kiểm tra suất ăn và nhãn",
+        "description": "Kiểm đếm khay, phân theo thành phần và chuyển tới bàn trao."
+      },
+      {
+        "title": "Bàn giao suất trưa",
+        "description": "Sắp xếp hàng chờ và ghi số suất đã trao theo từng lượt."
+      },
+      {
+        "title": "Rà soát phần ăn còn lại",
+        "description": "Đối chiếu số suất đã bàn giao, ghi nhận góp ý và thu hồi dụng cụ vận chuyển."
+      }
+    ],
+    "expenseName": "Suất ăn trưa đóng hộp",
+    "quantity": 100,
+    "unit": "suất",
+    "unitPrice": 42000,
+    "fundingName": "Đóng góp của nhóm bếp thiện nguyện",
+    "outcome": "Mục tiêu trao 100 suất ăn và đối chiếu số lượng còn lại sau ca."
+  },
+  {
+    "type": "EVENT",
+    "stage": "CLOSED",
+    "title": "Buổi lắp đèn cho góc đọc",
+    "cause": "EDUCATION",
+    "location": "Không gian sinh hoạt cộng đồng, khu vực Nhơn Trạch, tỉnh Đồng Nai",
+    "description": "Thay đèn tại bàn đọc, bổ sung bảng hướng dẫn mượn sách và hướng dẫn người phụ trách kiểm tra thiết bị sau giờ sinh hoạt. Từng vị trí được kiểm tra trước khi bàn giao.",
+    "beneficiaries": "Trẻ em sử dụng góc đọc và người phụ trách không gian cộng đồng",
+    "goal": "Lắp và kiểm tra 20 bộ đèn để bàn, kèm hướng dẫn sử dụng cho người phụ trách.",
+    "image": "slide-4.jpg",
+    "activities": [
+      {
+        "title": "Lắp đặt và kiểm tra đèn",
+        "description": "Bố trí đèn theo mặt bàn, kiểm tra công tắc và ghi nhận từng vị trí."
+      },
+      {
+        "title": "Bàn giao cho người phụ trách",
+        "description": "Hướng dẫn sử dụng, vệ sinh và ghi thông tin nếu thiết bị cần bảo trì."
+      },
+      {
+        "title": "Đo lại ánh sáng sau lắp đặt",
+        "description": "Kiểm tra công tắc và vùng chiếu sáng tại bàn đọc, lưu ghi nhận cùng người phụ trách."
+      }
+    ],
+    "expenseName": "Đèn để bàn cho góc đọc",
+    "quantity": 20,
+    "unit": "bộ",
+    "unitPrice": 165000,
+    "fundingName": "Đóng góp từ nhóm phụ huynh hỗ trợ góc đọc",
+    "outcome": "Đã lắp, kiểm tra và bàn giao 20 bộ đèn tại góc đọc. Người phụ trách đã nhận hướng dẫn tắt thiết bị cuối buổi và ghi nhận nhu cầu bảo trì."
+  }
+]

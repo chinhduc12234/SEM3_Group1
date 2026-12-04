@@ -29,8 +29,8 @@ export type OperationsView = {
   confirmedByName: string | null;
   canRecordAttendance: boolean;
   canApproveExtraDays: boolean; hasAutomaticCalendar: boolean;
-  volunteerGroupCategories: { id: string; name: string }[];
+  volunteerGroupCategories: { id: string; name: string; isActive: boolean }[];
 };
-export type OperationsTab = "days" | "activities" | "teams" | "volunteerGroups" | "route" | "attendance";
+export type OperationsTab = "overview" | "days" | "activities" | "teams" | "volunteerGroups" | "route" | "attendance";
 
 export type EditPlan = (change: (current: Plan) => Plan) => void;

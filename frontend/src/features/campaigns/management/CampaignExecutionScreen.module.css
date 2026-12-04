@@ -1,0 +1,42 @@
+.dayPicker { display: grid; gap: .4rem; max-width: 24rem; font-weight: 600; }
+.dayPicker select, .editor textarea { width: 100%; max-width: 100%; padding: .65rem; border: 1px solid #aebfb3; border-radius: .5rem; background: white; color: inherit; }
+.list { list-style: none; display: grid; gap: .75rem; margin: 0; padding: 0; }
+.activity { display: grid; gap: .65rem; min-width: 0; padding: 1rem; border: 1px solid #dee7e1; border-radius: .7rem; }
+.activity header { display: flex; gap: .6rem 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.activity h3 { margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.editor, .editor label { display: grid; gap: .65rem; }
+.editor textarea { min-height: 6rem; resize: vertical; }
+.fieldDetails { display: grid; gap: .9rem; border-top: 1px solid #dbe6de; padding-top: .9rem; }
+.fieldDetails h4 { margin: 0 0 .45rem; }
+.fieldDetails section + section { border-top: 1px solid #edf0ee; padding-top: .85rem; }
+.changeTimes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .7rem; }
+.executionHero {
+  background: linear-gradient(120deg, #e9f4ed, #fffdf6 72%);
+  align-items: center;
+}
+.executionHero .programName { color: #213f35; font-size: 1.1rem; font-weight: 700; margin-bottom: .35rem; }
+.progressPanel { gap: .8rem; }
+.progressHeader { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: .55rem 1rem; }
+.progressHeader h2 + p { margin-top: .25rem; font-size: .875rem; }
+.progressTotal { display: flex; gap: .45rem; align-items: baseline; flex-wrap: wrap; }
+.progressTotal strong { font-size: 1.6rem; color: #185f45; font-variant-numeric: tabular-nums; line-height: 1; }
+.scheduleFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .7rem; }
+.scheduleFilters .dayPicker { max-width: none; }
+.activity[data-status] {
+  border-inline-start: .25rem solid #a7b7ae;
+  padding: clamp(.9rem, 3vw, 1.25rem);
+  scroll-margin-top: 1rem;
+}
+.activity[data-status="IN_PROGRESS"] { border-inline-start-color: #3677a4; background: #f5faff; }
+.activity[data-status="COMPLETED"] { border-inline-start-color: #318664; }
+.activity[data-status="CANCELLED"] { border-inline-start-color: #b55c54; }
+.activity:target { box-shadow: 0 0 0 2px #398263; }
+.activity .slot { font-weight: 750; color: #244f40; font-variant-numeric: tabular-nums; }
+.savedResult, .actionForm { background: #f2f8f4; border: 1px solid #dbe9df; padding: .85rem; border-radius: .65rem; }
+.savedResult p { margin-top: .25rem; }
+.actionForm small { color: #526960; font-weight: 500; }
+.formWarning { background: #fff8e8; border: 1px solid #ebd9ae; padding: .7rem; border-radius: .5rem; }
+@media (max-width: 36rem) {
+  .executionHero a, .executionHero button, .actionForm button { flex: 1 1 auto; text-align: center; }
+}

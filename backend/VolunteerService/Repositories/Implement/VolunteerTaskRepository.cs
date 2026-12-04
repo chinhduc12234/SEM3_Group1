@@ -45,6 +45,7 @@ public sealed class VolunteerTaskRepository(VolunteerDb db) : IVolunteerTaskRepo
                 assignment.Registration.GroupAssignments.Any(group => group.GroupId == assignment.Task.GroupId &&
                     group.CampaignId == assignment.Task.CampaignId && group.Status == "ACTIVE"))
             .Include(assignment => assignment.Task)
+            .Include(assignment => assignment.Registration).ThenInclude(registration => registration.GroupAssignments)
             .OrderBy(assignment => assignment.Task.ActivityId)
             .ThenBy(assignment => assignment.Task.StartTime)
             .ToArrayAsync(ct);

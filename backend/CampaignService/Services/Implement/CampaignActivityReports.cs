@@ -24,6 +24,18 @@ public sealed partial class CampaignApplication
             .Select(review => JsonSerializer.Deserialize<ActivityPhotoReport>(review.SubmittedSnapshot!, SnapshotJson))
             .OfType<ActivityPhotoReport>();
 
+    private async Task RequireActivityPhotoAccess(Campaign campaign, Guid activityId, Guid? actor, bool write, CancellationToken ct)
+    {
+        if (actor is not Guid user) throw new ApiException(401, "Vui lòng đăng nhập.");
+        var permission = await access.Require(campaign.OrganizationId, user, FieldRoles, ct);
+        if (HasAssignment(campaign, user, permission, OperationsRole)) return;
+        if (!write && (permission.Roles.Contains("OWNER") ||
+            HasAssignment(campaign, user, permission, "CAMPAIGN_MANAGER"))) return;
+        if (campaign.StartedAt.HasValue && ApprovedExecutionDays(campaign).SelectMany(day => day.Activities)
+            .Any(activity => activity.Id == activityId && CanOperateActivity(activity, user))) return;
+        throw new ApiException(403, "Bạn không có quyền truy cập báo cáo ảnh của hoạt động này.");
+    }
+
     public async Task<ActivityPhotoReport[]> ActivityPhotoReports(Guid id, Guid actor, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
@@ -35,13 +47,13 @@ public sealed partial class CampaignApplication
         IFormFile file, Guid actor, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
-        var permission = await RequireActivityReportAccess(campaign, actor, ct);
-        if (!HasAssignment(campaign, actor, permission, OperationsRole))
-            throw new ApiException(403, "Chỉ người được phân công vận hành có thể gửi báo cáo.");
+        await RequireActivityPhotoAccess(campaign, activityId, actor, true, ct);
         if (campaign.Status != "PLANNING" && !IsModernPublication(campaign))
             throw new ApiException(409, "Hồ sơ hiện không nhận báo cáo ảnh.");
         if (ReadActivityPhotoReports(campaign).FirstOrDefault(report => report.Id == reportId && report.ActivityId == activityId) is { } existing)
             return existing;
+        EnsureOperationalWritesOpen(campaign);
+        if (ActivityCancelled(campaign, activityId)) throw new ApiException(409, "Hoạt động đã bị hủy.");
         var day = ReadOperationsPlan(campaign).Days.FirstOrDefault(day => day.Activities.Any(activity => activity.Id == activityId))
             ?? throw new ApiException(404, "Hãy lưu hoạt động vào kế hoạch trước khi gửi ảnh.");
         var activity = day.Activities.Single(activity => activity.Id == activityId);
@@ -70,6 +82,7 @@ public sealed partial class CampaignApplication
             await File.WriteAllBytesAsync(path, bytes, ct);
             campaign.Media.Add(new CampaignMedia { Id = reportId, CampaignId = id, Kind = ActivityReportKind,
                 FileName = type == "image/png" ? "bao-cao.png" : "bao-cao.jpg", ContentType = type, StoragePath = storagePath });
+            campaign.UpdatedAt = report.SentAt;
             Audit(campaign, actor, ActivityReportAction, snapshot: JsonSerializer.Serialize(report, SnapshotJson));
             foreach (var ownerId in owners)
             {

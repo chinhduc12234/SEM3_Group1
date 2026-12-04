@@ -42,7 +42,9 @@ public sealed record VolunteerTaskView(Guid Id, Guid CampaignId, Guid ActivityId
 public sealed record MyVolunteerTaskView(Guid AssignmentId, Guid TaskId, Guid CampaignId, Guid ActivityId,
     Guid GroupId, string Name, string Description, TimeOnly? StartTime, TimeOnly? EndTime,
     string Priority, string TaskStatus, string AssignmentStatus, DateTimeOffset AssignedAt,
-    DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, string? VolunteerNote, string? ManagerNote);
+    DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, string? VolunteerNote, string? ManagerNote,
+    string ResponseAvailability);
 
 public sealed record CampaignTaskAccessResult(bool CanManage, int GroupTarget,
-    TimeOnly? ActivityStart, TimeOnly? ActivityEnd);
+    TimeOnly? ActivityStart, TimeOnly? ActivityEnd, bool ActivityCancelled = false, bool OperationalWritesClosed = false,
+    bool PolicyVerified = true);

@@ -12,7 +12,7 @@ namespace CampaignService.Controllers;
 // Service-only endpoint used by VolunteerService to authorize an operational team lead.
 [ApiController, Route("internal/campaigns")]
 public sealed class InternalVolunteerTaskAccessController(CampaignDb db, IConfiguration config,
-    IOrganizationAccess access) : ControllerBase
+    IOrganizationAccess access, ICampaignApplication application) : ControllerBase
 {
     private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
 
@@ -43,11 +43,13 @@ public sealed class InternalVolunteerTaskAccessController(CampaignDb db, IConfig
         var activity = day?.Activities.FirstOrDefault(item => item.Id == activityId);
         var group = plan?.VolunteerGroups?.FirstOrDefault(item => item.Id == groupId);
         var team = group?.TeamId is Guid teamId ? plan?.Teams.FirstOrDefault(item => item.Id == teamId) : null;
+        var policy = await application.ExecutionActivityPolicy(campaignId, activityId, group?.TeamId, ct);
         var linked = day is not null && activity is not null && group is not null && team is not null &&
             group.VolunteerCount > 0 && group.CoversActivity(day.Id, activityId) &&
             activity.TeamIds.Contains(team.Id) && team.LeadUserId == userId;
         if (!linked)
-            return Ok(new { canManage = false, groupTarget = 0, activityStart = (TimeOnly?)null, activityEnd = (TimeOnly?)null });
+            return Ok(new { canManage = false, groupTarget = 0, activityStart = (TimeOnly?)null, activityEnd = (TimeOnly?)null,
+                activityCancelled = policy.Cancelled, operationalWritesClosed = policy.WritesClosed });
 
         // Do not authorize a former staff member based only on an old operations-plan snapshot.
         var activeMember = (await access.Members(campaign.OrganizationId, ct)).Any(member => member.UserId == userId);
@@ -56,7 +58,9 @@ public sealed class InternalVolunteerTaskAccessController(CampaignDb db, IConfig
             canManage = activeMember,
             groupTarget = group!.VolunteerCount,
             activityStart = activity!.Start,
-            activityEnd = activity.End
+            activityEnd = activity.End,
+            activityCancelled = policy.Cancelled,
+            operationalWritesClosed = policy.WritesClosed
         });
     }
 }

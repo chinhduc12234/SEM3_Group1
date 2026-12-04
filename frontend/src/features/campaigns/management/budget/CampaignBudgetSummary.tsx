@@ -44,7 +44,7 @@ export default function CampaignBudgetSummary({ campaignId, view, plan, totals }
         const activity = expense.activityId ? activities.get(expense.activityId) : null;
         return <details key={expense.id} className={styles.operationsSummaryItem}>
           <summary>{expense.name || "Khoản chi chưa có tên"} · {formatBudgetAmount(expenseAmount(expense))}</summary>
-          <p>{categories.get(expense.category)} · {expense.quantity} {expense.unit} × {expense.days} ngày × {formatBudgetAmount(expense.unitPrice)}</p>
+          <p>{categories.get(expense.category) ?? expense.category} · {expense.quantity} {expense.unit} × {expense.days} ngày × {formatBudgetAmount(expense.unitPrice)}</p>
           {activity && <p>{activity.title} · {formatCampaignDate(activity.date)}</p>}
           {expense.priceBasis && <p><strong>Căn cứ đơn giá</strong><br />{expense.priceBasis}</p>}
           {expense.notes && <p>{expense.notes}</p>}
@@ -65,7 +65,7 @@ export default function CampaignBudgetSummary({ campaignId, view, plan, totals }
       {totals.fundraisingGoal > 0 ? <>
         <p>{formatCampaignDate(fundraising.opensOn)} – {formatCampaignDate(fundraising.closesOn)}</p>
         <p><strong>Mục đích sử dụng tiền</strong><br />{fundraising.purpose}</p>
-        <p>{fundraising.categories.map((category) => categories.get(category)).join(", ")}</p>
+        <p>{fundraising.categories.map((category) => categories.get(category) ?? category).join(", ")}</p>
         <p>{fundraising.allowOverGoal ? "Cho phép vượt mục tiêu" : "Dừng ở mức mục tiêu"}</p>
         <p><strong>Xử lý khi thiếu nguồn lực</strong><br />{fundraising.shortfallPolicy}</p>
         <p><strong>Giải thích tài chính dự kiến công khai</strong><br />{fundraising.publicExplanation}</p>

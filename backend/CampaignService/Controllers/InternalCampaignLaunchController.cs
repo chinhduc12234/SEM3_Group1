@@ -26,6 +26,29 @@ public sealed class InternalCampaignLaunchController(ICampaignApplication servic
         return service.LaunchContext(id, actor, ct);
     }
 
+    [HttpGet("ready-candidates")]
+    public Task<Guid[]> ReadyCandidates([FromQuery] Guid? after, CancellationToken ct)
+    {
+        RequireInternal();
+        return service.ReadyNoticeCandidates(after, ct);
+    }
+
+    [HttpGet("{id:guid}/ready-context")]
+    public async Task<IActionResult> ReadyContext(Guid id, CancellationToken ct)
+    {
+        RequireInternal();
+        var context = await service.ReadyNoticeContext(id, ct);
+        return context is null ? NoContent() : Ok(context);
+    }
+
+    [HttpPost("{id:guid}/ready")]
+    public async Task<IActionResult> Ready(Guid id, LaunchReadyCommand request, CancellationToken ct)
+    {
+        RequireInternal();
+        await service.QueueReadyNotice(id, request, ct);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/confirm")]
     public async Task<IActionResult> Confirm(Guid id, LaunchConfirmCommand request, CancellationToken ct)
     {

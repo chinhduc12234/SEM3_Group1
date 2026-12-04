@@ -17,13 +17,13 @@ import CampaignBudgetPanel from "./budget/CampaignBudgetPanel";
 import { BudgetStatus } from "./budget/CampaignBudgetSummary";
 import OperationsStatusBadge from "./operations/OperationsStatusBadge";
 import finance from "./budget/BudgetDashboard.module.css";
-import { BudgetHero, BudgetRecordCard } from "./budget/BudgetDashboard";
 import ops from "./operations/OperationsDashboard.module.css";
-import { OperationsCards, OperationsCard } from "./operations/OperationsDashboard";
-import { WorkspaceEmpty, WorkspaceHero, WorkspaceLoading } from "@/features/organizations/workspace/components/WorkspaceUI";
+import { WorkspaceEmpty, WorkspaceLoading } from "@/features/organizations/workspace/components/WorkspaceUI";
+import { ManagementAction, ManagementHeader } from "./components/ManagementFlow";
+import flow from "./components/ManagementFlow.module.css";
 
 const departments = {
-  operations: { role: "VOLUNTEER_COORDINATOR", title: "Vận hành", roleLabel: "Quản lý vận hành", list: "Danh sách vận hành" },
+  operations: { role: "VOLUNTEER_COORDINATOR", title: "Lịch và phân công", roleLabel: "Quản lý vận hành", list: "Danh sách vận hành" },
   volunteers: { role: "VOLUNTEER_COORDINATOR", title: "Tình nguyện viên", roleLabel: "Điều phối tình nguyện", list: "Danh sách chiến dịch tình nguyện" },
   budget: { role: "FINANCE_MANAGER", title: "Ngân sách", roleLabel: "Quản lý tài chính", list: "Danh sách ngân sách" },
 } as const;
@@ -41,7 +41,7 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
   const [campaign, setCampaign] = useState<Campaign>();
   const [list, setList] = useState<PageResult<CampaignRow>>();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState(isVolunteerWorkspace ? "PUBLISHED" : "PLANNING");
+  const [status, setStatus] = useState("PUBLISHED");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
@@ -76,83 +76,58 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
     <p className="notice">Bạn cần quyền {department.roleLabel} để mở mục này.</p>
   </LocalizedTree>;
 
-  if (workspace !== "budget") return <LocalizedTree>
-    <div className={ops.dashboard}>
-      {isVolunteerWorkspace && campaignId && <Link className={ops.listLink} href={workspacePath}>{department.list}</Link>}
-      <WorkspaceHero title={campaign?.title ?? department.title} icon={isVolunteerWorkspace ? "people" : "operations"}
-        description={isVolunteerWorkspace
-          ? campaign?.status === "PLANNING" ? "Thiết lập nhóm, chỉ tiêu và lịch tuyển cho chiến dịch." : "Quản lý nhóm, thành viên và hồ sơ đăng ký tình nguyện theo từng chiến dịch."
-          : campaign ? "Điều phối lịch, nhân sự và cập nhật hoạt động cho chủ tổ chức." : "Theo dõi các chiến dịch và sự kiện bạn được phân công phụ trách."}>
-        {!isVolunteerWorkspace && campaign && <Link className={ops.heroLink} href={`${root}/campaigns/${campaign.id}`}>Xem hồ sơ đã duyệt ↗</Link>}
-        {!isVolunteerWorkspace && campaign?.status === "PUBLISHED" && <Link className={ops.heroLink} href={`${root}/campaigns/${campaign.id}/readiness`}>Xác nhận sẵn sàng</Link>}
-      </WorkspaceHero>
-      {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet"
-        onClick={() => setRetry((value) => value + 1)}>Tải lại</button></p>}
-      {campaignId ? campaign ? isVolunteerWorkspace && campaign.status === "PUBLISHED"
-        ? <div className={ops.surface}><VolunteerManagementPanel key={campaign.id} campaignId={campaign.id} /></div>
-        : <CampaignOperationsPanel key={campaign.id} campaign={campaign} groupsOnly={isVolunteerWorkspace} /> :
-        !error && <WorkspaceLoading>Đang tải hồ sơ…</WorkspaceLoading> :
-        <section className={ops.surface}>
-          <div className={ops.listHeader}>
-            <div><h2>{isVolunteerWorkspace ? department.list : "Kế hoạch được phân công"}</h2>
-              {list && <p className="muted" role="status">{list.totalCount} hồ sơ</p>}</div>
-            <label>Trạng thái hồ sơ
-              <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-                <option value="PLANNING">Đang lập kế hoạch</option>
-                <option value="PUBLISHED">Đã công bố</option>
-              </select>
-            </label>
-          </div>
-          {!list && !error && <WorkspaceLoading>Đang tải hồ sơ…</WorkspaceLoading>}
-          {list?.items.length === 0 && <WorkspaceEmpty title="Chưa có hồ sơ được phân công ở trạng thái này." icon="folder" />}
-          {!!list?.items.length && <OperationsCards>{list.items.map((row) =>
-            <OperationsCard key={row.id} title={row.title} href={`${workspacePath}/${row.id}`}
-              actionLabel={isVolunteerWorkspace ? row.status === "PLANNING" ? "Cấu hình nhóm tình nguyện" : "Quản lý tình nguyện viên" : undefined}
-              subtitle={[campaignTypes[row.campaignType], row.startDate && row.endDate &&
-                `${formatCampaignDate(row.startDate)} – ${formatCampaignDate(row.endDate)}`].filter(Boolean).join(" · ")}
-              status={<OperationsStatusBadge confirmedAt={row.operationsConfirmedAt} />} />)}
-          </OperationsCards>}
-          {list && list.totalCount > list.pageSize && <div className={ops.actions}>
-            <button type="button" className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button>
-            <span>Trang {page}</span>
-            <button type="button" className="secondary" disabled={page * list.pageSize >= list.totalCount} onClick={() => setPage(page + 1)}>Sau</button>
-          </div>}
-        </section>}
-    </div>
-  </LocalizedTree>;
+  const budget = workspace === "budget";
+  const published = campaign?.status === "PUBLISHED";
+  const title = campaign?.title ?? department.title;
+  const description = budget
+    ? published ? "Ghi chi thực tế, xử lý đề nghị chi và theo dõi quyên góp."
+      : "Lập dự toán, xác nhận nguồn vốn và thiết lập phương thức tiếp nhận."
+    : isVolunteerWorkspace ? "Chọn nhóm để xem thành viên hoặc mở hồ sơ cần duyệt."
+      : "Xem hoạt động theo ngày hoặc mở hồ sơ tình nguyện để kiểm tra từng nhóm.";
+  const nextLabel = budget ? status === "PLANNING" ? "Lập dự toán" : "Xem và ghi chi thực tế"
+    : isVolunteerWorkspace ? status === "PLANNING" ? "Cấu hình nhóm tình nguyện" : "Quản lý tình nguyện viên"
+      : status === "PLANNING" ? "Lập lịch và phân công" : "Xem lịch, đội và nhóm";
 
   return <LocalizedTree>
-    <div className={finance.dashboard}>
-      <BudgetHero title={campaign?.title ?? "Ngân sách"}
-        description={campaign ? campaignTypes[campaign.campaignType] : "Lập dự toán, theo dõi nguồn vốn và ghi nhận chi thực tế cho các hồ sơ được phân công."}
-        backHref={campaignId ? workspacePath : undefined}>
-        {campaign && <Link className={finance.heroLink} href={`${root}/campaigns/${campaign.id}`}>Xem hồ sơ đã duyệt <span aria-hidden="true">↗</span></Link>}
-      </BudgetHero>
-      {campaign?.status === "PUBLISHED" && <Link href={`${root}/campaigns/${campaign.id}/readiness`}>Xác nhận sẵn sàng</Link>}
-      {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet" onClick={() => setRetry(retry + 1)}>Tải lại</button></p>}
-      {campaignId ? campaign ? <CampaignBudgetPanel key={campaign.id} campaign={campaign} /> :
-        !error && <p className={finance.empty} role="status">Đang tải hồ sơ…</p> :
-        <section className={finance.surface} aria-labelledby="assigned-budgets">
-          <header className={finance.sectionHeader}>
-            <div><h2 id="assigned-budgets">Ngân sách được phân công</h2>
+    <div className={budget ? finance.dashboard : ops.dashboard}>
+      <ManagementHeader title={title} description={description} context={campaign && campaignTypes[campaign.campaignType]}
+        back={campaignId ? { href: isVolunteerWorkspace ? workspacePath : `${root}/work`,
+          label: isVolunteerWorkspace ? department.list : "Việc của tôi" } : undefined}>
+        {published && workspace === "operations" && <ManagementAction href={`${root}/volunteers/${campaign.id}`}>Mở danh sách tình nguyện</ManagementAction>}
+        {published && !isVolunteerWorkspace && <Link href={`${root}/campaigns/${campaign.id}/readiness`}>Kiểm tra sẵn sàng</Link>}
+        {isVolunteerWorkspace && campaign && <Link href={`${root}/operations/${campaign.id}`}>Quay lại lịch và phân công</Link>}
+      </ManagementHeader>
+      {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet"
+        onClick={() => setRetry((value) => value + 1)}>Tải lại</button></p>}
+      {campaignId ? campaign ? budget ? <CampaignBudgetPanel key={campaign.id} campaign={campaign} />
+        : isVolunteerWorkspace && published ? <div className={ops.surface}><VolunteerManagementPanel key={campaign.id} campaignId={campaign.id} /></div>
+          : <CampaignOperationsPanel key={campaign.id} campaign={campaign} groupsOnly={isVolunteerWorkspace} />
+        : !error && <WorkspaceLoading>Đang tải hồ sơ…</WorkspaceLoading>
+        : <section className={budget ? finance.surface : ops.surface} aria-labelledby="department-programs">
+          <header className={ops.listHeader}>
+            <div><h2 id="department-programs">Chương trình được phân công</h2>
               {list && <p role="status">{list.totalCount} hồ sơ</p>}</div>
             <label>Trạng thái hồ sơ
               <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-                <option value="PLANNING">Đang lập kế hoạch</option>
                 <option value="PUBLISHED">Đã công bố</option>
+                <option value="PLANNING">Đang lập kế hoạch</option>
               </select>
             </label>
           </header>
-          {!list && !error && <p className={finance.empty} role="status">Đang tải hồ sơ…</p>}
-          {list?.items.length === 0 && <p className={finance.empty}>Chưa có hồ sơ được phân công ở trạng thái này.</p>}
-          {!!list?.items.length && <ul className={finance.records}>
-            {list.items.map((row) => <BudgetRecordCard key={row.id} title={row.title}
-              href={`${workspacePath}/${row.id}`}
-              metadata={[campaignTypes[row.campaignType], row.startDate && row.endDate &&
-                `${formatCampaignDate(row.startDate)} – ${formatCampaignDate(row.endDate)}`].filter(Boolean).join(" · ")}
-              status={<BudgetStatus confirmedAt={row.budgetConfirmedAt} needsReview={row.budgetNeedsReview} />} />)}
-          </ul>}
-          {list && list.totalCount > list.pageSize && <div className={finance.actions}>
+          {!list && !error && <WorkspaceLoading>Đang tải hồ sơ…</WorkspaceLoading>}
+          {list?.items.length === 0 && <WorkspaceEmpty compact title="Chưa có hồ sơ được phân công ở trạng thái này." icon="folder" />}
+          {!!list?.items.length && <table className={flow.list} role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col">Chương trình</th><th scope="col">Ngày triển khai</th>
+              <th scope="col">Trạng thái</th><th scope="col">Việc tiếp theo</th></tr></thead>
+            <tbody role="rowgroup">{list.items.map((row) => <tr role="row" key={row.id}>
+              <th scope="row" role="rowheader">{row.title}<p className={flow.rowMeta}>{campaignTypes[row.campaignType]}</p></th>
+              <td role="cell">{row.startDate && row.endDate ? `${formatCampaignDate(row.startDate)} – ${formatCampaignDate(row.endDate)}` : "—"}</td>
+              <td role="cell">{budget ? <BudgetStatus confirmedAt={row.budgetConfirmedAt} needsReview={row.budgetNeedsReview} />
+                : <OperationsStatusBadge confirmedAt={row.operationsConfirmedAt} />}</td>
+              <td role="cell"><ManagementAction href={`${workspacePath}/${row.id}`}>{nextLabel}</ManagementAction></td>
+            </tr>)}</tbody>
+          </table>}
+          {list && list.totalCount > list.pageSize && <div className={ops.actions}>
             <button type="button" className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</button>
             <span>Trang {page}</span>
             <button type="button" className="secondary" disabled={page * list.pageSize >= list.totalCount} onClick={() => setPage(page + 1)}>Sau</button>

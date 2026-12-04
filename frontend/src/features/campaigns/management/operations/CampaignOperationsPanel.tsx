@@ -8,7 +8,8 @@ import CampaignRouteMap from "../../components/itinerary/CampaignRouteMap";
 import type { Campaign } from "../../types/campaigns";
 import { operationsRouteStops } from "./operationsRouteStops";
 import ops from "./OperationsDashboard.module.css";
-import { OperationsMetrics } from "./OperationsDashboard";
+import { ManagementSections } from "../components/ManagementFlow";
+import flow from "../components/ManagementFlow.module.css";
 import OperationsStatusBadge from "./OperationsStatusBadge";
 import { useActivityPhotoReports } from "./ActivityPhotoReports";
 import AttendanceForm from "./AttendanceForm";
@@ -26,7 +27,7 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
   const { id: campaignId, startDate, endDate } = campaign;
   const [view, setView] = useState<OperationsView>();
   const [plan, setPlan] = useState<Plan>();
-  const [operationsTab, setTab] = useState<OperationsTab>(campaign.status === "PUBLISHED" ? "attendance" : "days");
+  const [operationsTab, setTab] = useState<OperationsTab>(campaign.status === "PUBLISHED" ? "activities" : "days");
   const tab = groupsOnly ? "volunteerGroups" : operationsTab;
   const [dayId, setDayId] = useState("");
   const [pinDayId, setPinDayId] = useState<string>();
@@ -73,6 +74,7 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
           ? { ...plan, days: replace(plan.days, finishedDay.id, { activitiesDone: true }) } : plan, confirm }),
       });
       focusSummary.current = confirm && !groupsOnly;
+      if (focusSummary.current) setTab("overview");
       setView(result);
       setPlan(result.plan);
       if (finishedDay) {
@@ -125,6 +127,15 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
   const selectedDay = plan?.days.find((day) => day.id === dayId) ?? plan?.days[0];
   const activities = plan?.days.flatMap((day) => day.activities.map((activity) => ({ day, activity }))) ?? [];
   const teams = plan?.teams.map((team) => ({ id: team.id, name: team.name || "Đội chưa đặt tên" })) ?? [];
+  const sectionHelp = {
+    overview: ["Kế hoạch đã xác nhận", "Xem lịch và đội theo bản đã xác nhận."],
+    days: ["Ngày triển khai", "Thêm ngày, địa điểm và mục tiêu của từng ngày."],
+    activities: ["Hoạt động theo ngày", "Chọn ngày rồi mở một hoạt động để xem giờ, người phụ trách và nhiệm vụ."],
+    teams: ["Đội và nhân sự", "Chọn trưởng đội và phân bổ nhân sự theo nhiệm vụ."],
+    route: ["Bản đồ triển khai", "Xem các địa điểm trong kế hoạch."],
+    attendance: ["Ghi nhận quân số", "Mở một hoạt động để nhập số người tham gia thực tế."],
+    volunteerGroups: ["Nhóm tình nguyện", "Gắn nhóm với đội và các hoạt động cần tình nguyện viên."],
+  } as const;
 
   return <LocalizedTree><section className={ops.surface} aria-labelledby="operations-title">
     <header className={ops.panelHeader}>
@@ -149,25 +160,18 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
     {message && <p className="notice success" role="status">{message}</p>}
     {!view && !error && <p role="status">Đang tải kế hoạch…</p>}
     {view && plan && <>
-      {!groupsOnly && <><OperationsMetrics items={[
-        ["Ngày triển khai", plan.days.length], ["Hoạt động", activities.length],
-        ["Đội phụ trách", plan.teams.length], ["Nhóm tình nguyện", plan.volunteerGroups.length],
-      ]} />
-      {confirmed && <div ref={summaryRef} tabIndex={-1}>
+      {!groupsOnly && <ManagementSections items={([
+        ["days", plan.days.length], ["activities", activities.length], ["teams", plan.teams.length],
+        ["attendance", undefined], ["overview", undefined], ["route", undefined],
+      ] as const).filter(([key]) => key === "attendance" ? view.canRecordAttendance : key === "overview" ? !!confirmed :
+        key === "days" || key === "teams" ? view.canEdit : true)
+        .map(([key, count]) => ({ key, title: sectionHelp[key][0], count }))}
+        value={tab} onChange={setTab} label="Các phần kế hoạch vận hành" />}
+      <div className={flow.sectionLead}><h3>{sectionHelp[tab][0]}</h3><p>{sectionHelp[tab][1]}</p></div>
+      {confirmed && tab === "overview" && <div ref={summaryRef} tabIndex={-1}>
         <CampaignOperationsSummary view={view} />
         {plan !== view.plan && <p className="muted">Có thay đổi chưa lưu. Bản tổng quan đang hiển thị kế hoạch đã xác nhận.</p>}
       </div>}
-      <div className={ops.tabs} role="group" aria-label="Các phần kế hoạch vận hành">
-        {([["days", "Ngày triển khai", plan.days.length], ["activities", "Hoạt động theo ngày", activities.length],
-          ["teams", "Đội và nhân sự", plan.teams.length],
-          ["route", "Bản đồ triển khai", plan.days.length], ["attendance", "Ghi nhận quân số", activities.length]] as const)
-          .filter(([key]) => key === "route" || (key === "attendance" ? view.canRecordAttendance :
-            view.canEdit || (key === "activities" && view.canRecordAttendance)))
-          .map(([key, label, count]) =>
-          <button key={key} type="button" aria-pressed={tab === key} className={tab === key ? "primary" : "secondary"}
-            onClick={() => setTab(key)}>{label} <span>{count}</span></button>
-        )}
-      </div></>}
       {tab === "route" && <CampaignRouteMap stops={operationsRouteStops(plan.days, campaign)} province="" />}
       {(tab === "days" || tab === "activities" || tab === "attendance") && selectedDay && (
         <label className={ops.dayPicker}>Chọn ngày
@@ -178,11 +182,13 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
       )}
       {tab === "attendance" && view.canRecordAttendance && selectedDay && <fieldset disabled={busy} className={styles.conceptForm}>
         {!selectedDay.activities.length && <p>Ngày này chưa có hoạt động.</p>}
-        {selectedDay.activities.map((activity) => <section className={styles.operationsItem} key={activity.id}>
-          <h4>{activity.title}</h4>
+        {selectedDay.activities.map((activity) => <details className={flow.disclosure} key={activity.id}>
+          <summary>{activity.start?.slice(0, 5)} · {activity.title} · {activity.attendance ? "Đã ghi nhận" : "Chưa ghi nhận"}</summary>
+          <div>
           <AttendanceForm key={JSON.stringify(activity.attendance ?? null)} activity={activity}
             disabled={plan !== view.plan} onSave={(counts) => void saveAttendance(activity.id, counts)} />
-        </section>)}
+          </div>
+        </details>)}
       </fieldset>}
       {selectedDay && isOutside(selectedDay.date) && (tab === "days" || tab === "activities") && (
         <div className={styles.operationsItem}>

@@ -1,7 +1,7 @@
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { campaignFields } from "@/features/campaigns/management/campaignManagement";
 import type { Campaign } from "@/features/campaigns/types/campaigns";
-import { causes } from "@/features/campaigns/types/campaigns";
+import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses";
 import styles from "../CampaignManagement.module.css";
 
 type Props = {
@@ -17,6 +17,7 @@ export default function CampaignEditFields({
   selected,
   onCancel,
 }: Props) {
+  const catalog = useCampaignCauses();
   return (
     <LocalizedTree>
       <>
@@ -28,9 +29,10 @@ export default function CampaignEditFields({
               <label key={key} className={fullWidth ? styles.conceptWide : undefined}>
                 {label}
                 {type === "select" ? (
-                  <select disabled={locked} name={key} defaultValue={selected.cause || "EDUCATION"}>
-                    {Object.entries(causes).map(([value, text]) => (
-                      <option key={value} value={value}>{text}</option>
+                  <select disabled={locked || catalog.loading || catalog.failed} name={key} defaultValue={selected.cause}>
+                    <option value="">{catalog.loading ? "Đang tải danh mục…" : "Chọn danh mục"}</option>
+                    {catalog.choices(selected.cause).map(({ code, name }) => (
+                      <option key={code} value={code}>{name}</option>
                     ))}
                   </select>
                 ) : type === "textarea" ? (

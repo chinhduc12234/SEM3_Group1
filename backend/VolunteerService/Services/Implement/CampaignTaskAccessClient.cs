@@ -15,7 +15,7 @@ public sealed class CampaignTaskAccessClient(IHttpClientFactory clients) : ICamp
             using var response = await clients.CreateClient("campaign-internal").GetAsync(
                 $"internal/campaigns/{campaignId}/activities/{activityId}/groups/{groupId}/task-access/{userId}", ct);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new CampaignTaskAccessResult(false, 0, null, null);
+                return new CampaignTaskAccessResult(false, 0, null, null, PolicyVerified: false);
             if (!response.IsSuccessStatusCode)
                 throw new ApiException(503, "Chưa xác minh được quyền trưởng nhóm trong CampaignService.");
             return await response.Content.ReadFromJsonAsync<CampaignTaskAccessResult>(ct)

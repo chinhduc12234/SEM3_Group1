@@ -6,6 +6,7 @@ import CampaignBudgetOverview from "../budget/CampaignBudgetOverview";
 import CampaignOperationsOverview from "../operations/CampaignOperationsOverview";
 import PlanReadiness from "./PlanReadiness";
 import styles from "../CampaignManagement.module.css";
+import flow from "../components/ManagementFlow.module.css";
 
 const revisionAreas = { OPERATIONS: "Vận hành", BUDGET: "Ngân sách", BOTH: "Vận hành và ngân sách" } as const;
 const finalActions: Record<string, string> = {
@@ -39,9 +40,10 @@ export default function CampaignFinalReview({ campaign, owner, canSubmit, busy, 
   }
 
   return <section className={styles.reviewBlock}>
-    <h3>{campaign.status === "PLANNING" ? "Kiểm tra trước duyệt cuối" : "Duyệt kế hoạch cuối"}</h3>
+    <h3>{campaign.status === "PLANNING" ? "Kiểm tra trước duyệt cuối" : approved ? "Công bố chương trình" : "Duyệt kế hoạch cuối"}</h3>
     {campaign.status === "PLANNING" && <>
       <PlanReadiness {...campaign} />
+      {canSubmit && !ready && <p>Vận hành và ngân sách đều cần được xác nhận trước khi gửi Owner.</p>}
       {canSubmit && <div className="actions">
         <button type="button" disabled={busy || !ready} onClick={() => post("final/submit", {}, "Đã gửi kế hoạch cho Owner duyệt cuối.")}>
           Gửi duyệt kế hoạch cuối
@@ -49,6 +51,8 @@ export default function CampaignFinalReview({ campaign, owner, canSubmit, busy, 
       </div>}
     </>}
     {owner && (pending || approved) && <>
+      <p>{pending ? "Mở hai phần kế hoạch để xem nội dung đã gửi trước khi quyết định."
+        : "Công bố để người tham gia có thể xem chương trình và đăng ký theo kế hoạch đã duyệt."}</p>
       <details className={styles.operationsSummaryItem}>
         <summary>Kế hoạch vận hành đã gửi</summary>
         <CampaignOperationsOverview campaign={campaign} loadMapOnDemand />
@@ -60,15 +64,20 @@ export default function CampaignFinalReview({ campaign, owner, canSubmit, busy, 
     </>}
     {owner && pending && <div>
       <label>Nhận xét duyệt cuối<textarea value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} /></label>
-      <label>Phần cần chỉnh sửa<select value={area} onChange={(event) => setArea(event.target.value)}>
-        <option value="">Chọn khi yêu cầu sửa</option>
-        {Object.entries(revisionAreas).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
-      </select></label>
       <div className="actions">
         <button type="button" disabled={busy || !campaign.finalSubmissionId} onClick={() =>
           post("final/review", { submissionId: campaign.finalSubmissionId, decision: "APPROVE", note }, "Đã duyệt kế hoạch cuối. Hồ sơ đang chờ công bố.")}>
           Phê duyệt kế hoạch cuối
         </button>
+      </div>
+      <details className={flow.disclosure}>
+        <summary>Yêu cầu sửa hoặc từ chối</summary>
+        <div><p>Điền nhận xét trước khi gửi lại hoặc từ chối kế hoạch.</p>
+        <label>Phần cần chỉnh sửa<select value={area} onChange={(event) => setArea(event.target.value)}>
+          <option value="">Chọn khi yêu cầu sửa</option>
+          {Object.entries(revisionAreas).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+        </select></label>
+        <div className="actions">
         <button className="secondary" type="button" disabled={busy || !campaign.finalSubmissionId || !area || !note.trim()} onClick={() =>
           post("final/review", { submissionId: campaign.finalSubmissionId, decision: "REQUEST_CHANGES", revisionArea: area, note }, "Đã trả hồ sơ để chỉnh sửa phần được chọn.")}>
           Yêu cầu chỉnh sửa kế hoạch
@@ -77,16 +86,17 @@ export default function CampaignFinalReview({ campaign, owner, canSubmit, busy, 
           post("final/review", { submissionId: campaign.finalSubmissionId, decision: "REJECT", note }, "Đã từ chối kế hoạch cuối.")}>
           Từ chối kế hoạch cuối
         </button>
-      </div>
+        </div></div>
+      </details>
     </div>}
     {owner && approved && <div className="actions">
       <button type="button" disabled={busy} onClick={() => post("publish", {}, "Đã công bố hồ sơ.")}>Công bố hồ sơ</button>
     </div>}
-    {history.length > 0 && <ul>
+    {history.length > 0 && <details className={flow.disclosure}><summary>Lịch sử duyệt kế hoạch</summary><div><ul>
       {[...history].reverse().map((review) => <li key={review.id}>
         <strong>{finalActions[review.action]}</strong> · <time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleString("vi-VN")}</time>
         {review.note && <p>{review.note}</p>}
       </li>)}
-    </ul>}
+    </ul></div></details>}
   </section>;
 }

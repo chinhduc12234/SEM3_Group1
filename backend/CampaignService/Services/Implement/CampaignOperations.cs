@@ -9,15 +9,9 @@ namespace CampaignService.Services;
 
 public sealed partial class CampaignApplication
 {
-    private static readonly VolunteerGroupCategory[] VolunteerGroupCategories =
-    [
-        new("GENERAL", "Hỗ trợ chung"),
-        new("COORDINATION", "Điều phối người tham gia"),
-        new("COMMUNITY", "Hỗ trợ người thụ hưởng"),
-        new("EVENT_SUPPORT", "Hỗ trợ tổ chức hoạt động"),
-        new("SAFETY", "An toàn và sơ cứu"),
-        new("COMMUNICATIONS", "Truyền thông")
-    ];
+    private async Task<VolunteerGroupCategory[]> ReadVolunteerGroupCategories(CancellationToken ct) =>
+        (await CampaignCatalog.Read(db, CampaignCatalog.VolunteerKind, ct))
+            .Select(category => new VolunteerGroupCategory(category.Code, category.Name, category.IsActive)).ToArray();
 
     public async Task<OperationsView> Operations(Guid id, Guid actor, CancellationToken ct)
     {
@@ -31,7 +25,8 @@ public sealed partial class CampaignApplication
         var plan = ReadOperationsPlan(campaign);
         if (campaign.OperationsConfirmedAt is null) plan = AddCalendarDays(campaign, plan);
         return OperationsResult(campaign, plan, canEdit, campaign.Status == "PLANNING" && permission.Roles.Contains("OWNER"),
-            await access.Members(campaign.OrganizationId, ct), assigned && IsModernPublication(campaign));
+            await access.Members(campaign.OrganizationId, ct), await ReadVolunteerGroupCategories(ct),
+            assigned && IsModernPublication(campaign) && !OperationalWritesClosed(campaign));
     }
 
     public async Task<OperationsView> SaveOperations(Guid id, CampaignOperationsRequest request, Guid actor, CancellationToken ct)
@@ -55,7 +50,8 @@ public sealed partial class CampaignApplication
         var operatorIds = campaign.Assignments
             .Where(assignment => assignment.Role == "VOLUNTEER_COORDINATOR" && assignment.RevokedAt is null)
             .Select(assignment => assignment.UserId).ToHashSet();
-        ValidateOperations(plan, members, operatorIds);
+        var categories = await ReadVolunteerGroupCategories(ct);
+        ValidateOperations(plan, members, operatorIds, categories, previousPlan.VolunteerGroups!);
         if (attendance.Keys.Except(plan.Days.SelectMany(day => day.Activities).Select(activity => activity.Id)).Any())
             throw new ApiException(400, "Hoạt động đã ghi nhận quân số cần được giữ trong hồ sơ.");
         plan = plan with
@@ -109,7 +105,7 @@ public sealed partial class CampaignApplication
             note: request.Confirm ? members.FirstOrDefault(member => member.UserId == actor)?.FullName ?? "" : "",
             snapshot: request.Confirm ? payload : null);
         await repository.Save(ct);
-        return OperationsResult(campaign, plan, true, permission.Roles.Contains("OWNER"), members);
+        return OperationsResult(campaign, plan, true, permission.Roles.Contains("OWNER"), members, categories);
     }
 
     public async Task<OperationsView> SaveAttendance(Guid id, Guid activityId, SaveAttendanceRequest request, Guid actor, CancellationToken ct)
@@ -126,6 +122,8 @@ public sealed partial class CampaignApplication
         var plan = ReadOperationsPlan(campaign);
         var day = plan.Days.SingleOrDefault(day => day.Activities.Any(activity => activity.Id == activityId))
             ?? throw new ApiException(404, "Không tìm thấy hoạt động.");
+        EnsureOperationalWritesOpen(campaign);
+        if (ActivityCancelled(campaign, activityId)) throw new ApiException(409, "Hoạt động đã bị hủy.");
         var counts = request.Attendance;
         if (counts.StaffPresent > counts.StaffConfirmed || counts.VolunteersPresent > counts.VolunteersConfirmed)
             throw new ApiException(400, "Số có mặt không được vượt số đã xác nhận.");
@@ -138,17 +136,20 @@ public sealed partial class CampaignApplication
             }).ToArray()
         };
         var members = await access.Members(campaign.OrganizationId, ct);
+        var categories = await ReadVolunteerGroupCategories(ct);
         campaign.OperationsPlan = JsonSerializer.Serialize(plan, SnapshotJson);
         campaign.UpdatedAt = DateTimeOffset.UtcNow;
         Audit(campaign, actor, "UPDATE_ACTIVITY_ATTENDANCE", activityId.ToString(), JsonSerializer.Serialize(counts, SnapshotJson));
         await repository.Save(ct);
-        return OperationsResult(campaign, plan, !published, !published && permission.Roles.Contains("OWNER"), members, published);
+        return OperationsResult(campaign, plan, !published, !published && permission.Roles.Contains("OWNER"), members,
+            categories, published);
     }
 
     public async Task<OperationsView> ApproveOperationsDay(Guid id, Guid dayId, VersionRequest request, Guid actor, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
         var permission = await access.Require(campaign.OrganizationId, actor, ["OWNER"], ct);
+        EnsureOperationalWritesOpen(campaign);
         EnsurePlanning(campaign);
         Match(campaign, request.Version);
         var plan = ReadOperationsPlan(campaign);
@@ -157,6 +158,7 @@ public sealed partial class CampaignApplication
         if (!IsOutsideRange(campaign, day.Date) || string.IsNullOrWhiteSpace(day.ExtraReason))
             throw new ApiException(400, "Chỉ duyệt ngày bổ sung ngoài khoảng đã duyệt có lý do.");
         var members = await access.Members(campaign.OrganizationId, ct);
+        var categories = await ReadVolunteerGroupCategories(ct);
         if (day.ExtraApprovedAt is null)
         {
             campaign.UpdatedAt = DateTimeOffset.UtcNow;
@@ -168,16 +170,16 @@ public sealed partial class CampaignApplication
             await repository.Save(ct);
         }
         return OperationsResult(campaign, AddCalendarDays(campaign, plan),
-            HasAssignment(campaign, actor, permission, "VOLUNTEER_COORDINATOR"), true, members);
+            HasAssignment(campaign, actor, permission, "VOLUNTEER_COORDINATOR"), true, members, categories);
     }
 
     private static OperationsView OperationsResult(Campaign c, OperationsPlan plan, bool canEdit, bool canApprove, CampaignMember[] members,
-        bool recordAfterPublication = false) =>
+        VolunteerGroupCategory[] categories, bool recordAfterPublication = false) =>
         new(Convert.ToBase64String(c.Version), plan, c.OperationsConfirmedAt, canEdit,
             members.Select(m => new OperationsMember(m.UserId, m.FullName, !c.Assignments.Any(assignment =>
                 assignment.UserId == m.UserId && assignment.Role == "VOLUNTEER_COORDINATOR" && assignment.RevokedAt is null))).ToArray(),
             canApprove, CalendarLength(c) > 0,
-            VolunteerGroupCategories, OperationsConfirmer(c, members), c.OperationsConfirmedAt is not null && (canEdit || recordAfterPublication));
+            categories, OperationsConfirmer(c, members), c.OperationsConfirmedAt is not null && (canEdit || recordAfterPublication));
 
     private static string? OperationsConfirmer(Campaign c, CampaignMember[] members)
     {
@@ -231,7 +233,8 @@ public sealed partial class CampaignApplication
         if (c.Status != "PLANNING") throw new ApiException(409, "Chỉ lập kế hoạch khi hồ sơ đã được phân công.");
     }
 
-    private static void ValidateOperations(OperationsPlan plan, CampaignMember[] members, HashSet<Guid> operatorIds)
+    private static void ValidateOperations(OperationsPlan plan, CampaignMember[] members, HashSet<Guid> operatorIds,
+        VolunteerGroupCategory[] categories, VolunteerGroup[] previousGroups)
     {
         if (plan.Days.Any(x => x is null || x.Activities.Any(a => a is null)) ||
             plan.Teams.Any(x => x is null) || plan.VolunteerGroups!.Any(x => x is null))
@@ -276,8 +279,10 @@ public sealed partial class CampaignApplication
              slots.Any(id => !activitiesById.TryGetValue(id, out var activity) ||
                  group.TeamId is Guid teamId && !activity.TeamIds.Contains(teamId)))))
             throw new ApiException(400, "Nhóm tình nguyện phải liên kết với ngày, hoạt động và đội phù hợp trong kế hoạch.");
+        var activeCategories = categories.Where(category => category.IsActive).Select(category => category.Id).ToHashSet();
+        var previousCategories = previousGroups.ToDictionary(group => group.Id, group => group.CategoryId);
         if (plan.VolunteerGroups!.Any(group => !string.IsNullOrWhiteSpace(group.CategoryId) &&
-            !VolunteerGroupCategories.Any(category => category.Id == group.CategoryId)))
+            !activeCategories.Contains(group.CategoryId) && previousCategories.GetValueOrDefault(group.Id) != group.CategoryId))
             throw new ApiException(400, "Loại nhóm tình nguyện không có trong danh mục.");
         if (plan.Days.Where(day => day.Date.HasValue).GroupBy(day => day.Date).Any(group => group.Count() > 1))
             throw new ApiException(400, "Mỗi ngày chỉ có một mục lịch. Hãy thêm nhiều hoạt động vào cùng ngày.");

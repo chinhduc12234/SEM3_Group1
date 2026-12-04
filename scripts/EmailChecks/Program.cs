@@ -73,6 +73,8 @@ http.IdentityStatus = HttpStatusCode.OK;
 if (connection is not null)
 {
     db.ChangeTracker.Clear();
+    Check(!await db.EmailNotifications.AnyAsync(x => x.State == "PENDING"),
+        "Use a dedicated Organization test database with no pending email notifications");
     db.Organizations.Add(organization);
     queue.Enqueue(organization, new OrganizationReview { Action = "SUBMITTED", OrganizationId = organization.Id });
     var queued = db.ChangeTracker.Entries<EmailNotification>().Single().Entity;

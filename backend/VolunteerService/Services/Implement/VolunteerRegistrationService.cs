@@ -13,7 +13,7 @@ public sealed partial class VolunteerRegistrationService(
     ICampaignReviewAccessClient reviewAccess,
     VolunteerAccountClient accounts, VolunteerDb db) : IVolunteerRegistrationService
 {
-    private static readonly string[] ReviewStatuses = ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "WAITLISTED", "REJECTED", "WITHDRAWN"];
+    private static readonly string[] ReviewStatuses = ["PENDING", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "WAITLISTED", "REJECTED", "WITHDRAWN"];
 
     public async Task<VolunteerRegistrationResult> Submit(Guid userId, SubmitVolunteerRegistrationRequest request,
         CancellationToken ct)
@@ -31,16 +31,19 @@ public sealed partial class VolunteerRegistrationService(
         if (request.DateOfBirth is DateOnly dateOfBirth && dateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
             throw new ApiException(400, "Ngày sinh không hợp lệ.");
 
+        var account = await accounts.Get(userId, ct);
+        await using var gate = await repository.LockCampaign(request.CampaignId, ct);
         var openings = await campaignOpenings.Get(request.CampaignId, ct)
             ?? throw new ApiException(404, "Chiến dịch chưa mở đăng ký tình nguyện viên.");
+        VolunteerOperationalWrites.EnsureOpen(openings.OperationalWritesClosed);
+        if (!openings.RegistrationOpen)
+            throw new ApiException(409, "Chương trình đã bắt đầu và đã đóng đăng ký tình nguyện.");
         var availableGroupIds = openings.Groups.Select(group => group.Id).ToHashSet();
         if (request.GroupIds.Any(groupId => !availableGroupIds.Contains(groupId)))
             throw new ApiException(400, "Có nhóm không thuộc chiến dịch hoặc không còn mở đăng ký.");
         var availableDates = request.AvailableDates?.Distinct().Order().ToArray();
         if (availableDates is not null && (availableDates.Length == 0 || availableDates.Any(date =>
             !openings.Days.Any(day => day.Date == date)))) throw new ApiException(400, "Chọn ít nhất một ngày trong lịch triển khai.");
-        var account = await accounts.Get(userId, ct);
-        await using var gate = await repository.LockCampaign(request.CampaignId, ct);
         if (await repository.ExistsNonWithdrawn(userId, request.CampaignId, ct))
             throw new ApiException(409, "Bạn đã gửi hồ sơ tình nguyện cho chiến dịch này.");
 
@@ -170,8 +173,9 @@ public sealed partial class VolunteerRegistrationService(
             ?? throw new ApiException(404, "Không tìm thấy hồ sơ tình nguyện.");
         if (!await reviewAccess.CanReview(located.CampaignId, reviewerId, ct))
             throw new ApiException(403, "Bạn không được phân công xét duyệt tình nguyện viên cho chiến dịch này.");
-        var openings = decision == "APPROVE" ? await campaignOpenings.Get(located.CampaignId, ct) : null;
         await using var gate = await repository.LockCampaign(located.CampaignId, ct);
+        var openings = await campaignOpenings.Get(located.CampaignId, ct);
+        VolunteerOperationalWrites.EnsureOpen(openings?.OperationalWritesClosed == true);
         var registration = await repository.FindForUpdate(registrationId, ct)
             ?? throw new ApiException(404, "Không tìm thấy hồ sơ tình nguyện.");
         var replacing = registration.Status == "APPROVED" && decision == "APPROVE";
@@ -251,14 +255,13 @@ public sealed partial class VolunteerRegistrationService(
             ?? throw new ApiException(404, "Không tìm thấy hồ sơ tình nguyện.");
         if (!await reviewAccess.CanReview(located.CampaignId, reviewerId, ct))
             throw new ApiException(403, "Bạn không được quản lý tình nguyện viên của chiến dịch này.");
-        if (located.Status == "WITHDRAWN") return;
-
         await using var gate = await repository.LockCampaign(located.CampaignId, ct);
+        var openings = await campaignOpenings.Get(located.CampaignId, ct);
+        VolunteerOperationalWrites.EnsureOpen(openings?.OperationalWritesClosed == true);
         var registration = await repository.FindForUpdate(registrationId, ct)
             ?? throw new ApiException(404, "Không tìm thấy hồ sơ tình nguyện.");
         if (registration.Status == "WITHDRAWN") return;
         var freesSpots = registration.Status == "APPROVED" && registration.GroupAssignments.Any(offer => offer.Status == "ACTIVE");
-        var openings = freesSpots ? await campaignOpenings.Get(registration.CampaignId, ct) : null;
         var now = DateTimeOffset.UtcNow;
         foreach (var assignment in await repository.OpenTaskAssignments(registrationId, ct))
         {
@@ -271,7 +274,7 @@ public sealed partial class VolunteerRegistrationService(
         registration.ReviewedAt = now;
         registration.ReviewNote = "Điều phối viên đã xóa hồ sơ tình nguyện khỏi chiến dịch.";
         Notify(registration, now, "REMOVED");
-        await SaveAndPromote(openings, now, ct);
+        await SaveAndPromote(freesSpots ? openings : null, now, ct);
     }
 
     public async Task<VolunteerGroupsManagementView> GroupManagement(Guid reviewerId, Guid campaignId, CancellationToken ct)

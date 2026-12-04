@@ -821,6 +821,16 @@
 .detailSection + .detailSection {
   margin-top: 0;
 }
+.outcome {
+  display: grid;
+  gap: .9rem;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid #dce9df;
+  border-radius: 1rem;
+  background: #f3f8f4;
+  scroll-margin-top: 6rem;
+}
+.outcome h2, .outcome p { margin: 0; }
 .publicGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

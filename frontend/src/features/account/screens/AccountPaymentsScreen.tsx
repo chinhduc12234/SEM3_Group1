@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/features/account/Account.module.css";
+import InKindAppointmentCode from "@/features/campaigns/components/donation/InKindAppointmentCode";
+import { appointmentTime, defaultReceivingTimezone, displayReceivingTime, type InKindAppointment, type InKindPoint } from "@/features/campaigns/components/donation/inKind";
 import Protected from "@/features/auth/components/Protected";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -11,9 +13,7 @@ import { ActivityList, ActivityPager, historyTime, useActivityList } from "../co
 
 type Payment = { id: string; campaignId: string; campaignTitle: string; targetName: string; amount: number;
   status: string; reference: string; expiresAt: string; confirmedAt: string | null };
-type Pledge = { id: string; campaignId: string; targetName: string; quantity: number; receivedQuantity: number; unit: string;
-  status: string; scheduledAt: string | null; expiresAt: string | null; completedAt: string | null };
-type Point = { address: string; receivingHours: string; contact: string };
+type Pledge = InKindAppointment;
 
 const statuses: Record<string, string> = {
   PENDING: "Đang chờ", OTP_PENDING: "Chờ OTP", CONFIRMED: "Đã xác nhận", EXPIRED: "Hết hạn",
@@ -38,18 +38,19 @@ function PaymentRow({ row }: { row: Payment }) {
 }
 
 function Payments() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const money = useActivityList<Payment>("/api/donations/me");
   const goods = useActivityList<Pledge>(pledgePath);
   const [payment, setPayment] = useState<Payment>();
   const [pledge, setPledge] = useState<Pledge>();
-  const [point, setPoint] = useState<Point>();
+  const [point, setPoint] = useState<InKindPoint>();
   const [date, setDate] = useState("");
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detailError, setDetailError] = useState("");
   const scheduled = pledge?.status === "APPROVED" && pledge.scheduledAt && Date.parse(pledge.expiresAt || "") > Date.now();
   const campaignId = pledge?.campaignId;
+  const timezone = point?.timezone ?? defaultReceivingTimezone;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,7 +66,7 @@ function Payments() {
     setPoint(undefined);
     if (!campaignId) return;
     const controller = new AbortController();
-    api<Point>(`/api/donations/campaigns/${campaignId}/in-kind/point`, { signal: controller.signal })
+    api<InKindPoint>(`/api/donations/campaigns/${campaignId}/in-kind/point`, { signal: controller.signal })
       .then(setPoint).catch(() => {});
     return () => controller.abort();
   }, [campaignId]);
@@ -77,7 +78,7 @@ function Payments() {
     setDetailError("");
     try {
       setPledge(await api<Pledge>("/api/donations/in-kind/appointments/" + pledge.id, {
-        method: change ? "PUT" : "DELETE", body: change ? JSON.stringify({ scheduledAt: new Date(date).toISOString() }) : undefined,
+        method: change ? "PUT" : "DELETE", body: change ? JSON.stringify({ scheduledAt: appointmentTime(date, timezone) }) : undefined,
       }));
       setEdit(false);
       goods.reload();
@@ -120,14 +121,19 @@ function Payments() {
         label={`Đã thực nhận ${pledge.receivedQuantity} trên ${pledge.quantity} ${pledge.unit}`} />
       <div>
         {pledge.completedAt && <span>Hoàn tất {historyTime(pledge.completedAt)}</span>}
-        {pledge.scheduledAt && <span>Lịch giao {historyTime(pledge.scheduledAt)}</span>}
+        {pledge.scheduledAt && <span>Lịch giao {displayReceivingTime(pledge.scheduledAt, timezone, locale)} ({timezone})</span>}
         {point && <span>{[point.address, point.receivingHours, point.contact].filter(Boolean).join(" · ")}</span>}
+        {scheduled && <InKindAppointmentCode id={pledge.id} />}
         <Link href={`/chien-dich/${pledge.campaignId}`}>Mở chiến dịch</Link>
         {scheduled && <button disabled={busy} onClick={() => { setEdit(!edit); setDate(""); }}>Đổi lịch</button>}
         {(scheduled || pledge.status === "PENDING") && <button disabled={busy} onClick={() => void update(false)}>Hủy lịch</button>}
       </div>
       {edit && scheduled && <form onSubmit={(event) => void update(true, event)}>
-        <label>Ngày và giờ giao theo thiết bị <input type="datetime-local" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+        <label>Ngày giờ giao theo giờ điểm nhận ({timezone})
+          <input type="datetime-local" value={date} min={point?.opensOn ? point.opensOn + "T00:00" : undefined}
+            max={point?.closesOn ? point.closesOn + "T23:59" : undefined}
+            onChange={(event) => setDate(event.target.value)} required />
+        </label>
         <button disabled={busy}>Lưu lịch mới</button>
       </form>}
     </ActivityList>}

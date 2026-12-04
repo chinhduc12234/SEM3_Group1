@@ -19,7 +19,7 @@ export default function WorkspaceOverviewScreen() {
   const isOwner = data.roles.includes("OWNER");
   useEffect(() => {
     if (!isOwner) router.replace(`${root}/${data.roles.some((role) =>
-      ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role)) ? "work" : "members"}`);
+      ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role)) ? "work" : "field-work"}`);
   }, [data.roles, isOwner, root, router]);
   if (!isOwner) return null;
   const stats = data.statistics;
@@ -41,6 +41,8 @@ export default function WorkspaceOverviewScreen() {
       <header className={styles.ownerWelcome}>
         <div className={styles.ownerWelcomeCopy}>
           <h1>Tổng quan tổ chức</h1>
+          <p>Mở việc cần duyệt hoặc tra cứu chương trình đang phụ trách.</p>
+          <p><Link href={`${root}/work`}>Mở việc cần xử lý</Link> · <Link href={`${root}/campaigns`}>Xem tất cả chương trình</Link></p>
         </div>
         <div className={styles.ownerWelcomeBrand}>
           {data.profile.hasLogo ? (

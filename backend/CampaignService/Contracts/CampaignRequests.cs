@@ -8,7 +8,7 @@ public sealed class CampaignRequest
     [MaxLength(200)] public string Title { get; set; } = "";
     [MaxLength(10000)] public string Description { get; set; } = "";
     [RegularExpression("^(CAMPAIGN|EVENT|COMBINED)$")] public string CampaignType { get; set; } = "COMBINED";
-    [RegularExpression("^(CHILDREN|EDUCATION|DISABLED|WOMEN|YOUTH|ELDERLY|HEALTH|DISASTER_RELIEF|ENVIRONMENT|COMMUNITY)$")]
+    [MaxLength(40), RegularExpression("^[A-Z][A-Z0-9_]{0,39}$")]
     public string Cause { get; set; } = "";
     [MaxLength(4000)] public string BeneficiaryDescription { get; set; } = "";
     public decimal GoalAmount { get; set; }
@@ -62,7 +62,8 @@ public sealed record CampaignView(Guid Id, Guid OrganizationId, Guid CreatedBy, 
     string Status, string Version, DateTimeOffset CreatedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? PublishedAt,
     object[] Media, object[] Reviews, string AdditionalDetails, CampaignConcept? Concept, string? ParentCampaignTitle,
     CampaignAssignmentView[] Assignments, DateTimeOffset? OperationsConfirmedAt,
-    DateTimeOffset? BudgetConfirmedAt, bool BudgetNeedsReview, Guid? FinalSubmissionId, PublicCampaignPlan? PublicPlan)
+    DateTimeOffset? BudgetConfirmedAt, bool BudgetNeedsReview, Guid? FinalSubmissionId, PublicCampaignPlan? PublicPlan,
+    PublicExecutionOutcome? PublicOutcome = null)
 {
     public string Code => $"GA-{Id:N}";
 }

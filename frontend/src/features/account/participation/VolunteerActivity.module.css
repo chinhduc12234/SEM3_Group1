@@ -21,6 +21,16 @@ a.action:hover { border-color: var(--ga-green); text-decoration: underline; }
 .back { justify-self: start; padding-inline: .1rem; color: var(--ga-green-dark); }
 .detailHeader { border-top: 4px solid var(--ga-green); }
 
+.registrationActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  margin-inline-start: auto;
+}
+
+.registrationActions a { min-height: 44px; display: inline-flex; align-items: center; }
+
 .headerMeta {
   display: flex;
   flex-wrap: wrap;
@@ -72,5 +82,5 @@ a.action:hover { border-color: var(--ga-green); text-decoration: underline; }
 .footer { display: flex; justify-content: flex-end; }
 
 @media (max-width: 560px) {
-  a.action { margin-inline-start: 0; }
+  a.action, .registrationActions { margin-inline-start: 0; }
 }

@@ -21,12 +21,23 @@ public sealed class OrganizationEventReceiver(NotificationDb db, IHttpClientFact
 
     public Task ReceiveAssignment(CampaignAssignmentEvent item, CancellationToken ct)
     {
+        var variants = (item.ScheduleChanged ? 1 : 0) + (item.CampaignStarted ? 1 : 0) +
+            (item.ActivityReportId.HasValue ? 1 : 0) + (item.CampaignReady ? 1 : 0) +
+            (item.ActivityChanged is null ? 0 : 1) + (item.OperationalNotice is null ? 0 : 1);
         if (item.EventId == Guid.Empty || item.OrganizationId == Guid.Empty || item.CampaignId == Guid.Empty ||
             item.UserId == Guid.Empty || string.IsNullOrWhiteSpace(item.CampaignTitle) || item.CampaignTitle.Length > 200 ||
-            item.Roles is null || item.Roles.Length > 3 || (item.ScheduleChanged ? item.Roles.Length != 0 : item.Roles.Length == 0) ||
-            (item.ScheduleChanged && (item.CampaignStarted || item.ActivityReportId.HasValue)) ||
+            item.Roles is null || item.Roles.Length > 3 ||
+            ((item.ScheduleChanged || item.CampaignReady || item.ActivityChanged is not null || item.OperationalNotice is not null)
+                ? item.Roles.Length != 0 : item.Roles.Length == 0) ||
+            (item.ActivityChanged is { } change && (change.ActivityId == Guid.Empty || string.IsNullOrWhiteSpace(change.ActivityTitle) || change.ActivityTitle.Length > 200)) ||
+            variants > 1 ||
             item.Roles.Any(role => role is not ("CAMPAIGN_MANAGER" or "VOLUNTEER_COORDINATOR" or "FINANCE_MANAGER")))
             throw new ApiException(400, "Sự kiện phân công không hợp lệ.");
+        if (item.OperationalNotice is not null)
+        {
+            var operational = OperationalNotifications.Create(item);
+            return Store(item.EventId, item, () => Task.FromResult(new[] { operational }), ct);
+        }
         var roles = item.Roles.Select(role => role switch
         {
             "CAMPAIGN_MANAGER" => "Quản lý chiến dịch",
@@ -36,11 +47,15 @@ public sealed class OrganizationEventReceiver(NotificationDb db, IHttpClientFact
         var notification = new Notification
         {
             EventId = item.EventId, OrganizationId = item.OrganizationId, UserId = item.UserId,
-            Kind = item.ScheduleChanged ? "CAMPAIGN_SCHEDULE_CHANGED" : item.CampaignStarted ? "CAMPAIGN_STARTED" : item.ActivityReportId.HasValue ? "ACTIVITY_PHOTO_REPORT" : "CAMPAIGN_ASSIGNED",
-            Title = item.ScheduleChanged ? "Địa điểm hoạt động đã thay đổi" : item.CampaignStarted ? "Chương trình đã bắt đầu" :
+            Kind = item.ActivityChanged is not null ? "CAMPAIGN_ACTIVITY_CHANGED" : item.CampaignReady ? "CAMPAIGN_READY" : item.ScheduleChanged ? "CAMPAIGN_SCHEDULE_CHANGED" : item.CampaignStarted ? "CAMPAIGN_STARTED" : item.ActivityReportId.HasValue ? "ACTIVITY_PHOTO_REPORT" : "CAMPAIGN_ASSIGNED",
+            Title = item.ActivityChanged is { } changed ? changed.Cancelled ? "Hoạt động đã bị hủy" : "Lịch hoạt động đã thay đổi" :
+                item.CampaignReady ? "Chương trình đã sẵn sàng bắt đầu" :
+                item.ScheduleChanged ? "Địa điểm hoạt động đã thay đổi" : item.CampaignStarted ? "Chương trình đã bắt đầu" :
                 item.ActivityReportId.HasValue ? "Có báo cáo ảnh hoạt động mới" : "Bạn được phân công một hồ sơ",
-            Message = item.ScheduleChanged || item.CampaignStarted || item.ActivityReportId.HasValue ? item.CampaignTitle : $"Vai trò: {string.Join(", ", roles)}. Hồ sơ: {item.CampaignTitle}.",
-            Url = item.ScheduleChanged ? $"/chien-dich/{item.CampaignId}" : item.CampaignStarted
+            Message = item.ActivityChanged is { } activity ? $"{item.CampaignTitle} · {activity.ActivityTitle}" :
+                variants > 0 ? item.CampaignTitle : $"Vai trò: {string.Join(", ", roles)}. Hồ sơ: {item.CampaignTitle}.",
+            Url = item.ActivityChanged is { } slot ? $"/chien-dich/{item.CampaignId}#activity-{slot.ActivityId}" :
+                item.ScheduleChanged ? $"/chien-dich/{item.CampaignId}" : item.CampaignStarted || item.CampaignReady
                 ? $"/organizations/{item.OrganizationId}/manage/campaigns/{item.CampaignId}/readiness"
                 : item.ActivityReportId.HasValue
                 ? $"/organizations/{item.OrganizationId}/manage/campaigns/{item.CampaignId}?tab=operations#activity-reports"

@@ -1,6 +1,6 @@
 "use client";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import Protected from "@/features/auth/components/Protected";
@@ -30,6 +30,8 @@ function Shell({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Workspace | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const navigationButton = useRef<HTMLButtonElement>(null);
   const root = `/organizations/${id}/manage`;
   const isVolunteerPage = path === `${root}/volunteers` || path.startsWith(`${root}/volunteers/`);
   const isMemberOnly = !!data && !data.roles.some((role) =>
@@ -81,25 +83,44 @@ function Shell({ children }: { children: ReactNode }) {
   const navItems: [string, string, WorkspaceIconName, boolean | undefined][] = [
     ["", "Tổng quan", "building", isOwner],
     ["/work", "Việc của tôi", "work", !!data && !isMemberOnly],
-    ["/field-work", "Việc được giao", "calendar", !!data?.roles.length],
+    ["/campaigns", data?.roles.includes("CAMPAIGN_MANAGER") ? "Chiến dịch và sự kiện" : "Duyệt và phân công", "folder",
+      isOwner || data?.roles.includes("CAMPAIGN_MANAGER")],
+    ["/operations", "Lịch và phân công", "operations", isCoordinator],
+    ["/volunteers", "Tình nguyện viên", "people", isCoordinator],
+    ["/budget", "Ngân sách và quyên góp", "folder", data?.roles.includes("FINANCE_MANAGER")],
+    ["/field-work", isMemberOnly ? "Công việc của tôi" : "Việc được giao", "calendar", !!data?.roles.length],
     ["/members", data?.canManageMembers ? "Nhân sự" : "Danh bạ nội bộ", "people", true],
     ["/profile", "Hồ sơ tổ chức", "building", data?.canEdit],
     ["/legal", "Pháp lý", "file", isOwner],
     ["/activity", "Nhật ký", "clock", isOwner],
-    ["/campaigns", data?.roles.includes("CAMPAIGN_MANAGER") ? "Chiến dịch và sự kiện" : "Duyệt và phân công", "folder",
-      isOwner || data?.roles.includes("CAMPAIGN_MANAGER")],
-    ["/operations", "Vận hành", "operations", isCoordinator],
-    ["/volunteers", "Tình nguyện viên", "people", isCoordinator],
-    ["/budget", "Ngân sách và quyên góp", "folder", data?.roles.includes("FINANCE_MANAGER")],
   ];
   const currentSection = navItems.find(([suffix, , , visible]) =>
     visible && (path === root + suffix || (suffix && path.startsWith(root + suffix + "/")) ||
-      (path === root && !isOwner && suffix === "/members")));
+      (path === root && !isOwner && suffix === (isMemberOnly ? "/field-work" : "/work")) ||
+      (isMemberOnly && suffix === "/field-work" && path.startsWith(root + "/campaigns/") &&
+        (path.endsWith("/team-execution") || path.endsWith("/execution")))));
+  const sectionLabel = path === root + "/notifications" ? "Thông báo" : currentSection?.[1];
   const initials = user?.fullName?.trim().split(/\s+/).slice(-2).map((part) => part.charAt(0)).join("").toUpperCase();
+  const fieldTimeline = isMemberOnly && path.startsWith(root + "/campaigns/") && path.endsWith("/team-execution");
+
+  if (fieldTimeline) return (
+    <div className="ga-dashboard">
+      <main className={workspaceStyles.fieldTimeline} data-ow-content="">
+        <WorkspaceContext.Provider value={{ data, reload }}>
+          <LocalizedTree>{children}</LocalizedTree>
+        </WorkspaceContext.Provider>
+      </main>
+    </div>
+  );
 
   return (
     <div className={`${workspaceStyles.shell} ga-dashboard`} data-ow-shell="">
-      <aside className={workspaceStyles.sidebar}>
+      <aside className={workspaceStyles.sidebar} data-navigation-open={navigationOpen} onKeyDown={(event) => {
+        if (event.key === "Escape" && navigationOpen && navigationButton.current?.getClientRects().length) {
+          setNavigationOpen(false);
+          navigationButton.current.focus();
+        }
+      }}>
         <div className={`ga-logo ${workspaceStyles.brand}`}>
           <img className="ga-logo-image" src="/giveaid-logo-transparent.png" alt="Give-AID" />
         </div>
@@ -110,15 +131,22 @@ function Shell({ children }: { children: ReactNode }) {
             {data ? t(labelsForRoles(data.roles) || "Giám sát hệ thống") : t("Đang kiểm tra quyền…")}
           </p>
         </div>
-        <nav aria-label={t("Quản lý tổ chức")}>
+        <button ref={navigationButton} type="button" className={`${workspaceStyles.navigationToggle} quiet`}
+          aria-expanded={navigationOpen} aria-controls="workspace-navigation workspace-sidebar-actions"
+          onClick={() => setNavigationOpen((open) => !open)}>
+          <WorkspaceIcon name={navigationOpen ? "close" : "menu"} />
+          {t(navigationOpen ? "Đóng điều hướng" : "Mở điều hướng")}
+        </button>
+        <nav id="workspace-navigation" aria-label={t("Quản lý tổ chức")}>
           {navItems.filter(([, , , visible]) => visible).map(([suffix, label, icon]) => (
-            <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}>
+            <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}
+              onNavigate={() => setNavigationOpen(false)}>
               <WorkspaceIcon name={icon} />
               <span>{t(label)}</span>
             </Link>
           ))}
         </nav>
-        <div className={workspaceStyles.sidebarFooter}>
+        <div id="workspace-sidebar-actions" className={workspaceStyles.sidebarFooter}>
           <LanguageSwitch />
           <button
             className="secondary"
@@ -143,7 +171,7 @@ function Shell({ children }: { children: ReactNode }) {
         <header className={workspaceStyles.topbar}>
           <div className={workspaceStyles.breadcrumb}>
             <span>{t("Quản lý tổ chức")}</span>
-            {currentSection && <><span aria-hidden="true">/</span><strong>{t(currentSection[1])}</strong></>}
+            {sectionLabel && <><span aria-hidden="true">/</span><strong>{t(sectionLabel)}</strong></>}
           </div>
           <div className={workspaceStyles.workspaceActions}>
             <NotificationBell href={`${root}/notifications`} />

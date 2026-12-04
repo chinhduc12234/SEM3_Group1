@@ -65,7 +65,7 @@ Kiểm tra quyền ở backend; USER không xem hoặc retry hàng đợi. Retry
 
 ## Kiểm tra
 
-`dotnet run --project scripts/EmailChecks` kiểm tra bốn payload, boolean, người nhận, thời gian và phân loại lỗi bằng HTTP giả lập, không gửi mail thật. Có thể truyền `EMAIL_TEST_DATABASE` trỏ đến DB Organization local để kiểm tra worker SQL: retry/backoff, hai worker đồng thời, SENT không gửi lại và lỗi vĩnh viễn. Chỉ chạy phần SQL khi worker thật đã tắt; fixture được xóa theo ID trong finally.
+`dotnet run --project scripts/EmailChecks` kiểm tra bốn payload, boolean, người nhận, thời gian và phân loại lỗi bằng HTTP giả lập, không gửi mail thật. Đặt `EMAIL_TEST_DATABASE` trỏ đến cơ sở dữ liệu Organization dành riêng cho kiểm thử, đã chạy migration và có hàng đợi email trống. Bài kiểm tra SQL xác minh thời gian chờ gửi lại, xử lý đồng thời, trạng thái `SENT` và lỗi vĩnh viễn. Bài kiểm tra xóa dữ liệu kiểm thử sau khi chạy.
 
 `python scripts/check-onboarding.py` kiểm tra nghiệp vụ/security và tính nguyên tử của hàng đợi qua gateway thật. Script yêu cầu container Organization có `EmailJS__Enabled=false` để không gửi mail tới tài khoản giả lập. Trên staging context, có thể tạm dùng `$env:EMAILJS_ENABLED='false'` trước `docker compose up -d --no-deps organization`; sau kiểm tra bỏ biến override và recreate Organization để bật lại.
 

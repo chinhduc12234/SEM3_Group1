@@ -7,8 +7,13 @@ import { api } from "@/shared/api/api";
 import { CampaignListItem, campaignTypes, causes } from "@/features/campaigns/types/campaigns";
 import type { PageResult } from "@/shared/api/pagination";
 import CampaignLocalizedTree from "@/features/campaigns/components/CampaignLocalizedTree";
+import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses";
 
 export default function CampaignDirectoryScreen() {
+  const catalog = useCampaignCauses();
+  const causeOptions = catalog.loading || catalog.failed
+    ? Object.entries(causes).map(([code, name]) => ({ code, name }))
+    : catalog.items;
   const [data, setData] = useState<PageResult<CampaignListItem> | null>(null);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState({ search: "", cause: "" });
@@ -118,9 +123,9 @@ export default function CampaignDirectoryScreen() {
                 }}
               >
                 <option value="">Tất cả lĩnh vực</option>
-                {Object.entries(causes).map(([key, label]) => (
-                  <option value={key} key={key}>
-                    {label}
+                {causeOptions.map(({ code, name }) => (
+                  <option value={code} key={code}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -172,7 +177,7 @@ export default function CampaignDirectoryScreen() {
                     </span>
                   )}
                   <span className={campaignStyles.cardCategory}>
-                    {causes[campaign.cause] || campaign.cause}
+                    {catalog.label(campaign.cause)}
                   </span>
                 </Link>
                 <div className={campaignStyles.cardBody}>

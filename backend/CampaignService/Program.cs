@@ -24,6 +24,7 @@ builder.Services.AddHttpClient("notifications", client =>
     client.DefaultRequestHeaders.Add("X-Internal-Key", builder.Configuration["InternalApi:Key"] ?? "");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<AssignmentNotificationWorker>();
+builder.Services.AddHostedService<CampaignOperationalReminderWorker>();
 builder.Services.AddHttpClient("launch-volunteer", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["InternalApi:VolunteerUrl"] ?? "http://volunteer:8080/");
@@ -32,6 +33,13 @@ builder.Services.AddHttpClient("launch-volunteer", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 // Keep cross-service calls out of this bootstrap; use explicit API contracts or events as features arrive.
+builder.Services.AddHttpClient("launch-donation", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["InternalApi:DonationUrl"] ?? "http://donation:8080/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.Add("X-Launch-Key", builder.Configuration["InternalApi:LaunchKey"] ?? "");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
 var app = builder.Build();
 if (args.Contains("--migrate"))
 {

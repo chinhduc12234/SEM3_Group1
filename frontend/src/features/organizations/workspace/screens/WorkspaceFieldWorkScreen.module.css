@@ -1,0 +1,133 @@
+.programGroup {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+}
+
+.programGroup > h2 {
+  margin: 0;
+  color: #194334;
+  font-size: 1.2rem;
+}
+
+.programTable { border: 1px solid #dce5eb; border-radius: 1rem; overflow: hidden; background: #fff; box-shadow: 0 8px 28px #0f172a0d; }
+.programTable table { width: 100%; border-collapse: collapse; text-align: start; }
+.programTable :is(th, td) { padding: .85rem 1rem; text-align: start; vertical-align: top; }
+.programTable th { background: #f1f5f9; color: #475569; font-size: .85rem; }
+.programTable td { border-top: 1px solid #e2e8f0; }
+.programTable tbody tr:hover { background: #f8fcfa; }
+.programCell { width: 52%; min-width: 0; overflow-wrap: anywhere; }
+.programCell h3 { margin: 0 0 .35rem; color: #163b31; font-size: 1.05rem; }
+.assignmentDetails > summary { width: fit-content; color: #246249; cursor: pointer; font-size: .85rem; }
+.assignmentDetails[open] > summary { margin-bottom: .6rem; }
+
+.programHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.programHeading h3, .shift h4, .taskSection h4 {
+  margin: 0;
+  color: #173e31;
+  overflow-wrap: anywhere;
+}
+
+.programHeading h3 {
+  margin-top: .25rem;
+  font-size: 1.15rem;
+}
+
+.actions, .badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+
+.actions > :is(a, button) { min-height: 44px; }
+.actions a { display: inline-flex; align-items: center; }
+.programTable .actions a:global(.primary) {
+  padding: .55rem .9rem;
+  border-radius: .55rem;
+  background: #175841;
+  color: #fff;
+  text-decoration: none;
+}
+.programTable .actions a:global(.primary):hover { background: #104734; }
+@media (max-width: 700px) {
+  .programTable :is(table, tbody) { display: block; }
+  .programTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .programTable tbody tr { display: grid; padding: .85rem; gap: .5rem; border-bottom: 1px solid #e2e8f0; }
+  .programTable tbody tr:last-child { border-bottom: 0; }
+  .programTable td { padding: 0; border: 0; }
+  .programCell { width: auto; }
+}
+.toolDialog {
+  width: min(46rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(.85rem, 3vw, 1.5rem);
+  border: 1px solid #cfe0d6;
+  border-radius: 1rem;
+  color: #173e31;
+  background: #fff;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.toolDialog::backdrop { background: rgb(13 38 28 / 56%); }
+.toolDialog :is(h2, header p) { margin: 0; }
+.shift { scroll-margin-top: 5rem; }
+.shift:target { outline: 2px solid #317753; outline-offset: 2px; }
+.shift h4 { font-size: 1rem; }
+.taskSection > header p { margin: .25rem 0 0; color: #526960; }
+
+.taskGroup {
+  display: grid;
+  gap: .6rem;
+  margin: .85rem 0;
+}
+
+.taskGroup h3 { margin: 0; color: #173e31; }
+.taskGroup h3 span { margin-inline-start: .35rem; color: #526960; font-size: .9em; }
+
+.taskNumbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin: 0;
+}
+
+.taskNumbers > div { display: grid; gap: .2rem; }
+.taskNumbers dt { color: #526960; font-size: .82rem; overflow-wrap: anywhere; }
+.taskNumbers dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.disclosure {
+  background: #fff;
+  border: 1px solid #cfe0d6;
+  border-radius: .7rem;
+  padding: .2rem .75rem;
+}
+
+.taskSection > .disclosure { margin-top: .75rem; }
+.disclosure[open] { padding-bottom: .75rem; }
+.disclosure > summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: .65rem;
+  cursor: pointer;
+  color: #23583f;
+  font-weight: 700;
+}
+
+.createForm { grid-template-columns: minmax(0, 1fr) minmax(7rem, .35fr); }
+.createForm > label:nth-of-type(3), .createForm > button { grid-column: 1 / -1; }
+.createForm :is(input, textarea) { width: 100%; min-width: 0; }
+.note { padding: .8rem; border-radius: .5rem; background: #edf2ef; color: #365144; }
+
+@media (max-width: 580px) {
+  .programHeading .actions { width: 100%; }
+  .createForm { grid-template-columns: minmax(0, 1fr); }
+}

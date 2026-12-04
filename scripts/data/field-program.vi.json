@@ -1,0 +1,74 @@
+{
+  "type": "CAMPAIGN",
+  "stage": "ACTIVE",
+  "title": "Ba ngày cùng em dựng góc đọc",
+  "cause": "EDUCATION",
+  "location": "Nhà sinh hoạt cộng đồng, khu vực Hóc Môn, TP.HCM",
+  "description": "Trong ba ngày, phụ huynh, giáo viên và tình nguyện viên cùng chuẩn bị một góc đọc dùng chung. Chương trình có ba nhóm phụ trách tiếp nhận sách, sắp xếp không gian và đồng hành cùng học sinh.",
+  "beneficiaries": "Học sinh tiểu học và phụ huynh tại khu vực Hóc Môn cần một không gian đọc sách ngoài giờ.",
+  "goal": "Chuẩn bị 90 bộ sách thiếu nhi, tổ chức hai buổi đọc cùng học sinh và bàn giao không gian cho phụ trách địa bàn.",
+  "image": "causes/education.jpg",
+  "expenseName": "Bộ sách và học liệu thiếu nhi",
+  "quantity": 90,
+  "unit": "bộ",
+  "unitPrice": 80000,
+  "fundingName": "Quỹ học liệu cộng đồng Ánh Sáng Bên Nhau",
+  "outcome": "Góc đọc đã được bàn giao cùng danh mục sách, sổ mượn trả và lịch mở cửa.",
+  "groups": [
+    {"name": "Nhóm tiếp nhận và phân loại sách", "duties": "Tiếp nhận sách, kiểm tra chất lượng, lập danh mục và bàn giao học liệu."},
+    {"name": "Nhóm bố trí không gian đọc", "duties": "Đo đạc, lắp và kiểm tra kệ sách, bố trí bàn ghế và lối đi an toàn."},
+    {"name": "Nhóm đồng hành cùng học sinh", "duties": "Đón tiếp phụ huynh và học sinh, điều phối các buổi đọc và hướng dẫn mượn trả."}
+  ],
+  "volunteers": [
+    "Nguyễn Minh Anh", "Trần Bảo Châu", "Lê Nhật Hạ", "Phạm Quang Vinh", "Võ Thanh Bình", "Đặng Khánh Linh",
+    "Bùi Hữu Phúc", "Phan Ngọc Hân", "Hoàng Quốc Bảo", "Vũ Thiên Trang", "Đỗ Thành Nhân", "Trương Yến Vy",
+    "Lý Đức Duy", "Huỳnh Phương Nghi", "Mai Tuấn Anh", "Ngô An Khang", "Dương Thu Thủy", "Đinh Kiều My"
+  ],
+  "schedule": [
+    {
+      "title": "Tiếp nhận và khảo sát",
+      "description": "Chốt danh sách có mặt, nhận học liệu đợt đầu và khảo sát khu vực bố trí góc đọc.",
+      "activities": [
+        [["Mở bàn tiếp nhận sách", "Kiểm tra các kiện đã hẹn, ghi số lượng thực nhận và dán mã từng kiện."],
+         ["Phân loại sách theo lứa tuổi", "Tách sách theo ba nhóm tuổi và loại riêng các cuốn cần xử lý."],
+         ["Đối chiếu sổ bàn giao ngày đầu", "Đối chiếu số kiện đã nhận với sổ và lập danh mục trước khi chuyển kho."]],
+        [["Đo đạc mặt bằng", "Đo khu vực kệ và chừa lối đi phù hợp cho học sinh."],
+         ["Chuẩn bị kệ và vật tư", "Đếm thanh kệ, ốc vít và nẹp bảo vệ theo phiếu bàn giao."],
+         ["Đánh dấu sơ đồ góc đọc", "Đánh dấu vị trí kệ, bàn và khu vực đọc nhóm để thi công ngày tiếp theo."]],
+        [["Đón tiếp và điểm danh tình nguyện viên", "Kiểm tra danh sách của nhóm, phổ biến đầu mối liên hệ và quy tắc an toàn."],
+         ["Khảo sát nhu cầu đọc của học sinh", "Trao đổi với giáo viên và phụ huynh về độ tuổi và chủ đề học sinh quan tâm."],
+         ["Chốt nội dung buổi đọc", "Chọn sách đọc chung và chia nhóm học sinh theo độ tuổi."]]
+      ]
+    },
+    {
+      "title": "Lắp đặt và đọc cùng học sinh",
+      "description": "Đưa học liệu lên kệ, kiểm tra không gian và tổ chức buổi đọc đầu tiên.",
+      "activities": [
+        [["Dán mã và nhãn học liệu", "Dán nhãn theo nhóm tuổi, đối chiếu mã với danh mục đã tạo."],
+         ["Bàn giao sách cho đội bố trí", "Kiểm số lượng theo từng kệ và ký nhận giữa hai trưởng nhóm."],
+         ["Bổ sung sách được gửi trong ngày", "Kiểm tra sách về muộn và cập nhật danh mục."]],
+        [["Lắp kệ và nẹp bảo vệ", "Lắp kệ theo sơ đồ và kiểm tra điểm tựa, cạnh sắc."],
+         ["Xếp sách và bố trí chỗ đọc", "Xếp học liệu theo mã, bố trí bàn ghế và lối đi."],
+         ["Kiểm tra an toàn trước giờ mở cửa", "Rà soát độ chắc của kệ và dọn vật tư thừa khỏi khu vực học sinh."]],
+        [["Chuẩn bị vật dụng cho buổi đọc", "Sắp xếp thẻ tên, tranh minh họa và sách đọc chung theo từng nhóm."],
+         ["Đón học sinh vào góc đọc", "Hướng dẫn học sinh chọn chỗ và thống nhất cách sử dụng sách."],
+         ["Điều phối buổi đọc có hướng dẫn", "Đọc cùng học sinh và ghi lại phản hồi về cách bố trí."]]
+      ]
+    },
+    {
+      "title": "Bàn giao và duy trì góc đọc",
+      "description": "Tổ chức buổi đọc cuối, hướng dẫn mượn trả và bàn giao góc đọc cho người phụ trách.",
+      "activities": [
+        [["Kiểm kê sách trên từng kệ", "Đối chiếu số lượng và mã sách với danh mục đã xác nhận."],
+         ["Xử lý hiện vật còn lại", "Đóng gói học liệu dự phòng, ghi nhãn và chuyển về kho."],
+         ["Bàn giao danh mục học liệu", "Bàn giao danh mục cuối cùng cùng thông tin về sách cần bổ sung."]],
+        [["Rà soát và vệ sinh góc đọc", "Vệ sinh bề mặt, kiểm tra chân kệ và tháo biển tạm."],
+         ["Gắn bảng hướng dẫn sử dụng", "Niêm yết sơ đồ kệ, lịch mở cửa và thông tin liên hệ."],
+         ["Bàn giao không gian cho địa bàn", "Chụp ảnh hiện trạng và bàn giao chìa khóa cho người phụ trách."]],
+        [["Tổ chức buổi đọc cuối", "Điều phối đọc theo nhóm và mời học sinh chia sẻ sách yêu thích."],
+         ["Hướng dẫn mượn trả sách", "Thực hành ghi sổ mượn trả với học sinh và phụ huynh."],
+         ["Tổng hợp phản hồi người tham gia", "Ghi các góp ý và bàn giao lịch sinh hoạt tháng tiếp theo."]]
+      ]
+    }
+  ]
+}

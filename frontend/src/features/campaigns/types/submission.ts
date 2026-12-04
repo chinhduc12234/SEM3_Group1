@@ -1,5 +1,7 @@
 export type SubmissionActivity = {
   id: number;
+  publicId?: string | null;
+  cancelled?: boolean;
   title?: string;
   start: string;
   end: string;

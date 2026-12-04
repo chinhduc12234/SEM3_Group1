@@ -22,14 +22,16 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
 
     public async Task<InKindPledgeView> Schedule(Guid donorId, ScheduleInKindRequest input, CancellationToken ct)
     {
+        if (input.CampaignId == Guid.Empty) throw new ApiException(400, "Chiến dịch không hợp lệ.");
+        if (input.Quantity != decimal.Round(input.Quantity, 2)) throw new ApiException(400, "Số lượng có tối đa hai chữ số thập phân.");
+        var donor = await accounts.Get(donorId, ct);
+        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{input.CampaignId:N}");
+        await Acquire(gate, ct);
         var context = await campaigns.Get(input.CampaignId, ct, includeRecipients: false);
+        await launch.EnsureEditable(context, ct);
         var point = RequirePoint(context, input.PointId);
         var target = context.InKindTargets.SingleOrDefault(item => item.Id == input.BudgetItemId && item.AcceptsInKind)
             ?? throw new ApiException(400, "Hạng mục này không nhận hiện vật.");
-        if (input.Quantity != decimal.Round(input.Quantity, 2)) throw new ApiException(400, "Số lượng có tối đa hai chữ số thập phân.");
-        var donor = await accounts.Get(donorId, ct);
-        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{context.CampaignId:N}");
-        await Acquire(gate, ct);
         await ValidateSchedule(context, point, input.ScheduledAt, Guid.Empty, ct);
         var now = DateTimeOffset.UtcNow;
         if (await db.InKindPledges.AnyAsync(row => row.CampaignId == context.CampaignId && row.DonorUserId == donorId &&
@@ -72,12 +74,13 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         var campaignId = await db.InKindPledges.Where(row => row.Id == id && row.DonorUserId == donorId)
             .Select(row => (Guid?)row.CampaignId).SingleOrDefaultAsync(ct)
             ?? throw new ApiException(404, "Không tìm thấy lịch giao hiện vật.");
-        var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
         await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{campaignId:N}");
         await Acquire(gate, ct);
         var row = await db.InKindPledges.SingleAsync(item => item.Id == id && item.DonorUserId == donorId, ct);
         var now = DateTimeOffset.UtcNow;
         if (newTime is null && row.Status == "CANCELLED") return View(row, now);
+        var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
+        await launch.EnsureEditable(context, ct);
         if (row.Status is not ("PENDING" or "APPROVED") ||
             newTime is not null && (row.Status != "APPROVED" || row.ScheduledAt is null || row.ExpiresAt <= now))
             throw new ApiException(409, "Lịch giao này hiện không thể chỉnh sửa.");
@@ -100,18 +103,31 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         return View(row, now);
     }
 
+    public async Task<InKindReceptionAppointment> LookupAppointment(Guid campaignId, Guid id, Guid actor, CancellationToken ct)
+    {
+        var context = await campaigns.Get(campaignId, ct);
+        var point = RequirePoint(context);
+        EnsureReceiver(context, point, actor);
+        var appointment = await db.InKindPledges.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == id && row.CampaignId == campaignId &&
+                (row.PointId == point.Id || row.PointId == null), ct)
+            ?? throw new ApiException(404, "Không tìm thấy lịch giao tại điểm tiếp nhận này.");
+        return new(appointment.Id, appointment.BudgetItemId, appointment.TargetName, appointment.Quantity,
+            appointment.ReceivedQuantity, appointment.Unit, EffectiveStatus(appointment, DateTimeOffset.UtcNow),
+            appointment.ScheduledAt, appointment.ExpiresAt);
+    }
+
     public async Task<InKindReceiptView> Receive(Guid campaignId, Guid actor, ReceiveInKindBatchRequest input, CancellationToken ct)
     {
         if (input.RequestId == Guid.Empty || input.Lines.Any(line => line.BudgetItemId == Guid.Empty || line.PledgeId == Guid.Empty ||
             line.Quantity <= 0 || line.Quantity != decimal.Round(line.Quantity, 2)))
             throw new ApiException(400, "Điền hạng mục và số lượng thực nhận hợp lệ.");
-        var context = await campaigns.Get(campaignId, ct);
-        var point = RequirePoint(context, input.PointId);
-        if (!context.ManagerUserIds.Contains(actor) && !point.ReceiverUserIds.Contains(actor))
-            throw new ApiException(403, "Bạn không được giao tiếp nhận tại điểm này.");
         var requestHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input, Json)));
         await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{campaignId:N}");
         await Acquire(gate, ct);
+        var context = await campaigns.Get(campaignId, ct);
+        var point = RequirePoint(context, input.PointId);
+        EnsureReceiver(context, point, actor);
         var existing = await db.InKindReceipts.AsNoTracking().Include(row => row.Lines)
             .SingleOrDefaultAsync(row => row.CampaignId == campaignId && row.RequestId == input.RequestId, ct);
         if (existing is not null)
@@ -121,7 +137,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             return ReceiptView(existing);
         }
 
-        await launch.EnsureReceiptsEditable(campaignId, ct);
+        await launch.EnsureEditable(context, ct);
         var now = DateTimeOffset.UtcNow;
         var targets = context.InKindTargets.Where(item => item.AcceptsInKind).ToDictionary(item => item.Id);
         var summary = await progress.Summary(context, ct);
@@ -182,13 +198,13 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
 
     public async Task<InKindReceiptView> Reverse(Guid campaignId, Guid receiptId, Guid actor, ReverseInKindReceiptRequest input, CancellationToken ct)
     {
-        var context = await campaigns.Get(campaignId, ct);
-        if (!context.ManagerUserIds.Contains(actor)) throw new ApiException(403, "Chỉ quản lý được phân công có thể điều chỉnh phiếu.");
         var reason = input.Reason.Trim();
         if (input.RequestId == Guid.Empty || reason.Length < 5) throw new ApiException(400, "Cần mã yêu cầu và lý do điều chỉnh.");
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { receiptId, reason }, Json)));
         await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{campaignId:N}");
         await Acquire(gate, ct);
+        var context = await campaigns.Get(campaignId, ct);
+        if (!context.ManagerUserIds.Contains(actor)) throw new ApiException(403, "Chỉ quản lý được phân công có thể điều chỉnh phiếu.");
         var existing = await db.InKindReceipts.AsNoTracking().Include(row => row.Lines).SingleOrDefaultAsync(row =>
             row.CampaignId == campaignId && row.RequestId == input.RequestId, ct);
         if (existing is not null)
@@ -197,12 +213,21 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
                 throw new ApiException(409, "Mã phiếu này đã được sử dụng.");
             return ReceiptView(existing);
         }
-        await launch.EnsureReceiptsEditable(campaignId, ct);
+        await launch.EnsureEditable(context, ct);
         var original = await db.InKindReceipts.AsNoTracking().Include(row => row.Lines)
             .SingleOrDefaultAsync(row => row.Id == receiptId && row.CampaignId == campaignId && row.ReversesReceiptId == null, ct)
             ?? throw new ApiException(404, "Không tìm thấy phiếu thực nhận đang tra cứu.");
         if (await db.InKindReceipts.AnyAsync(row => row.ReversesReceiptId == original.Id, ct))
             throw new ApiException(409, "Phiếu này đã được điều chỉnh.");
+        var handedOver = await InKindInventoryService.HandedOverByTarget(db, campaignId, ct);
+        if (original.Lines.Any(line => handedOver.ContainsKey(line.BudgetItemId)))
+        {
+            var summary = await progress.Summary(context, ct);
+            var actual = summary.InKindTargets.ToDictionary(item => item.BudgetItemId, item => item.ReceivedQuantity);
+            if (original.Lines.GroupBy(line => line.BudgetItemId).Any(group => handedOver.TryGetValue(group.Key, out var used) &&
+                actual.GetValueOrDefault(group.Key) - group.Sum(line => line.Quantity) < used))
+                throw new ApiException(409, "Không thể đảo phiếu vì số hiện vật còn thực nhận sẽ thấp hơn số đã bàn giao.");
+        }
         var now = DateTimeOffset.UtcNow;
         var corrections = original.Lines.Where(line => line.PledgeId.HasValue).GroupBy(line => line.PledgeId!.Value)
             .ToDictionary(group => group.Key, group => group.Sum(line => line.Quantity));
@@ -268,6 +293,12 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
     private static InKindReceiptView ReceiptView(InKindReceipt row) => new(row.Id, row.CampaignId, row.PointId, row.ReceivedAt,
         row.Lines.Select(line => new InKindReceiptLineView(line.BudgetItemId, line.PledgeId,
             row.ReversesReceiptId is null ? line.Quantity : -line.Quantity, line.Note)).ToArray(), row.ReversesReceiptId, row.ReversalReason);
+
+    private static void EnsureReceiver(CampaignDonationContext context, InKindReceivingPoint point, Guid actor)
+    {
+        if (!context.ManagerUserIds.Contains(actor) && !point.ReceiverUserIds.Contains(actor))
+            throw new ApiException(403, "Bạn không được giao tiếp nhận tại điểm này.");
+    }
 
     private static InKindReceivingPoint RequirePoint(CampaignDonationContext context, Guid? pointId = null) =>
         context.ReceivingPoint is { } point && (!pointId.HasValue || point.Id == pointId)

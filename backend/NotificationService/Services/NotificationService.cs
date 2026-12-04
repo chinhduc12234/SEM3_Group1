@@ -16,6 +16,12 @@ public sealed class NotificationInbox(NotificationRepository repository, IDataPr
     private readonly IDataProtector protector = protection.CreateProtector("GiveAid.Notification.PushToken.v1");
     public Task<NotificationPage> List(NotificationActor actor, int page, bool unread, CancellationToken ct) => repository.List(actor.UserId, page, unread, ct);
     public Task<int> Unread(NotificationActor actor, CancellationToken ct) => repository.Unread(actor.UserId, ct);
+    public async Task<NotificationDto> Open(NotificationActor actor, Guid id, CancellationToken ct)
+    {
+        var item = await repository.Find(actor.UserId, id, ct) ?? throw new ApiException(404, "Không tìm thấy thông báo.");
+        if (item.ReadAt is null) await Read(actor, id, ct);
+        return item;
+    }
     public async Task Read(NotificationActor actor, Guid id, CancellationToken ct)
     {
         if (!await repository.Read(actor.UserId, id, ct)) throw new ApiException(404, "Không tìm thấy thông báo.");

@@ -18,6 +18,8 @@ public sealed class NotificationsController(NotificationInbox inbox, IOptions<Fi
     public async Task<object> Unread(CancellationToken ct) => new { count = await inbox.Unread(Actor, ct) };
     [HttpPut("{id:guid}/read")]
     public async Task<IActionResult> Read(Guid id, CancellationToken ct) { await inbox.Read(Actor, id, ct); return NoContent(); }
+    [HttpPut("{id:guid}/open")]
+    public Task<NotificationDto> Open(Guid id, CancellationToken ct) => inbox.Open(Actor, id, ct);
     [HttpPut("read-all")]
     public async Task<IActionResult> ReadAll(ReadAllRequest request, CancellationToken ct) { await inbox.ReadAll(Actor, request.Through, ct); return NoContent(); }
     [HttpPost("push-subscriptions")]

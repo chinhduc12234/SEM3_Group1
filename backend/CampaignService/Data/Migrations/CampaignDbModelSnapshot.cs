@@ -90,6 +90,9 @@ namespace CampaignService.Data.Migrations
                     b.Property<string>("LaunchConfirmations")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("LaunchReadyNotifiedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(400)
@@ -204,6 +207,221 @@ namespace CampaignService.Data.Migrations
                     b.HasIndex("UserId", "MembershipId", "RevokedAt");
 
                     b.ToTable("CampaignAssignment");
+                });
+
+            modelBuilder.Entity("CampaignService.Data.CampaignCatalogItem", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Kind", "Code");
+
+                    b.HasIndex("Kind", "IsActive", "Name");
+
+                    b.ToTable("CatalogItems");
+
+                    b.HasData(
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "CHILDREN",
+                            IsActive = true,
+                            Name = "Trẻ em"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "EDUCATION",
+                            IsActive = true,
+                            Name = "Giáo dục"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "DISABLED",
+                            IsActive = true,
+                            Name = "Người khuyết tật"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "WOMEN",
+                            IsActive = true,
+                            Name = "Phụ nữ"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "YOUTH",
+                            IsActive = true,
+                            Name = "Thanh niên"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "ELDERLY",
+                            IsActive = true,
+                            Name = "Người cao tuổi"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "HEALTH",
+                            IsActive = true,
+                            Name = "Sức khỏe"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "DISASTER_RELIEF",
+                            IsActive = true,
+                            Name = "Thiên tai"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "ENVIRONMENT",
+                            IsActive = true,
+                            Name = "Môi trường"
+                        },
+                        new
+                        {
+                            Kind = "causes",
+                            Code = "COMMUNITY",
+                            IsActive = true,
+                            Name = "Cộng đồng"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "GENERAL",
+                            IsActive = true,
+                            Name = "Hỗ trợ chung"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "COORDINATION",
+                            IsActive = true,
+                            Name = "Điều phối người tham gia"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "COMMUNITY",
+                            IsActive = true,
+                            Name = "Hỗ trợ người thụ hưởng"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "EVENT_SUPPORT",
+                            IsActive = true,
+                            Name = "Hỗ trợ tổ chức hoạt động"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "SAFETY",
+                            IsActive = true,
+                            Name = "An toàn và sơ cứu"
+                        },
+                        new
+                        {
+                            Kind = "volunteer-groups",
+                            Code = "COMMUNICATIONS",
+                            IsActive = true,
+                            Name = "Truyền thông"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "TRANSPORT",
+                            IsActive = true,
+                            Name = "Di chuyển"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "MEALS",
+                            IsActive = true,
+                            Name = "Ăn uống"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "LODGING",
+                            IsActive = true,
+                            Name = "Lưu trú"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "VENUE",
+                            IsActive = true,
+                            Name = "Địa điểm"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "EQUIPMENT",
+                            IsActive = true,
+                            Name = "Thiết bị"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "SUPPLIES",
+                            IsActive = true,
+                            Name = "Vật tư"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "COMMUNICATIONS",
+                            IsActive = true,
+                            Name = "Truyền thông"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "PERSONNEL",
+                            IsActive = true,
+                            Name = "Nhân sự"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "CONTINGENCY",
+                            IsActive = true,
+                            Name = "Dự phòng"
+                        },
+                        new
+                        {
+                            Kind = "budget-categories",
+                            Code = "OTHER",
+                            IsActive = true,
+                            Name = "Khác"
+                        });
                 });
 
             modelBuilder.Entity("CampaignService.Data.CampaignMedia", b =>

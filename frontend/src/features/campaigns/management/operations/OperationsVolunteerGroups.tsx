@@ -7,6 +7,7 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
   plan: Plan; view: OperationsView; activities: { day: Plan["days"][number]; activity: Plan["days"][number]["activities"][number] }[];
   teams: { id: string; name: string }[]; edit: EditPlan;
 }) {
+  const hasActiveCategories = view.volunteerGroupCategories.some((category) => category.isActive !== false);
   function moveGroup(index: number, offset: number) {
     edit((current) => {
       const groups = [...current.volunteerGroups];
@@ -34,7 +35,10 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
           <label>Loại nhóm
             <select value={group.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
               <option value="">Chọn loại nhóm</option>
-              {view.volunteerGroupCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              {view.volunteerGroupCategories.filter(({ id, isActive }) => isActive !== false || id === group.categoryId)
+                .map(({ id, name, isActive }) => <option key={id} value={id}>{name}{isActive === false && " (ngừng sử dụng)"}</option>)}
+              {group.categoryId && !view.volunteerGroupCategories.some(({ id }) => id === group.categoryId) &&
+                <option value={group.categoryId}>{group.categoryId}</option>}
             </select>
           </label>
           {quantity("Số tình nguyện viên dự kiến", group.volunteerCount, (volunteerCount) => update({ volunteerCount }))}
@@ -91,7 +95,8 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
         </div>}
       </div>;
     })}
-    {view.canEdit && <button type="button" className="secondary" onClick={() => edit((p) => {
+    {view.canEdit && !hasActiveCategories && <p>Chưa có loại nhóm tình nguyện đang sử dụng.</p>}
+    {view.canEdit && <button type="button" className="secondary" disabled={!hasActiveCategories} onClick={() => edit((p) => {
       let index = 1;
       while (p.volunteerGroups.some((group) => group.name === `Nhóm ${index}`)) index++;
       return { ...p, volunteerGroups: [...p.volunteerGroups, {

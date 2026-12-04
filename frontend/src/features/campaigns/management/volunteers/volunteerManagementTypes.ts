@@ -18,6 +18,7 @@ export type RegistrationDetail = RegistrationSummary & {
 };
 export type Pane = "groups" | "applications";
 export const applicationStatuses = {
+  PENDING: "Tất cả hồ sơ chờ duyệt",
   SUBMITTED: "Mới gửi", UNDER_REVIEW: "Cần xem xét", WAITLISTED: "Danh sách chờ", APPROVED: "Đã xếp nhóm",
   REJECTED: "Đã từ chối",
 };

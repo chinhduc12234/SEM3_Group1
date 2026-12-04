@@ -17,7 +17,8 @@ public sealed partial class VolunteerRegistrationService
         var now = DateTimeOffset.UtcNow;
         return new(campaignId, await repository.CountSubmitted(campaignId, ct), openings.Groups.Select(group =>
             new VolunteerGroupAvailability(group.Id, assigned.GetValueOrDefault(group.Id), confirmed.GetValueOrDefault(group.Id),
-                group.Target, HasOpenSpot(group, openings, assigned, now))).ToArray());
+                group.Target, !openings.OperationalWritesClosed && openings.RegistrationOpen &&
+                    HasOpenSpot(group, openings, assigned, now))).ToArray());
     }
 
     private static bool HasOpenSpot(CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings,
@@ -50,8 +51,9 @@ public sealed partial class VolunteerRegistrationService
     public async Task<VolunteerRegistrationMine> Respond(Guid userId, Guid registrationId, Guid offerId, bool accept, CancellationToken ct)
     {
         var located = await FindMine(userId, registrationId, ct);
-        var openings = await campaignOpenings.Get(located.CampaignId, ct);
         await using var gate = await repository.LockCampaign(located.CampaignId, ct);
+        var openings = await campaignOpenings.Get(located.CampaignId, ct);
+        VolunteerOperationalWrites.EnsureOpen(openings?.OperationalWritesClosed == true);
         var row = (await repository.FindForUpdate(registrationId, ct))!;
         var offer = row.GroupAssignments.SingleOrDefault(candidate => candidate.Id == offerId)
             ?? throw new ApiException(404, "Không tìm thấy ca tình nguyện.");
@@ -80,8 +82,9 @@ public sealed partial class VolunteerRegistrationService
     public async Task<VolunteerRegistrationMine> Withdraw(Guid userId, Guid registrationId, CancellationToken ct)
     {
         var located = await FindMine(userId, registrationId, ct);
-        var openings = await campaignOpenings.Get(located.CampaignId, ct);
         await using var gate = await repository.LockCampaign(located.CampaignId, ct);
+        var openings = await campaignOpenings.Get(located.CampaignId, ct);
+        VolunteerOperationalWrites.EnsureOpen(openings?.OperationalWritesClosed == true);
         var row = (await repository.FindForUpdate(registrationId, ct))!;
         if (row.Status == "WITHDRAWN") return MineView(row);
         if (row.Status == "REJECTED") throw new ApiException(409, "Hồ sơ đã có quyết định từ chối.");
@@ -100,8 +103,9 @@ public sealed partial class VolunteerRegistrationService
 
     public async Task RefreshOffers(Guid campaignId, CancellationToken ct)
     {
-        var openings = await campaignOpenings.Get(campaignId, ct);
         await using var gate = await repository.LockCampaign(campaignId, ct);
+        var openings = await campaignOpenings.Get(campaignId, ct);
+        if (openings?.OperationalWritesClosed == true) return;
         var now = DateTimeOffset.UtcNow;
         var rows = await repository.UnconfirmedAssignments(campaignId, ct);
         foreach (var row in rows)

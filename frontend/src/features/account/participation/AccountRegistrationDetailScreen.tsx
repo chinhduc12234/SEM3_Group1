@@ -11,14 +11,9 @@ import styles from "../Account.module.css";
 import view from "./VolunteerActivity.module.css";
 import { ActivityList, historyTime } from "../components/AccountActivity";
 import { participationPath, registrationEndpoint, statuses, statusTone, type Registration } from "./VolunteerActivityData";
+import VolunteerSchedule from "./VolunteerSchedule";
+import type { VolunteerScheduleOpenings } from "./volunteerScheduleData";
 
-type Openings = {
-  campaignTitle: string; location: string;
-  groups: { id: string; name: string; date: string | null; dayId: string | null; activityId: string | null;
-    teamName: string | null; teamLeaderName: string | null; activityIds?: string[] | null }[];
-  days: { id: string; date: string | null; title: string; location: string;
-    activities: { id: string; title: string; start: string | null; end: string | null; location: string; description: string }[] }[];
-};
 const stages = ["Gửi hồ sơ", "Xếp nhóm"];
 const openStatuses = ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED", "APPROVED"];
 
@@ -34,7 +29,9 @@ function Details({ fields }: { fields: readonly (readonly [string, string | null
 function RegistrationDetail({ registrationId }: { registrationId: string }) {
   const router = useRouter();
   const [registration, setRegistration] = useState<Registration>();
-  const [openings, setOpenings] = useState<Openings>();
+  const [openings, setOpenings] = useState<VolunteerScheduleOpenings>();
+  const [scheduleError, setScheduleError] = useState(false);
+  const [scheduleRevision, setScheduleRevision] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [unavailable, setUnavailable] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -62,16 +59,22 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
     if (!campaignId) return;
     const controller = new AbortController();
     const signal = controller.signal;
-    api<Openings>(`/api/campaigns/${campaignId}/volunteer-openings`, { signal })
-      .then((result) => { if (!signal.aborted) setOpenings(result); })
+    api<VolunteerScheduleOpenings>(`/api/campaigns/${encodeURIComponent(campaignId)}/volunteer-openings`, { signal })
+      .then((result) => {
+        if (!signal.aborted) {
+          setOpenings(result);
+          setScheduleError(false);
+        }
+      })
       .catch(() => {
         if (signal.aborted) return;
-        void api<{ title: string }>(`/api/campaigns/${campaignId}`, { signal })
+        setScheduleError(true);
+        void api<{ title: string }>(`/api/campaigns/${encodeURIComponent(campaignId)}`, { signal })
           .then(({ title }) => { if (!signal.aborted) setCampaignTitle(title); })
           .catch(() => undefined);
       });
     return () => controller.abort();
-  }, [campaignId]);
+  }, [campaignId, scheduleRevision]);
 
   const activeOffers = registration?.offers.filter((offer) => offer.status === "OFFERED" || offer.status === "CONFIRMED") ?? [];
   const assigned = registration?.status === "APPROVED" && activeOffers.length > 0;
@@ -92,6 +95,7 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
         <strong data-public-translation={openings?.campaignTitle || campaignTitle ? "" : undefined}>{openings?.campaignTitle || campaignTitle || "Chiến dịch tình nguyện"}</strong>
         <StatusPill tone={statusTone(registration.status)}>{statuses[registration.status] ?? registration.status}</StatusPill>
         <span>Gửi lúc {historyTime(registration.submittedAt)}</span>
+        <Link href={`/chien-dich/${registration.campaignId}`}>Mở trang chiến dịch</Link>
       </div>}
     </header>
     {unavailable && <ActivityList title="Hồ sơ không còn khả dụng">
@@ -105,6 +109,8 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
     {!registration && !unavailable && !loadError && <p role="status">Đang tải chi tiết hồ sơ…</p>}
 
     {registration && <>
+      <VolunteerSchedule status={registration.status} offers={registration.offers} openings={openings} error={scheduleError}
+        onRetry={() => { setScheduleError(false); setScheduleRevision((value) => value + 1); }} />
       {openStatuses.includes(registration.status) && <ActivityList title="Tiến độ hồ sơ">
         <ProcessSteps labels={stages} current={1} finished={assigned} />
         {note && <p>{note}</p>}

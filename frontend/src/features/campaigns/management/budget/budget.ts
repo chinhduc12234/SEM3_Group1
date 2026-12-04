@@ -1,7 +1,7 @@
 export type BudgetExpense = {
   id: string; name: string; category: string; quantity: number; unit: string; days: number;
   unitPrice: number; activityId: string | null; notes: string;
-  priceBasis?: string | null; actualAmount?: number | null;
+  priceBasis?: string | null; actualAmount?: number | null; actualNote?: string | null;
 };
 export type BudgetFunding = { id: string; name: string; amount: number; confirmed: boolean; notes: string };
 export type BudgetFundraising = {
@@ -25,8 +25,15 @@ export type BudgetView = {
   version: string; plan: BudgetPlan | null; totals: BudgetTotals | null; confirmedAt: string | null;
   confirmedByName: string | null; needsReview: boolean; canEdit: boolean; operationsConfirmed: boolean;
   canRecordActuals: boolean;
-  categories: { id: string; name: string }[];
-  activities: { id: string; title: string; date: string | null; staffNeeded: number; volunteersNeeded: number }[];
+  canRecordUnplanned: boolean;
+  canViewDonations: boolean;
+  unplannedExpenses: UnplannedExpense[];
+  categories: { id: string; name: string; isActive: boolean }[];
+  activities: { id: string; title: string; date: string | null; staffNeeded: number; volunteersNeeded: number; cancelled?: boolean }[];
+};
+
+export type UnplannedExpense = {
+  id: string; name: string; category: string; amount: number; activityId: string | null; reason: string; recordedAt: string;
 };
 
 export const emptyBudget: BudgetPlan = {
