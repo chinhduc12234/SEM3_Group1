@@ -1,4 +1,5 @@
-import { Checklist, field, person, quantity, replace } from "./OperationsFields";
+import { field, person, quantity, replace } from "./OperationsFields";
+import PeoplePicker from "../components/PeoplePicker";
 import type { EditPlan, OperationsView, Plan, Team } from "./operationsTypes";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import styles from "../CampaignManagement.module.css";
@@ -24,7 +25,7 @@ export default function OperationsTeams({ plan, view, edit }: {
           {quantity("Nhân sự nội bộ dự kiến", team.staffNeeded, (staffNeeded) => update({ staffNeeded }))}
           {quantity("Tình nguyện viên dự kiến", team.volunteersNeeded, (volunteersNeeded) => update({ volunteersNeeded }))}
         </div>
-        <Checklist label="Nhân sự nội bộ hỗ trợ" options={view.members.filter((m) => m.userId !== team.leadUserId)
+        <PeoplePicker label="Nhân sự nội bộ hỗ trợ" options={view.members.filter((m) => m.userId !== team.leadUserId)
           .map(({ userId, fullName }) => ({ id: userId, name: fullName }))}
           values={team.staffUserIds.filter((id) => id !== team.leadUserId)} change={(staffUserIds) => update({ staffUserIds })} />
         <p>Đã bố trí {new Set([team.leadUserId, ...team.staffUserIds].filter(Boolean)).size}/{team.staffNeeded} nhân sự nội bộ · {team.volunteersNeeded} tình nguyện viên dự kiến</p>

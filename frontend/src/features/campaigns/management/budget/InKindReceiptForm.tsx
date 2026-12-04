@@ -19,8 +19,9 @@ const appointmentStatuses: Record<string, string> = {
 
 type ReceiptLine = { id: number; budgetItemId: string; quantity: string; pledgeId: string };
 
-export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false }: {
+export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false, selectedAppointment }: {
   campaignId: string; targets: Target[]; onReceived: () => void; allowReversal?: boolean; readOnly?: boolean;
+  selectedAppointment?: { id: string };
 }) {
   const { locale } = useLocale();
   const [point, setPoint] = useState<InKindPoint>();
@@ -31,6 +32,8 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState("");
   const lookupRequest = useRef<AbortController>(undefined);
+  const formSection = useRef<HTMLElement>(null);
+  const lookupInput = useRef<HTMLInputElement>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -53,7 +56,15 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
     };
   }, [endpoint]);
 
-  const lookup = useCallback(async (value: string) => {
+  const addAppointmentLine = useCallback((row: Appointment) => {
+    const line = { id: nextLine.current++, budgetItemId: row.budgetItemId, quantity: "", pledgeId: row.id };
+    setLines((current) => {
+      if (current.length >= 100 || current.some((item) => item.pledgeId === row.id)) return current;
+      return current.length === 1 && !current[0].budgetItemId && !current[0].quantity ? [line] : [...current, line];
+    });
+  }, []);
+
+  const lookup = useCallback(async (value: string, attach = false) => {
     lookupRequest.current?.abort();
     setLookupError("");
     setAppointment(undefined);
@@ -68,13 +79,24 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
     setLookingUp(true);
     try {
       const row = await api<Appointment>(endpoint + "/appointments/" + id, { signal: controller.signal });
-      if (!controller.signal.aborted) setAppointment(row);
+      if (controller.signal.aborted) return;
+      setAppointment(row);
+      if (attach && row.status === "APPROVED" && row.quantity > row.receivedQuantity &&
+          (!row.expiresAt || Date.parse(row.expiresAt) > Date.now())) addAppointmentLine(row);
     } catch (reason) {
       if (!controller.signal.aborted) setLookupError((reason as Error).message);
     } finally {
       if (!controller.signal.aborted) setLookingUp(false);
     }
-  }, [endpoint]);
+  }, [endpoint, addAppointmentLine]);
+
+  useEffect(() => {
+    if (!selectedAppointment || readOnly) return;
+    setCode(selectedAppointment.id);
+    void lookup(selectedAppointment.id, true);
+    formSection.current?.scrollIntoView({ block: "start" });
+    lookupInput.current?.focus({ preventScroll: true });
+  }, [selectedAppointment, readOnly, lookup]);
 
   const onScan = useCallback((value: string) => {
     setScanning(false);
@@ -95,9 +117,7 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
 
   function addAppointment() {
     if (!appointment || !receivable || linked || lines.length >= 100) return;
-    const line = { id: nextLine.current++, budgetItemId: appointment.budgetItemId, quantity: "", pledgeId: appointment.id };
-    setLines((current) => current.length === 1 && !current[0].budgetItemId && !current[0].quantity
-      ? [line] : [...current, line]);
+    addAppointmentLine(appointment);
   }
 
   function update(id: number, field: "budgetItemId" | "quantity", value: string) {
@@ -146,7 +166,7 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
     finally { setBusy(false); }
   }
 
-  return <section className={css.receiptSurface} aria-labelledby="receipt-heading">
+  return <section ref={formSection} className={css.receiptSurface} aria-labelledby="receipt-heading">
     <header className={css.receiptHeading}>
       <div><h4 id="receipt-heading">{readOnly ? "Phiếu tiếp nhận hiện vật" : "Ghi nhận hiện vật theo lô"}</h4>{point && <p>{point.address}</p>}</div>
       {!readOnly && <StatusPill tone="info">{lines.length} dòng đang nhập</StatusPill>}
@@ -154,7 +174,7 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!readOnly && <><form className={css.filters} onSubmit={(event) => { event.preventDefault(); void lookup(code); }}>
-      <label>Mã lịch giao<input value={code} maxLength={36} onChange={(event) => {
+      <label>Mã lịch giao<input ref={lookupInput} value={code} maxLength={36} onChange={(event) => {
         lookupRequest.current?.abort();
         setLookingUp(false); setAppointment(undefined); setLookupError(""); setCode(event.target.value);
       }} /></label>

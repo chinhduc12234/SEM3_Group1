@@ -200,7 +200,7 @@ function TeamActivity({ work, team, campaignId, busy, started, send, reload, exp
       </>}
         {canEdit && <button type="button" className="secondary" disabled={busy || uploading} aria-expanded={panel === "RESCHEDULE"}
           onClick={() => setPanel(panel === "RESCHEDULE" ? undefined : "RESCHEDULE")}>{t("Đề xuất đổi lịch")}</button>}
-        {canEdit && <button type="button" className="secondary" disabled={busy || uploading} aria-expanded={panel === "EXCEPTION"}
+        {canEdit && <button type="button" className="secondary" data-variant="danger" disabled={busy || uploading} aria-expanded={panel === "EXCEPTION"}
           onClick={() => setPanel(panel === "EXCEPTION" ? undefined : "EXCEPTION")}>{t("Đề xuất hủy phần việc")}</button>}
       </div>
       <button type="button" className="quiet" aria-expanded={expenses} onClick={() => setExpenses(!expenses)}>{t("Chi phí phát sinh")}</button>

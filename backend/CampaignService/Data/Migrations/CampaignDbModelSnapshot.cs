@@ -421,6 +421,132 @@ namespace CampaignService.Data.Migrations
                             Code = "OTHER",
                             IsActive = true,
                             Name = "Khác"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "PIECE",
+                            IsActive = true,
+                            Name = "cái"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "SET",
+                            IsActive = true,
+                            Name = "bộ"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "PORTION",
+                            IsActive = true,
+                            Name = "suất"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "BOX",
+                            IsActive = true,
+                            Name = "hộp"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "BAG",
+                            IsActive = true,
+                            Name = "túi"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "PACK",
+                            IsActive = true,
+                            Name = "gói"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "KILOGRAM",
+                            IsActive = true,
+                            Name = "kg"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "LITRE",
+                            IsActive = true,
+                            Name = "lít"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "PERSON",
+                            IsActive = true,
+                            Name = "người"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "TRIP",
+                            IsActive = true,
+                            Name = "chuyến"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "DAY",
+                            IsActive = true,
+                            Name = "ngày"
+                        },
+                        new
+                        {
+                            Kind = "measurement-units",
+                            Code = "HOUR",
+                            IsActive = true,
+                            Name = "giờ"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "ORGANIZATION",
+                            IsActive = true,
+                            Name = "Ngân sách tổ chức"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "SPONSOR",
+                            IsActive = true,
+                            Name = "Nhà tài trợ"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "PARTNER",
+                            IsActive = true,
+                            Name = "Đơn vị đồng hành"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "GRANT",
+                            IsActive = true,
+                            Name = "Khoản tài trợ theo chương trình"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "PARENT",
+                            IsActive = true,
+                            Name = "Phân bổ từ chiến dịch cha"
+                        },
+                        new
+                        {
+                            Kind = "funding-types",
+                            Code = "OTHER",
+                            IsActive = true,
+                            Name = "Nguồn vốn khác"
                         });
                 });
 

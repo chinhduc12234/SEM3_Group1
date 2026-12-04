@@ -18,7 +18,8 @@ public sealed partial class VolunteerRegistrationService
         return new(campaignId, await repository.CountSubmitted(campaignId, ct), openings.Groups.Select(group =>
             new VolunteerGroupAvailability(group.Id, assigned.GetValueOrDefault(group.Id), confirmed.GetValueOrDefault(group.Id),
                 group.Target, !openings.OperationalWritesClosed && openings.RegistrationOpen &&
-                    HasOpenSpot(group, openings, assigned, now))).ToArray());
+                    HasOpenSpot(group, openings, assigned, now))).ToArray(),
+            await repository.CountConfirmedVolunteers(campaignId, ct));
     }
 
     private static bool HasOpenSpot(CampaignVolunteerOpeningGroup group, CampaignVolunteerOpenings openings,
@@ -27,7 +28,7 @@ public sealed partial class VolunteerRegistrationService
 
     private static bool CanAutoApprove(VolunteerRegistration row, CampaignVolunteerOpeningGroup group) =>
         !group.RequiresReview && group.CategoryId != "SAFETY" &&
-        (row.DateOfBirth is null || group.Date is DateOnly date && row.DateOfBirth.Value.AddYears(18) <= date);
+        row.DateOfBirth is DateOnly birthDate && group.Date is DateOnly date && birthDate.AddYears(18) <= date;
 
     public async Task<VolunteerRegistrationMine[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct) =>
         (await repository.Mine(userId, page, campaignId, ct)).Select(MineView).ToArray();

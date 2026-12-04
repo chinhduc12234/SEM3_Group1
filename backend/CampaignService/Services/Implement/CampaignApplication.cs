@@ -17,7 +17,8 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         ["DRAFT", "NEEDS_REVISION", "PENDING_CONCEPT_APPROVAL", "PENDING_REVIEW", "CONCEPT_APPROVED", "REJECTED"];
     private static readonly JsonSerializerOptions SnapshotJson = new(JsonSerializerDefaults.Web);
     public static CampaignView View(Campaign c, bool history = true) => new(c.Id, c.OrganizationId, c.CreatedBy,
-        c.Title, c.Description, c.CampaignType, c.Cause, c.BeneficiaryDescription, c.GoalAmount, c.VolunteerTarget,
+        c.Title, c.Description, c.CampaignType, c.Cause, c.BeneficiaryDescription, c.GoalAmount,
+        PublishedVolunteerTarget(c.VolunteerTarget, c.Status == "PUBLISHED" ? c.OperationsPlan : null),
         c.StartDate, c.EndDate, c.Location, c.ContactEmail, c.ContactPhone, c.Status, Convert.ToBase64String(c.Version),
         c.CreatedAt, c.SubmittedAt, c.PublishedAt,
         c.Media.Where(m => m.Kind != ActivityReportKind && (history || m.Kind is "COVER" or "GALLERY" ||
@@ -28,7 +29,27 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         history ? c.Assignments.Where(a => a.RevokedAt == null).Select(a =>
             new CampaignAssignmentView(a.UserId, a.FullName, a.Role, a.IsPrimary)).ToArray() : [],
         history ? c.OperationsConfirmedAt : null, history ? c.BudgetConfirmedAt : null, history && c.BudgetNeedsReview,
-        history ? FinalSubmission(c)?.Id : null, ReadPublicPlan(c), PublicOutcome(c));
+        history ? FinalSubmission(c)?.Id : null, ReadPublicPlan(c), PublicOutcome(c), history ? ManagementStage(c) : null);
+
+    private static string ManagementStage(Campaign campaign) => campaign.Status switch
+    {
+        "PENDING_REVIEW" => "PENDING_CONCEPT_APPROVAL",
+        "PUBLISHED" when campaign.StartedAt.HasValue => ExecutionStatus(campaign) switch
+        {
+            "CLOSED" => "CLOSED",
+            "PENDING_REVIEW" => "CLOSEOUT_REVIEW",
+            "SUMMARIZING" => "SUMMARIZING",
+            _ when campaign.Reviews.Any(row => row.Action == OperationalCompletionAudit) => "SUMMARIZING",
+            _ => "RUNNING"
+        },
+        "PUBLISHED" when campaign.ConceptDetails is not null => "RECRUITING",
+        _ => campaign.Status
+    };
+
+    private static int PublishedVolunteerTarget(int savedTarget, string? operations)
+        => operations is null ? savedTarget
+            : JsonSerializer.Deserialize<OperationsPlan>(operations, SnapshotJson)?.VolunteerGroups?.Sum(group => group.VolunteerCount)
+                ?? savedTarget;
     public static void Match(Campaign c, string version)
     {
         if (string.IsNullOrEmpty(version) || Convert.ToBase64String(c.Version) != version) throw new ApiException(409, "Chiến dịch đã thay đổi. Vui lòng tải lại.");
@@ -196,7 +217,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         LegacyDetails = c.ConceptDetails is null ? c.AdditionalDetails : null,
         Media = c.Media.Select(m => new { m.Id, m.Kind, m.FileName, m.ContentType })
     }, SnapshotJson);
-    public async Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null)
+    public async Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null, string? stage = null)
     {
         var query = repository.Query.AsNoTracking();
         Guid? membershipId = null;
@@ -225,16 +246,41 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
                 ? query.Where(x => x.Title.Contains(search) || x.Description.Contains(search) || x.Location.Contains(search))
                 : query.Where(x => x.Title.Contains(search));
         if (!string.IsNullOrWhiteSpace(cause)) query = query.Where(x => x.Cause == cause);
-        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100); var count = await query.CountAsync(ct);
-        var rows = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(x => new { x.Id, x.OrganizationId, x.Title, x.Description, x.CampaignType, x.Cause, x.GoalAmount, x.VolunteerTarget, x.StartDate, x.EndDate, x.Location, x.Status,
-                createdBy = org.HasValue ? (Guid?)x.CreatedBy : null,
-                operationsConfirmedAt = org.HasValue ? x.OperationsConfirmedAt : null,
-                budgetConfirmedAt = org.HasValue ? x.BudgetConfirmedAt : null,
-                budgetNeedsReview = org.HasValue && x.BudgetNeedsReview,
-                legacyPublished = org.HasValue && x.Status == "PUBLISHED" && x.ConceptDetails == null,
-                isAssigned = actor.HasValue && x.Assignments.Any(a => a.UserId == actor && a.MembershipId == membershipId && a.RevokedAt == null && roles.Contains(a.Role)),
-                coverMediaId = x.Media.Where(m => m.Kind == "COVER").Select(m => (Guid?)m.Id).FirstOrDefault() }).ToListAsync(ct);
+        var staged = query.Select(x => new
+        {
+            Campaign = x,
+            Closeout = x.Reviews.Where(r => r.Action == CloseoutApproved || r.Action == CloseoutSubmitted ||
+                r.Action == CloseoutBegan || r.Action == CloseoutReturned)
+                .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Select(r => r.Action).FirstOrDefault()
+        }).Select(row => new
+        {
+            row.Campaign,
+            Stage = !org.HasValue ? null
+                : row.Campaign.Status == "PENDING_REVIEW" ? "PENDING_CONCEPT_APPROVAL"
+                : row.Campaign.Status != "PUBLISHED" ? row.Campaign.Status
+                : row.Campaign.StartedAt == null ? (row.Campaign.ConceptDetails == null ? "PUBLISHED" : "RECRUITING")
+                : row.Closeout == CloseoutApproved ? "CLOSED"
+                : row.Closeout == CloseoutSubmitted ? "CLOSEOUT_REVIEW"
+                : row.Closeout == CloseoutBegan || row.Closeout == CloseoutReturned ||
+                    row.Campaign.Reviews.Any(r => r.Action == OperationalCompletionAudit) ? "SUMMARIZING"
+                : "RUNNING"
+        });
+        if (org.HasValue && !string.IsNullOrWhiteSpace(stage)) staged = staged.Where(row => row.Stage == stage);
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100); var count = await staged.CountAsync(ct);
+        var rows = await staged.OrderByDescending(row => row.Campaign.CreatedAt).ThenBy(row => row.Campaign.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(row => new { x = row.Campaign, row.Stage })
+            .Select(row => new { row.x.Id, row.x.OrganizationId, row.x.Title, row.x.Description, row.x.CampaignType, row.x.Cause,
+                row.x.GoalAmount, volunteerTarget = PublishedVolunteerTarget(row.x.VolunteerTarget,
+                    row.x.Status == "PUBLISHED" ? row.x.OperationsPlan : null),
+                row.x.StartDate, row.x.EndDate, row.x.Location, row.x.Status, managementStage = row.Stage,
+                createdBy = org.HasValue ? (Guid?)row.x.CreatedBy : null,
+                operationsConfirmedAt = org.HasValue ? row.x.OperationsConfirmedAt : null,
+                budgetConfirmedAt = org.HasValue ? row.x.BudgetConfirmedAt : null,
+                budgetNeedsReview = org.HasValue && row.x.BudgetNeedsReview,
+                legacyPublished = org.HasValue && row.x.Status == "PUBLISHED" && row.x.ConceptDetails == null,
+                isAssigned = actor.HasValue && row.x.Assignments.Any(a => a.UserId == actor && a.MembershipId == membershipId && a.RevokedAt == null && roles.Contains(a.Role)),
+                coverMediaId = row.x.Media.Where(m => m.Kind == "COVER").Select(m => (Guid?)m.Id).FirstOrDefault() }).ToListAsync(ct);
         return new { items = rows, totalCount = count, page, pageSize };
     }
     public async Task<CampaignView> Detail(Guid id, Guid? actor, bool management, CancellationToken ct)

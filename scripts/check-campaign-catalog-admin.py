@@ -24,7 +24,7 @@ def main():
     root = "/api/campaigns/catalogs/"
     created = []
     try:
-        for kind in ("causes", "volunteer-groups", "budget-categories"):
+        for kind in ("causes", "volunteer-groups", "budget-categories", "measurement-units", "funding-types"):
             path = root + kind + "/entries"
             request("GET", path, expected=401)
             request("GET", path, manager["token"], expected=403)

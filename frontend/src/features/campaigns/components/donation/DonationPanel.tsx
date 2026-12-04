@@ -12,8 +12,8 @@ import { DonationSteps, MoneyGiftForm, MoneyReceipt, SandboxPayment } from "./Do
 import type { Donation, DonationSummary, OtpChallenge } from "./donationTypes";
 
 
-export default function DonationPanel({ campaign, resumeId, onVolunteer }: {
-  campaign: Campaign; resumeId?: string; onVolunteer: () => void;
+export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgressChanged }: {
+  campaign: Campaign; resumeId?: string; onVolunteer: () => void; onProgressChanged?: () => void;
 }) {
   const { user, loading } = useAuth();
   const targets = campaign.publicPlan?.fundingTargets;
@@ -148,6 +148,7 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer }: {
       setOtp("");
       setPayerAccountNumber("");
       refreshProgress();
+      onProgressChanged?.();
       window.dispatchEvent(new Event("giveaid-notifications-changed"));
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }

@@ -99,6 +99,7 @@ public sealed partial class CampaignApplication
             throw new ApiException(409, "Cần duyệt kế hoạch cuối trước khi công bố.");
         var snapshot = JsonSerializer.Deserialize<FinalSnapshot>(submission.SubmittedSnapshot, SnapshotJson)!;
         campaign.GoalAmount = Totals(snapshot.Budget).FundraisingGoal;
+        campaign.VolunteerTarget = snapshot.Operations.VolunteerGroups?.Sum(group => group.VolunteerCount) ?? 0;
         campaign.Status = "PUBLISHED";
         campaign.PublishedAt = campaign.UpdatedAt = DateTimeOffset.UtcNow;
         Audit(campaign, actor, "PUBLISH", snapshot: submission.Id.ToString());

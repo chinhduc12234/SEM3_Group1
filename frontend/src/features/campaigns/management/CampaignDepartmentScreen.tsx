@@ -21,6 +21,7 @@ import ops from "./operations/OperationsDashboard.module.css";
 import { WorkspaceEmpty, WorkspaceLoading } from "@/features/organizations/workspace/components/WorkspaceUI";
 import { ManagementAction, ManagementHeader } from "./components/ManagementFlow";
 import flow from "./components/ManagementFlow.module.css";
+import CampaignStage, { campaignStageLabels } from "./components/CampaignStage";
 
 const departments = {
   operations: { role: "VOLUNTEER_COORDINATOR", title: "Lịch và phân công", roleLabel: "Quản lý vận hành", list: "Danh sách vận hành" },
@@ -55,7 +56,7 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
       api<Campaign>(`/api/campaigns/${encodeURIComponent(campaignId)}/manage`, { signal }).then((result) => {
         if (signal.aborted) return;
         if (result.organizationId !== id) throw new Error("Hồ sơ không thuộc tổ chức này.");
-        const canOpenRecord = result.status === "PLANNING" ||
+        const canOpenRecord = ["PLANNING", "PENDING_FINAL_REVIEW", "FINAL_APPROVED", "FINAL_REJECTED"].includes(result.status) ||
           (result.status === "PUBLISHED" && !!result.finalSubmissionId);
         if (!canOpenRecord || !result.assignments.some((assignment) =>
           assignment.userId === actorId && assignment.role === department.role))
@@ -64,7 +65,8 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
       }).catch((e: Error) => { if (!signal.aborted) setError(e.message); });
     } else {
       setList(undefined);
-      const query = new URLSearchParams({ status, assignedRole: department.role, page: String(page), pageSize: "10" });
+      const query = new URLSearchParams({ assignedRole: department.role, page: String(page), pageSize: "10" });
+      query.set(status === "PUBLISHED" ? "status" : "stage", status);
       api<PageResult<CampaignRow>>(`/api/campaigns/organization/${id}?${query}`, { signal }).then((result) => {
         if (!signal.aborted) setList(result);
       }).catch((e: Error) => { if (!signal.aborted) setError(e.message); });
@@ -84,13 +86,20 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
       : "Lập dự toán, xác nhận nguồn vốn và thiết lập phương thức tiếp nhận."
     : isVolunteerWorkspace ? "Chọn nhóm để xem thành viên hoặc mở hồ sơ cần duyệt."
       : "Xem hoạt động theo ngày hoặc mở hồ sơ tình nguyện để kiểm tra từng nhóm.";
-  const nextLabel = budget ? status === "PLANNING" ? "Lập dự toán" : "Xem và ghi chi thực tế"
-    : isVolunteerWorkspace ? status === "PLANNING" ? "Cấu hình nhóm tình nguyện" : "Quản lý tình nguyện viên"
-      : status === "PLANNING" ? "Lập lịch và phân công" : "Xem lịch, đội và nhóm";
+  function nextLabel(row: CampaignRow) {
+    if (row.managementStage === "CLOSED" || row.managementStage === "CLOSEOUT_REVIEW")
+      return budget ? "Xem ngân sách đã chốt" : "Xem hồ sơ";
+    if (row.status === "PLANNING")
+      return budget ? "Lập dự toán" : isVolunteerWorkspace ? "Cấu hình nhóm tình nguyện" : "Lập lịch và phân công";
+    if (row.status !== "PUBLISHED") return "Xem hồ sơ";
+    if (budget) return row.managementStage === "RECRUITING" ? "Theo dõi quyên góp" : "Xem và ghi chi thực tế";
+    return isVolunteerWorkspace ? "Quản lý tình nguyện viên" : "Xem lịch, đội và nhóm";
+  }
 
   return <LocalizedTree>
     <div className={budget ? finance.dashboard : ops.dashboard}>
-      <ManagementHeader title={title} description={description} context={campaign && campaignTypes[campaign.campaignType]}
+      <ManagementHeader title={title} description={description} context={campaign && <>
+        <span>{campaignTypes[campaign.campaignType]}</span><CampaignStage {...campaign} /></>}
         back={campaignId ? { href: isVolunteerWorkspace ? workspacePath : `${root}/work`,
           label: isVolunteerWorkspace ? department.list : "Việc của tôi" } : undefined}>
         {published && workspace === "operations" && <ManagementAction href={`${root}/volunteers/${campaign.id}`}>Mở danh sách tình nguyện</ManagementAction>}
@@ -109,8 +118,9 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
               {list && <p role="status">{list.totalCount} hồ sơ</p>}</div>
             <label>Trạng thái hồ sơ
               <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-                <option value="PUBLISHED">Đã công bố</option>
-                <option value="PLANNING">Đang lập kế hoạch</option>
+                <option value="PUBLISHED">Tất cả chương trình công khai</option>
+                {["PLANNING", "PENDING_FINAL_REVIEW", "FINAL_APPROVED", "RECRUITING", "RUNNING", "SUMMARIZING", "CLOSEOUT_REVIEW", "CLOSED"]
+                  .map((stage) => <option value={stage} key={stage}>{campaignStageLabels[stage]}</option>)}
               </select>
             </label>
           </header>
@@ -122,9 +132,10 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
             <tbody role="rowgroup">{list.items.map((row) => <tr role="row" key={row.id}>
               <th scope="row" role="rowheader">{row.title}<p className={flow.rowMeta}>{campaignTypes[row.campaignType]}</p></th>
               <td role="cell">{row.startDate && row.endDate ? `${formatCampaignDate(row.startDate)} – ${formatCampaignDate(row.endDate)}` : "—"}</td>
-              <td role="cell">{budget ? <BudgetStatus confirmedAt={row.budgetConfirmedAt} needsReview={row.budgetNeedsReview} />
-                : <OperationsStatusBadge confirmedAt={row.operationsConfirmedAt} />}</td>
-              <td role="cell"><ManagementAction href={`${workspacePath}/${row.id}`}>{nextLabel}</ManagementAction></td>
+              <td role="cell"><CampaignStage {...row} />
+                {row.status === "PLANNING" && (budget ? <BudgetStatus confirmedAt={row.budgetConfirmedAt} needsReview={row.budgetNeedsReview} />
+                  : <OperationsStatusBadge confirmedAt={row.operationsConfirmedAt} />)}</td>
+              <td role="cell"><ManagementAction href={`${workspacePath}/${row.id}`}>{nextLabel(row)}</ManagementAction></td>
             </tr>)}</tbody>
           </table>}
           {list && list.totalCount > list.pageSize && <div className={ops.actions}>

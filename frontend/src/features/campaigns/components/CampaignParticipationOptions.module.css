@@ -108,15 +108,16 @@
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 1rem;
+  scrollbar-gutter: stable;
 }
 
 .scrollArea > div > section { border: 0; border-radius: 0; }
 
 .dialog::backdrop {
   background: rgb(18 42 32 / 67%);
-  backdrop-filter: blur(3px);
 }
 
+:global(html):has(.participation) { scrollbar-gutter: stable; }
 :global(html):has(.dialog[open]) { overflow: hidden; }
 
 .closeBar {

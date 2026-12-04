@@ -55,7 +55,7 @@ export default function CampaignBudgetSummary({ campaignId, view, plan, totals }
     <section className={styles.reviewBlock}>
       <h3>Nguồn vốn</h3>
       {plan.funding.length ? <ul>{plan.funding.map((source) => <li key={source.id}>
-        <strong>{source.name || "Nguồn vốn chưa có tên"}</strong> · {formatBudgetAmount(source.amount)} · {source.confirmed ? "Đã xác nhận" : "Dự kiến"}
+        <strong>{source.name || "Nguồn vốn chưa có tên"}</strong>{source.sourceTypeName && <> · {source.sourceTypeName}</>} · {formatBudgetAmount(source.amount)} · {source.confirmed ? "Đã xác nhận" : "Dự kiến"}
         {source.notes && <p>{source.notes}</p>}
       </li>)}</ul> : <p className="muted">Chưa có nguồn vốn.</p>}
       {plan.rationale && <p><strong>Giải trình ngân sách</strong><br />{plan.rationale}</p>}

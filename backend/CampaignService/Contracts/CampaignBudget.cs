@@ -4,14 +4,15 @@ namespace CampaignService.Contracts;
 
 public sealed record BudgetExpense(Guid Id, string Name, string Category, int Quantity, string Unit, int Days,
     decimal UnitPrice, Guid? ActivityId, string Notes, [MaxLength(2000)] string? PriceBasis = null,
-    decimal? ActualAmount = null, [MaxLength(500)] string? ActualNote = null);
+    decimal? ActualAmount = null, [MaxLength(500)] string? ActualNote = null, [MaxLength(40)] string? UnitCode = null);
 public sealed record SaveActualExpenseRequest([Required] string Version, decimal? ActualAmount, [MaxLength(500)] string? Note = null);
 public sealed record RecordUnplannedExpense([Required] string Version, Guid RequestId,
     [Required, StringLength(200)] string Name, [Required, MaxLength(40)] string Category, decimal Amount,
     Guid? ActivityId, [Required, StringLength(500, MinimumLength = 5)] string Reason);
 public sealed record UnplannedExpense(Guid Id, string Name, string Category, decimal Amount, Guid? ActivityId,
     string Reason, DateTimeOffset RecordedAt, Guid RecordedBy);
-public sealed record BudgetFunding(Guid Id, string Name, decimal Amount, bool Confirmed, string Notes);
+public sealed record BudgetFunding(Guid Id, string Name, decimal Amount, bool Confirmed, string Notes,
+    [MaxLength(40)] string? SourceTypeCode = null, string? SourceTypeName = null);
 public sealed record BudgetFundraising(DateOnly? OpensOn, DateOnly? ClosesOn, string Purpose, string[] Categories,
     bool AllowOverGoal, string ShortfallPolicy, string PublicExplanation);
 public sealed record BudgetPlan(BudgetExpense[] Expenses, BudgetFunding[] Funding, decimal MinimumAmount,
@@ -30,4 +31,5 @@ public sealed record BudgetActivity(Guid Id, string Title, DateOnly? Date, int S
 public sealed record BudgetTotals(decimal Estimated, decimal ConfirmedFunding, decimal ExpectedFunding, decimal FundraisingGoal);
 public sealed record BudgetView(string Version, BudgetPlan? Plan, BudgetTotals? Totals, DateTimeOffset? ConfirmedAt,
     string? ConfirmedByName, bool NeedsReview, bool CanEdit, BudgetCategory[] Categories, BudgetActivity[] Activities, bool OperationsConfirmed,
-    bool CanRecordActuals, bool CanRecordUnplanned, UnplannedExpense[] UnplannedExpenses, bool CanViewDonations);
+    bool CanRecordActuals, bool CanRecordUnplanned, UnplannedExpense[] UnplannedExpenses, bool CanViewDonations,
+    BudgetCategory[] Units, BudgetCategory[] FundingTypes);

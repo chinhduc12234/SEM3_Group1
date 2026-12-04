@@ -67,7 +67,7 @@ public sealed record VolunteerGroupManagementItem(Guid Id, string Name, string C
 public sealed record VolunteerGroupMember(Guid RegistrationId, string FullName, string Email, string PhoneNumber,
     DateTimeOffset AssignedAt, Guid AssignedBy, DateTimeOffset? ConfirmBy = null, DateTimeOffset? ConfirmedAt = null);
 
-public sealed record VolunteerAvailability(Guid CampaignId, int SubmittedCount, VolunteerGroupAvailability[] Groups);
+public sealed record VolunteerAvailability(Guid CampaignId, int SubmittedCount, VolunteerGroupAvailability[] Groups, int ConfirmedVolunteerCount);
 public sealed record VolunteerGroupAvailability(Guid GroupId, int Assigned, int Confirmed, int Target, bool CanRegister);
 public sealed record VolunteerRegistrationMine(Guid Id, Guid CampaignId, string Status, string? Note,
     DateTimeOffset SubmittedAt, VolunteerOfferView[] Offers, VolunteerRegistrationProfile? Profile = null);

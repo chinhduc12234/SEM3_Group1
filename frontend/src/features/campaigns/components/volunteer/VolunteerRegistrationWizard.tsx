@@ -49,14 +49,15 @@ function ReviewFields({ fields }: { fields: [string, string][] }) {
   </dl>;
 }
 
-export default function VolunteerRegistrationWizard({ campaign, active, onDonate }: {
-  campaign: Campaign; active: boolean; onDonate: () => void;
+export default function VolunteerRegistrationWizard({ campaign, active, onDonate, onProgressChanged }: {
+  campaign: Campaign; active: boolean; onDonate: () => void; onProgressChanged?: () => void;
 }) {
   const { user, login } = useAuth();
   const [step, setStep] = useState<1 | 2>(1);
   const [openings, setOpenings] = useState<Openings>();
   const [availability, setAvailability] = useState<Availability>();
   const [form, setForm] = useState(emptyForm);
+  const [availableDates, setAvailableDates] = useState<string[] | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -66,6 +67,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
   const [busy, setBusy] = useState(false);
   const [submission, setSubmission] = useState<"sent" | "existing">();
   const [submittedId, setSubmittedId] = useState<string>();
+  const [submittedStatus, setSubmittedStatus] = useState<string>();
   const alreadySubmitted = submission === "existing";
   const [agreed, setAgreed] = useState(false);
   const [showExtras, setShowExtras] = useState(false);
@@ -130,11 +132,12 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
   }
 
   async function submitApplication(account: Account) {
-    return api<{ id: string }>("/api/volunteers/registrations", {
+    return api<{ id: string; status: string }>("/api/volunteers/registrations", {
       method: "POST",
       body: JSON.stringify({
         campaignId: campaign.id,
         autoAssign: true,
+        availableDates: availableDates ?? undefined,
         fullName: account.fullName,
         email: account.email,
         phoneNumber: form.phoneNumber,
@@ -179,7 +182,9 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
       try {
         const result = await submitApplication(account);
         setSubmittedId(result.id);
+        setSubmittedStatus(result.status);
         setSubmission("sent");
+        onProgressChanged?.();
       } catch (failure) {
         if (!(failure instanceof ApiError) || failure.status !== 409 ||
           failure.message !== "Bạn đã gửi hồ sơ tình nguyện cho chiến dịch này.") throw failure;
@@ -240,8 +245,10 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
       ) : submission === "sent" ? (
         <div className={styles.success} role="status">
           <span className={styles.successMark} aria-hidden="true">✓</span>
-          <div><h3>Xem hồ sơ và lịch của nhóm</h3>
-            <p>Khi hồ sơ được duyệt, lịch hoạt động của nhóm sẽ hiện trong hồ sơ.</p></div>
+          <div><h3>{submittedStatus === "APPROVED" ? "Đã duyệt và xếp nhóm" :
+            submittedStatus === "WAITLISTED" ? "Đã vào danh sách chờ" : "Chờ điều phối viên xem xét"}</h3>
+            <p>{submittedStatus === "APPROVED" ? "Mở hồ sơ để xem nhóm và lịch hoạt động." :
+              "Khi hồ sơ được duyệt, lịch hoạt động của nhóm sẽ hiện trong hồ sơ."}</p></div>
           <div className={styles.actions}>
             <Link href={profileHref} className={styles.primaryButton}>Xem hồ sơ đã gửi</Link>
             <button type="button" className={styles.secondaryButton} onClick={onDonate}>Ủng hộ chiến dịch</button>
@@ -305,6 +312,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                 showPhoneIssue(invalidPhone);
                 return;
               }
+              if (availableDates?.length === 0) return;
               changeStep(2);
             }}>
               <div className={styles.formBody}>
@@ -317,7 +325,8 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                     <label>Email<input required type="email" maxLength={320} autoComplete="email"
                       value={form.email} readOnly={!!user} onChange={(event) => update("email", event.target.value)} /></label>
                     <label>Ngày sinh<input type="date" autoComplete="bday" value={form.dateOfBirth}
-                      onChange={(event) => update("dateOfBirth", event.target.value)} /></label>
+                      aria-describedby="volunteer-birth-help" onChange={(event) => update("dateOfBirth", event.target.value)} />
+                      <small id="volunteer-birth-help">Cần ngày sinh để xét tự động. Hồ sơ thiếu ngày sinh sẽ được duyệt thủ công.</small></label>
                     <div className={styles.phoneField}>
                       <label>{phoneFields.phoneNumber.label}<input id={phoneFields.phoneNumber.id} required type="tel" maxLength={30}
                         autoComplete="tel" placeholder="0912 345 678" value={form.phoneNumber}
@@ -332,7 +341,23 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
                 {openings && openings.groups.length > 0 && (
                   <section className={styles.formSection} aria-labelledby="volunteer-groups-title">
                     <h3 id="volunteer-groups-title">Nhóm tình nguyện</h3>
-                    <p className={styles.hint}>Khi một nhóm đủ chỗ, hệ thống chuyển sang nhóm tiếp theo.</p>
+                    <p className={styles.hint}>Hệ thống xếp vào nhóm phù hợp còn chỗ nếu đủ điều kiện. Hồ sơ cần xác minh sẽ chuyển cho điều phối viên.</p>
+                    {openings.days.filter((day) => day.date).length > 1 && <fieldset>
+                      <legend>Ngày có thể tham gia</legend>
+                      <label><input type="checkbox" checked={availableDates === null} onChange={(event) =>
+                        setAvailableDates(event.target.checked ? null : openings.days.flatMap((day) => day.date ? [day.date] : []))
+                      } /> Có thể tham gia tất cả ngày</label>
+                      {availableDates && openings.days.map((day) => day.date && <label key={day.id}>
+                        <input type="checkbox" checked={availableDates.includes(day.date)}
+                          onChange={(event) => {
+                            const date = day.date!;
+                            const checked = event.target.checked;
+                            setAvailableDates((current) => checked ? [...(current ?? []), date] :
+                              (current ?? []).filter((value) => value !== date));
+                          }} /> {formatCampaignDate(day.date)} · {day.title}
+                      </label>)}
+                      {availableDates?.length === 0 && <p role="alert">Chọn ít nhất một ngày có thể tham gia.</p>}
+                    </fieldset>}
                     {availability && (
                       <div className={styles.recruitmentInfo}>
                         <p><strong>{availability.submittedCount}</strong> người đã nộp hồ sơ</p>

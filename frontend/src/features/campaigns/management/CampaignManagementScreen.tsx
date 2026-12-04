@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
-import { ProcessSteps, StatusPill } from "@/shared/ui/StatusVisuals";
+import { ProcessSteps } from "@/shared/ui/StatusVisuals";
 import { useCampaignManagement } from "./hooks/useCampaignManagement";
 import CampaignList from "./components/CampaignList";
 import OwnerReviewPanel from "./review/OwnerReviewPanel";
@@ -18,7 +18,8 @@ import CampaignAssignmentPanel from "./components/CampaignAssignmentPanel";
 import CampaignOperationsOverview from "./operations/CampaignOperationsOverview";
 import CampaignExtraDayApprovals from "./review/CampaignExtraDayApprovals";
 import CampaignBudgetOverview from "./budget/CampaignBudgetOverview";
-import { assignmentRoles, campaignStatuses, campaignTypes, type AssignmentRole } from "../types/campaigns";
+import { assignmentRoles, campaignTypes, type AssignmentRole } from "../types/campaigns";
+import CampaignStage from "./components/CampaignStage";
 import { ManagementAction, ManagementHeader } from "./components/ManagementFlow";
 import { managementNextAction } from "./managementNextAction";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -102,7 +103,7 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
   const detail = selected ? `${campaignsPath}/${selected.id}` : "";
   const next = selected && managementNextAction(selected.status, {
     owner, manager, assigned: canSubmitFinal, own: !!actorId && selected.createdBy === actorId,
-  }, !selected.finalSubmissionId);
+  }, !selected.finalSubmissionId, selected.managementStage);
   if (!canOpenPage)
     return (
       <LocalizedTree>
@@ -127,9 +128,7 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
               back={workflowPage ? { href: detail, label: "Hồ sơ chiến dịch" } : { href: backHref, label: backLabel }}
               context={<>
               <span>{campaignTypes[selected.campaignType]}</span>
-              <StatusPill tone={selected.status === "PUBLISHED" ? "positive" : selected.status.includes("REJECTED") ? "danger" : "info"}>
-                {campaignStatuses[selected.status] ?? selected.status}
-              </StatusPill>
+              <CampaignStage {...selected} />
               </>}>
               {detailPage && next && <ManagementAction href={detail + next.suffix}>{t(next.label)}</ManagementAction>}
               {detailPage && !next && selected.status === "PUBLISHED" && selected.finalSubmissionId &&

@@ -198,3 +198,21 @@
   .activityMarker svg { width: 13px; height: 13px; }
   .activity .actions > button, .form > .actions > button { flex: 1 1 auto; }
 }
+.timelineShell button:global(.primary):not(.step):not(.activityToggle) {
+  background: #176247;
+  color: #fff;
+  border: 1px solid #176247;
+}
+.timelineShell button:global(.primary):not(.step):not(.activityToggle):hover:not(:disabled) { background: #0e4c36; }
+.timelineShell button:global(.secondary):not(.step):not(.activityToggle) {
+  background: #fff;
+  color: #263b4b;
+  border: 1px solid #c7d3de;
+}
+.timelineShell button:global(.secondary):not(.step):not(.activityToggle):hover:not(:disabled) { background: #ecf2f6; }
+.timelineShell button:global(.secondary)[data-variant="danger"]:not(.step):not(.activityToggle) {
+  background: #fff7f5;
+  color: #96362e;
+  border-color: #e2b5af;
+}
+.timelineShell button:global(.secondary)[data-variant="danger"]:hover:not(:disabled) { background: #fceae6; }

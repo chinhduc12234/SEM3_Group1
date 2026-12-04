@@ -52,7 +52,8 @@ export function GoodsProgress({ targets }: { targets: GoodsTarget[] }) {
         <div className={styles.numbers}>
           <span><b>{quantity(target.receivedQuantity, target.unit)}</b> đã nhận / {quantity(target.targetQuantity, target.unit)}</span>
           {target.reservedQuantity > 0 && <span>{quantity(target.reservedQuantity, target.unit)} chờ giao</span>}
-          {unreserved > 0 && !target.isComplete && <span>Còn hẹn được {quantity(unreserved, target.unit)}</span>}
+            {!target.isComplete && target.remainingQuantity > 0 && <span>Còn thiếu {quantity(target.remainingQuantity, target.unit)}</span>}
+            {unreserved > 0 && !target.isComplete && <span>Còn có thể đặt lịch {quantity(unreserved, target.unit)}</span>}
         </div>
       </article>;
     })}</div>

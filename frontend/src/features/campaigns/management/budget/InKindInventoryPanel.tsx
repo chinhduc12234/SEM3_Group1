@@ -14,8 +14,8 @@ type Handover = { id: string; activityId: string; activityTitle: string; budgetI
 type Inventory = { targets: Target[]; handovers: Handover[]; page: number; totalHandovers: number; canRecord: boolean };
 type Activity = { id: string; title: string; date?: string | null; cancelled?: boolean };
 
-export default function InKindInventoryPanel({ campaignId, activityId, activities = [], refresh = 0 }: {
-  campaignId: string; activityId?: string; activities?: Activity[]; refresh?: number;
+export default function InKindInventoryPanel({ campaignId, activityId, activities = [], refresh = 0, readOnly = false }: {
+  campaignId: string; activityId?: string; activities?: Activity[]; refresh?: number; readOnly?: boolean;
 }) {
   const { locale, t } = useLocale();
   const endpoint = `/api/donations/campaigns/${campaignId}/in-kind`;
@@ -48,7 +48,7 @@ export default function InKindInventoryPanel({ campaignId, activityId, activitie
 
   async function record(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!inventory?.canRecord || !target || !selected || pending || loading) return;
+    if (readOnly || !inventory?.canRecord || !target || !selected || pending || loading) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     const body = { activityId: selected, budgetItemId: target.budgetItemId,
@@ -95,7 +95,7 @@ export default function InKindInventoryPanel({ campaignId, activityId, activitie
     </label>}
     {!activityId && inventory && !selected && !!selectable.length &&
       <p>{t("Chọn hoạt động để xem lịch sử hoặc ghi nhận bàn giao.")}</p>}
-    {inventory?.canRecord && selected && target && (activityId || selectable.some((row) => row.id === selected)) &&
+    {!readOnly && inventory?.canRecord && selected && target && (activityId || selectable.some((row) => row.id === selected)) &&
       <form className={css.filters} onSubmit={record}>
         <label>{t("Hạng mục")}<select value={target.budgetItemId} disabled={pending || loading} onChange={(event) => setTargetId(event.target.value)}>
           {stocked.map((row) => <option key={row.budgetItemId} value={row.budgetItemId}>

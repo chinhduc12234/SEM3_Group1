@@ -2,6 +2,7 @@ import type { Offer } from "./VolunteerActivityData";
 
 export type VolunteerScheduleActivity = {
   id: string; title: string; start: string | null; end: string | null; location: string;
+  description?: string;
   scheduleChanged?: boolean; cancelled?: boolean;
 };
 export type VolunteerSchedulePin = { latitude: number; longitude: number };
