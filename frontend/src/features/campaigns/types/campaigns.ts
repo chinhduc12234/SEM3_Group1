@@ -95,6 +95,7 @@ export type Campaign = {
   budgetNeedsReview: boolean;
   finalSubmissionId: string | null;
   publicPlan?: PublicCampaignPlan | null;
+  managementStage?: string | null;
   publicOutcome?: { summary: string; completedActivities: number; cancelledActivities: number;
     volunteerAttendances: number; actualExpenses: number; closedAt: string } | null;
   media: { id: string; kind: string; fileName: string; contentType: string }[];

@@ -16,7 +16,7 @@ import TeamExpensePanel from "../TeamExpensePanel";
 import { ManagementSections } from "../components/ManagementFlow";
 import flow from "../components/ManagementFlow.module.css";
 import { calculateBudget, emptyBudget, eventScopes, expenseAmount, formatBudgetAmount,
-  type BudgetExpense, type BudgetFunding, type BudgetPlan, type BudgetView } from "./budget";
+  type BudgetCatalogOption, type BudgetExpense, type BudgetFunding, type BudgetPlan, type BudgetView } from "./budget";
 
 const tabs = [
   ["expenses", "Dự toán chi phí", "Thêm khoản cần chi, đơn vị, số lượng và đơn giá."],
@@ -43,6 +43,27 @@ function longField(label: string, value: string, change: (value: string) => void
 function numberField(label: string, value: number, change: (value: number) => void, min = 0, max = 1_000_000_000_000_000) {
   return <label>{label}<input type="number" step={1} min={min} max={max} value={value}
     onChange={(event) => change(Number.isNaN(event.target.valueAsNumber) ? min : event.target.valueAsNumber)} /></label>;
+}
+
+function BudgetReferenceSelect({ label, entries, code, savedName, optional, onChange }: {
+  label: string; entries: BudgetCatalogOption[]; code?: string | null; savedName?: string | null; optional?: boolean;
+  onChange: (entry: BudgetCatalogOption | undefined) => void;
+}) {
+  const { t } = useLocale();
+  const saved = entries.find((entry) => entry.id === code);
+  const legacy = !code && !!savedName;
+  return <label>{t(label)}<select value={legacy ? "__legacy" : code ?? ""} onChange={(event) => {
+    const entry = entries.find((item) => item.id === event.target.value && item.isActive);
+    onChange(entry);
+  }}>
+    <option value="">{t(optional ? "Chưa phân loại" : "Chọn đơn vị tính")}</option>
+    {legacy && <option value="__legacy" disabled>{savedName} {t("(đã lưu trong hồ sơ)")}</option>}
+    {code && !saved && <option value={code} disabled>{savedName ?? code} {t("(đã lưu trong hồ sơ)")}</option>}
+    {entries.filter((entry) => entry.isActive || entry.id === code).map((entry) =>
+      <option key={entry.id} value={entry.id} disabled={!entry.isActive}>
+        {entry.id === code ? savedName ?? entry.name : entry.name}{!entry.isActive && " " + t("(ngừng sử dụng)")}
+      </option>)}
+  </select></label>;
 }
 
 function updateRow<T extends { id: string }>(rows: T[], id: string, patch: Partial<T>) {
@@ -225,7 +246,8 @@ export default function CampaignBudgetPanel({ campaign }: { campaign: Campaign }
                   {!view.categories.some(({ id }) => id === expense.category) && <option value={expense.category}>{expense.category}</option>}
                 </select></label>
                 {numberField("Số lượng", expense.quantity, (quantity) => patch({ quantity }), 1, 100000)}
-                {textField("Đơn vị", expense.unit, (unit) => patch({ unit }), 40)}
+                <BudgetReferenceSelect label="Đơn vị tính" entries={view.units} code={expense.unitCode} savedName={expense.unit}
+                  onChange={(entry) => patch({ unitCode: entry?.id ?? null, unit: entry?.name ?? "" })} />
                 {numberField("Số ngày", expense.days, (days) => patch({ days }), 1, 366)}
                 {numberField("Đơn giá (VND)", expense.unitPrice, (unitPrice) => patch({ unitPrice }))}
                 <label>Hoạt động liên quan<select value={expense.activityId ?? ""} onChange={(event) => patch({ activityId: event.target.value || null })}>
@@ -257,6 +279,9 @@ export default function CampaignBudgetPanel({ campaign }: { campaign: Campaign }
               <BudgetItemHeader title={source.name || `Nguồn vốn ${index + 1}`}>{formatBudgetAmount(source.amount)}</BudgetItemHeader>
               <div className={`${styles.operationsFields} ${finance.itemFields}`}>
                 {textField("Tên nguồn vốn", source.name, (name) => patch({ name }))}
+                <BudgetReferenceSelect label="Loại nguồn vốn" entries={view.fundingTypes} code={source.sourceTypeCode}
+                  savedName={source.sourceTypeName} optional
+                  onChange={(entry) => patch({ sourceTypeCode: entry?.id ?? null, sourceTypeName: entry?.name ?? null })} />
                 {numberField("Số tiền (VND)", source.amount, (amount) => patch({ amount }))}
                 <label>Trạng thái nguồn vốn<select value={source.confirmed ? "confirmed" : "expected"}
                   onChange={(event) => patch({ confirmed: event.target.value === "confirmed" })}>

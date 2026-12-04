@@ -42,7 +42,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
   const load = useCallback(async (signal?: AbortSignal) => {
     const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (search.trim()) query.set("search", search.trim());
-    if (statusFilter !== "ALL") query.set("status", statusFilter);
+    if (statusFilter !== "ALL") query.set("stage", statusFilter);
     if (typeFilter !== "ALL") query.set("campaignType", typeFilter);
     if (assignedOnly) query.set("assigned", "true");
     const result = await api<PageResult<CampaignRow>>(

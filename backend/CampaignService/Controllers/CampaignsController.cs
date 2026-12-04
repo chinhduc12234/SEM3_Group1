@@ -18,8 +18,9 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     public Task<object> Organization(Guid org, [Range(1, 100000)] int page = 1,
         [Range(1, 100)] int pageSize = 5, [MaxLength(200)] string? search = null,
         [MaxLength(30)] string? status = null, bool assigned = false, [MaxLength(30)] string? assignedRole = null,
-        [RegularExpression("^(CAMPAIGN|EVENT)$")] string? campaignType = null, CancellationToken ct = default)
-        => service.List(org, Actor, page, search, null, ct, pageSize, status, assigned, assignedRole, campaignType);
+        [RegularExpression("^(CAMPAIGN|EVENT)$")] string? campaignType = null,
+        [MaxLength(30)] string? stage = null, CancellationToken ct = default)
+        => service.List(org, Actor, page, search, null, ct, pageSize, status, assigned, assignedRole, campaignType, stage);
     [Authorize, HttpGet("organization/{org:guid}/parent-options")]
     public Task<object> ParentOptions(Guid org, CancellationToken ct) => service.ParentOptions(org, Actor, ct);
     [Authorize, HttpGet("organization/{org:guid}/assigned-work")]

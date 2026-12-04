@@ -14,6 +14,7 @@ export type CampaignRow = Pick<
   | "endDate"
   | "location"
   | "status"
+  | "managementStage"
   | "operationsConfirmedAt"
 > & { coverMediaId: string | null; isAssigned: boolean; budgetConfirmedAt: string | null; budgetNeedsReview: boolean; legacyPublished: boolean };
 export const campaignFields = [

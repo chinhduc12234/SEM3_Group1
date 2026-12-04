@@ -63,7 +63,7 @@ public sealed record CampaignView(Guid Id, Guid OrganizationId, Guid CreatedBy, 
     object[] Media, object[] Reviews, string AdditionalDetails, CampaignConcept? Concept, string? ParentCampaignTitle,
     CampaignAssignmentView[] Assignments, DateTimeOffset? OperationsConfirmedAt,
     DateTimeOffset? BudgetConfirmedAt, bool BudgetNeedsReview, Guid? FinalSubmissionId, PublicCampaignPlan? PublicPlan,
-    PublicExecutionOutcome? PublicOutcome = null)
+    PublicExecutionOutcome? PublicOutcome = null, string? ManagementStage = null)
 {
     public string Code => $"GA-{Id:N}";
 }

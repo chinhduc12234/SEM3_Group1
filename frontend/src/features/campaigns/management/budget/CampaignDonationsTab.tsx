@@ -45,6 +45,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
   const [acting, setActing] = useState("");
   const receiptAttempts = useRef(new Map<string, { quantity: number; requestId: string }>());
   const [activeTab, setActiveTab] = useState<"money" | "in-kind">("money");
+  const [selectedAppointment, setSelectedAppointment] = useState<{ id: string }>();
   const [exporting, setExporting] = useState(false);
   const [donationPage, setDonationPage] = useState(1);
   const [inKindPage, setInKindPage] = useState(1);
@@ -156,11 +157,8 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
     {activeTab === "in-kind" && <div id="donation-panel-in-kind" role="tabpanel" aria-labelledby="donation-tab-in-kind" className={css.tabPanel}>
       {actionError && <p role="alert">{actionError}</p>}
       {inKind && <GoodsProgress targets={inKind.targets} />}
-      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly}
-        onReceived={() => setRetry(value => value + 1)} />}
-      {!!inKind?.targets.length && <InKindInventoryPanel campaignId={campaignId} activities={activities} refresh={retry} />}
       <section aria-labelledby="in-kind-review-title">
-        <h4 id="in-kind-review-title">Đề nghị tặng hiện vật</h4>
+        <h4 id="in-kind-review-title">Lịch giao và đề nghị tặng hiện vật</h4>
         {!pledges.length ? <p className={css.empty}>Chưa có đề nghị tặng hiện vật.</p> : <div className={css.tableWrap}>
           <table className={css.table}><thead><tr><th>Người tặng</th><th>Hiện vật</th><th>Ghi chú</th><th>Đã nhận</th><th>Trạng thái / thao tác</th></tr></thead>
             <tbody>{visiblePledges.map((row) => <tr key={row.id}>
@@ -176,7 +174,9 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
                   <button type="button" className={css.approveButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "APPROVE")}><span aria-hidden="true">✓</span> Duyệt</button>
                   <button type="button" className={css.rejectButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "REJECT")}><span aria-hidden="true">×</span> Từ chối</button>
                 </div>}
-                {!readOnly && row.status === "APPROVED" && <div className={css.rowActions}>
+                {!readOnly && row.status === "APPROVED" && row.scheduledAt && <button type="button" className={css.receiveButton}
+                  onClick={() => setSelectedAppointment({ id: row.id })}>Nhận theo lịch này</button>}
+                {!readOnly && row.status === "APPROVED" && !row.scheduledAt && <div className={css.rowActions}>
                   <input aria-label={`Số lượng thực nhận ${row.targetName}`} type="number" min="0" max={row.quantity - row.receivedQuantity} step="0.01" value={receiveQuantities[row.id] ?? "0"} onChange={(event) => setReceiveQuantities((current) => ({ ...current, [row.id]: event.target.value }))} />
                   <button type="button" className={css.receiveButton} disabled={!!acting || Number(receiveQuantities[row.id] ?? 0) <= 0 || Number(receiveQuantities[row.id]) > row.quantity - row.receivedQuantity} onClick={() => void receivePledge(row.id)}><span aria-hidden="true">↓</span> Ghi nhận nhận hàng</button>
                 </div>}
@@ -186,6 +186,9 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
         </div>}
         <Pagination page={activeInKindPage} pages={pledgePages} total={pledges.length} onChange={setInKindPage} />
       </section>
+      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly}
+        selectedAppointment={selectedAppointment} onReceived={() => setRetry(value => value + 1)} />}
+      {!!inKind?.targets.length && <InKindInventoryPanel campaignId={campaignId} activities={activities} refresh={retry} readOnly={readOnly} />}
     </div>}
   </section>;
 }

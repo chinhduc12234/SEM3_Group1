@@ -28,7 +28,8 @@ public sealed record DonationTargetProgress(Guid BudgetItemId, string Name, deci
     decimal DonatedAmount, decimal RemainingAmount, bool IsComplete, bool SatisfiedByInKind);
 public sealed record DonationSummary(Guid CampaignId, decimal TargetAmount, decimal DonatedAmount,
     decimal RemainingAmount, int ConfirmedDonationCount, DonationTargetProgress[] Targets,
-    InKindTargetProgress[] InKindTargets, bool IsClosed, string MoneyAvailability = "OPEN", bool OperationalWritesClosed = false);
+    InKindTargetProgress[] InKindTargets, bool IsClosed, string MoneyAvailability = "OPEN", bool OperationalWritesClosed = false,
+    decimal SimulatedAmount = 0);
 public sealed record InKindTargetProgress(Guid BudgetItemId, string Name, decimal TargetQuantity, string Unit,
     decimal ReceivedQuantity, decimal ReservedQuantity, decimal RemainingQuantity, bool IsComplete, bool SatisfiedByMoney)
 {

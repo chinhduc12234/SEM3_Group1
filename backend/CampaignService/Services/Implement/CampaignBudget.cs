@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CampaignService.Contracts;
 using CampaignService.Data;
+using Microsoft.EntityFrameworkCore;
 using Shared;
 
 namespace CampaignService.Services;
@@ -11,16 +12,24 @@ public sealed partial class CampaignApplication
     private const string RecordUnplannedCost = "RECORD_UNPLANNED_EXPENSE";
     private const string ReceivingQrKind = "FUNDRAISING_QR";
     private const decimal MaxBudgetAmount = 1_000_000_000_000_000m;
-    private async Task<BudgetCategory[]> ReadBudgetCategories(CancellationToken ct) =>
-        (await CampaignCatalog.Read(db, CampaignCatalog.BudgetKind, ct))
-            .Select(category => new BudgetCategory(category.Code, category.Name, category.IsActive)).ToArray();
+    private sealed record BudgetCatalog(BudgetCategory[] Categories, BudgetCategory[] Units, BudgetCategory[] FundingTypes);
+
+    private async Task<BudgetCatalog> ReadBudgetCatalog(CancellationToken ct)
+    {
+        var rows = await db.CatalogItems.AsNoTracking().Where(row => row.Kind == CampaignCatalog.BudgetKind ||
+            row.Kind == CampaignCatalog.UnitKind || row.Kind == CampaignCatalog.FundingKind)
+            .OrderBy(row => row.Name).ThenBy(row => row.Code).ToArrayAsync(ct);
+        BudgetCategory[] Entries(string kind) => rows.Where(row => row.Kind == kind)
+            .Select(row => new BudgetCategory(row.Code, row.Name, row.IsActive)).ToArray();
+        return new(Entries(CampaignCatalog.BudgetKind), Entries(CampaignCatalog.UnitKind), Entries(CampaignCatalog.FundingKind));
+    }
 
     public async Task<BudgetView> Budget(Guid id, Guid actor, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, actor, ct);
         var assigned = HasAssignment(campaign, actor, permission, FinanceRole);
-        return BudgetResult(campaign, await ReadBudgetCategories(ct), campaign.Status == "PLANNING" && assigned,
+        return BudgetResult(campaign, await ReadBudgetCatalog(ct), campaign.Status == "PLANNING" && assigned,
             assigned && IsModernPublication(campaign));
     }
 
@@ -45,9 +54,11 @@ public sealed partial class CampaignApplication
         Match(campaign, request.Version);
         var plan = request.Plan with { Receiving = NormalizeReceiving(request.Plan.Receiving) };
         var activities = BudgetActivities(ReadOperationsPlan(campaign));
-        var categories = await ReadBudgetCategories(ct);
+        var catalog = await ReadBudgetCatalog(ct);
         var previous = ReadBudgetPlan(campaign);
-        ValidateBudget(plan, activities, campaign, request.Confirm, categories, previous);
+        CheckBudgetShape(plan);
+        plan = ApplyBudgetCatalog(plan, previous, catalog);
+        ValidateBudget(plan, activities, campaign, request.Confirm, catalog.Categories, previous);
         if (request.Confirm && plan.Receiving?.Goods?.ReceiverUserIds is { Length: > 0 } receiverIds)
         {
             var members = (await access.Members(campaign.OrganizationId, ct)).Select(member => member.UserId).ToHashSet();
@@ -74,7 +85,7 @@ public sealed partial class CampaignApplication
         if (request.Confirm) campaign.BudgetNeedsReview = false;
         Audit(campaign, actor, request.Confirm ? "CONFIRM_BUDGET" : "SAVE_BUDGET", name, request.Confirm ? payload : null);
         await repository.Save(ct);
-        return BudgetResult(campaign, categories, true);
+        return BudgetResult(campaign, catalog, true);
     }
 
     public async Task<BudgetView> SaveActualExpense(Guid id, Guid expenseId, SaveActualExpenseRequest request, Guid actor, CancellationToken ct)
@@ -100,7 +111,7 @@ public sealed partial class CampaignApplication
             throw new ApiException(400, "Ghi lý do khi chi thực tế vượt dự toán.");
         EnsureActualTotal(plan.Expenses.Where(row => row.Id != expenseId).Sum(row => row.ActualAmount ?? 0) +
             (request.ActualAmount ?? 0) + ReadUnplannedExpenses(campaign).Sum(row => row.Amount));
-        var categories = await ReadBudgetCategories(ct);
+        var catalog = await ReadBudgetCatalog(ct);
         plan = plan with { Expenses = plan.Expenses.Select(row => row.Id == expenseId
             ? row with { ActualAmount = request.ActualAmount, ActualNote = note } : row).ToArray() };
         campaign.BudgetPlan = JsonSerializer.Serialize(plan, SnapshotJson);
@@ -108,7 +119,7 @@ public sealed partial class CampaignApplication
         Audit(campaign, actor, "UPDATE_ACTUAL_EXPENSE", expenseId.ToString(),
             JsonSerializer.Serialize(new { request.ActualAmount, Note = note }, SnapshotJson));
         await repository.Save(ct);
-        return BudgetResult(campaign, categories, !published, published);
+        return BudgetResult(campaign, catalog, !published, published);
     }
 
     public async Task<BudgetView> AddUnplannedExpense(Guid id, RecordUnplannedExpense request, Guid actor, CancellationToken ct)
@@ -125,16 +136,16 @@ public sealed partial class CampaignApplication
         if (request.RequestId == Guid.Empty || name.Length == 0 || reason.Length < 5 ||
             !ValidCurrency(request.Amount) || request.Amount <= 0)
             throw new ApiException(400, "Nhập khoản phát sinh, số tiền hợp lệ và lý do ít nhất 5 ký tự.");
-        var categories = await ReadBudgetCategories(ct);
+        var catalog = await ReadBudgetCatalog(ct);
         var unplanned = ReadUnplannedExpenses(campaign);
         if (unplanned.FirstOrDefault(row => row.Id == request.RequestId) is { } prior)
         {
             if (prior.Name != name || prior.Reason != reason || prior.Category != request.Category ||
                 prior.ActivityId != request.ActivityId || prior.Amount != request.Amount || prior.RecordedBy != actor)
                 throw new ApiException(409, "Mã ghi nhận này đã được dùng cho khoản chi khác.");
-            return BudgetResult(campaign, categories, false, true);
+            return BudgetResult(campaign, catalog, false, true);
         }
-        if (!categories.Any(row => row.Id == request.Category && row.IsActive))
+        if (!catalog.Categories.Any(row => row.Id == request.Category && row.IsActive))
             throw new ApiException(400, "Chọn nhóm chi phí đang sử dụng.");
         Match(campaign, request.Version);
         if (request.ActivityId is Guid activityId && !ApprovedExecutionDays(campaign).SelectMany(day => day.Activities)
@@ -146,7 +157,7 @@ public sealed partial class CampaignApplication
         campaign.UpdatedAt = item.RecordedAt;
         Audit(campaign, actor, RecordUnplannedCost, reason, JsonSerializer.Serialize(item, SnapshotJson));
         await repository.Save(ct);
-        return BudgetResult(campaign, categories, false, true);
+        return BudgetResult(campaign, catalog, false, true);
     }
 
     private static UnplannedExpense[] ReadUnplannedExpenses(Campaign campaign) => campaign.Reviews
@@ -179,7 +190,7 @@ public sealed partial class CampaignApplication
         });
     }
 
-    private BudgetView BudgetResult(Campaign campaign, BudgetCategory[] categories, bool canEdit, bool recordAfterPublication = false)
+    private BudgetView BudgetResult(Campaign campaign, BudgetCatalog catalog, bool canEdit, bool recordAfterPublication = false)
     {
         var confirmed = campaign.BudgetConfirmedAt;
         var plan = canEdit || confirmed is not null ? ReadBudgetPlan(campaign) : null;
@@ -190,10 +201,10 @@ public sealed partial class CampaignApplication
         var activities = canEdit || confirmed is not null ? BudgetActivities(ReadOperationsPlan(campaign))
             .Select(activity => activity with { Cancelled = states.GetValueOrDefault(activity.Id)?.Status == "CANCELLED" }).ToArray() : [];
         return new(Convert.ToBase64String(campaign.Version), plan, plan is null ? null : Totals(plan), confirmed,
-            confirmer, campaign.BudgetNeedsReview, canEdit, categories, activities, campaign.OperationsConfirmedAt is not null,
+            confirmer, campaign.BudgetNeedsReview, canEdit, catalog.Categories, activities, campaign.OperationsConfirmedAt is not null,
             confirmed is not null && (canEdit || recordAfterPublication) && !OperationalWritesClosed(campaign),
             recordAfterPublication && campaign.StartedAt.HasValue && !OperationalWritesClosed(campaign),
-            ReadUnplannedExpenses(campaign), recordAfterPublication);
+            ReadUnplannedExpenses(campaign), recordAfterPublication, catalog.Units, catalog.FundingTypes);
     }
 
     private static BudgetActivity[] BudgetActivities(OperationsPlan plan) => plan.Days.SelectMany(day =>
@@ -210,12 +221,45 @@ public sealed partial class CampaignApplication
 
     private static bool ValidCurrency(decimal amount) => amount >= 0 && amount <= MaxBudgetAmount && decimal.Truncate(amount) == amount;
 
+    private static void CheckBudgetShape(BudgetPlan plan)
+    {
+        if (plan.Expenses is null || plan.Funding is null || plan.Fundraising?.Categories is null ||
+            plan.Expenses.Length > 200 || plan.Funding.Length > 100 || plan.Fundraising.Categories.Length > 200 ||
+            plan.Expenses.Any(row => row is null) || plan.Funding.Any(row => row is null))
+            throw new ApiException(400, "Dữ liệu dự toán hoặc số lượng khoản chi và nguồn vốn không hợp lệ.");
+    }
+
+    private static BudgetPlan ApplyBudgetCatalog(BudgetPlan plan, BudgetPlan? previous, BudgetCatalog catalog)
+    {
+        var oldExpenses = previous?.Expenses.ToDictionary(row => row.Id) ?? [];
+        var oldSources = previous?.Funding.ToDictionary(row => row.Id) ?? [];
+        return plan with
+        {
+            Expenses = plan.Expenses.Select(row =>
+            {
+                var old = oldExpenses.GetValueOrDefault(row.Id);
+                if (row.UnitCode is null) return row.Unit == old?.Unit ? row with { UnitCode = old?.UnitCode } : row;
+                var label = row.UnitCode == old?.UnitCode ? old.Unit :
+                    ActiveCatalogLabel(catalog.Units, row.UnitCode, "Đơn vị tính đã ngừng sử dụng hoặc không tồn tại.");
+                return row with { Unit = label };
+            }).ToArray(),
+            Funding = plan.Funding.Select(row =>
+            {
+                var old = oldSources.GetValueOrDefault(row.Id);
+                if (row.SourceTypeCode is null) return row with { SourceTypeName = null };
+                var label = row.SourceTypeCode == old?.SourceTypeCode ? old.SourceTypeName :
+                    ActiveCatalogLabel(catalog.FundingTypes, row.SourceTypeCode, "Loại nguồn vốn đã ngừng sử dụng hoặc không tồn tại.");
+                return row with { SourceTypeName = label };
+            }).ToArray()
+        };
+    }
+
+    private static string ActiveCatalogLabel(BudgetCategory[] entries, string code, string error) =>
+        entries.FirstOrDefault(entry => entry.Id == code && entry.IsActive)?.Name ?? throw new ApiException(400, error);
+
     private static void ValidateBudget(BudgetPlan plan, BudgetActivity[] activities, Campaign campaign, bool confirm,
         BudgetCategory[] categories, BudgetPlan? previous)
     {
-        if (plan.Expenses is null || plan.Funding is null || plan.Fundraising?.Categories is null ||
-            plan.Expenses.Length > 200 || plan.Funding.Length > 100 || plan.Fundraising.Categories.Length > 200)
-            throw new ApiException(400, "Dữ liệu dự toán hoặc số lượng khoản chi và nguồn vốn không hợp lệ.");
         var activeCategories = categories.Where(category => category.IsActive).Select(category => category.Id).ToHashSet();
         var previousCategories = previous?.Expenses.ToDictionary(row => row.Id, row => row.Category) ?? [];
         if (plan.Expenses.Any(row => row is null || row.Id == Guid.Empty ||

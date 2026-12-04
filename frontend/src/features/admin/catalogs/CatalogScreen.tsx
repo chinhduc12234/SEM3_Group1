@@ -12,6 +12,8 @@ const catalogs = {
   causes: { title: "Chủ đề chiến dịch", description: "Quản lý các chủ đề dùng khi tạo chiến dịch hoặc sự kiện." },
   "volunteer-groups": { title: "Loại nhóm tình nguyện", description: "Quản lý các loại nhóm dùng trong kế hoạch vận hành." },
   "budget-categories": { title: "Hạng mục ngân sách", description: "Quản lý các hạng mục dùng trong dự toán và khi ghi chi phí phát sinh." },
+  "measurement-units": { title: "Đơn vị tính", description: "Quản lý đơn vị dùng cho khoản chi và hiện vật tiếp nhận." },
+  "funding-types": { title: "Loại nguồn vốn", description: "Quản lý cách phân loại các nguồn vốn trong dự toán." },
 } as const;
 
 export type CatalogKind = keyof typeof catalogs;
@@ -133,7 +135,7 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
           <label>{t("Mã")}<input name="code" maxLength={40} pattern="[A-Za-z][A-Za-z0-9_]*"
             value={editor.code} required readOnly={!!editor.version}
             onChange={(event) => setEditor({ ...editor, code: event.target.value.toUpperCase() })} /></label>
-          <label>{t("Tên hiển thị")}<input name="name" required maxLength={120} value={editor.name}
+          <label>{t("Tên hiển thị")}<input name="name" required maxLength={kind === "measurement-units" ? 40 : 120} value={editor.name}
             onChange={(event) => setEditor({ ...editor, name: event.target.value })} /></label>
         </div>
         {!editor.version && <p className={styles.caption}>{t("Mã bắt đầu bằng chữ cái và chỉ chứa chữ, số hoặc dấu gạch dưới.")}</p>}

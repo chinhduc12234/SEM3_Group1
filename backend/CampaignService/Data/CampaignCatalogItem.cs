@@ -7,6 +7,9 @@ public sealed class CampaignCatalogItem
     public const string CauseKind = "causes";
     public const string VolunteerKind = "volunteer-groups";
     public const string BudgetKind = "budget-categories";
+    public const string UnitKind = "measurement-units";
+    public const string FundingKind = "funding-types";
+    public const int UnitNameMaxLength = 40;
 
     public string Kind { get; set; } = "";
     public string Code { get; set; } = "";
@@ -37,6 +40,14 @@ public sealed class CampaignCatalogItem
             ("VENUE", "Địa điểm"), ("EQUIPMENT", "Thiết bị"), ("SUPPLIES", "Vật tư"),
             ("COMMUNICATIONS", "Truyền thông"), ("PERSONNEL", "Nhân sự"),
             ("CONTINGENCY", "Dự phòng"), ("OTHER", "Khác"));
+        Seed(UnitKind,
+            ("PIECE", "cái"), ("SET", "bộ"), ("PORTION", "suất"), ("BOX", "hộp"),
+            ("BAG", "túi"), ("PACK", "gói"), ("KILOGRAM", "kg"), ("LITRE", "lít"),
+            ("PERSON", "người"), ("TRIP", "chuyến"), ("DAY", "ngày"), ("HOUR", "giờ"));
+        Seed(FundingKind,
+            ("ORGANIZATION", "Ngân sách tổ chức"), ("SPONSOR", "Nhà tài trợ"),
+            ("PARTNER", "Đơn vị đồng hành"), ("GRANT", "Khoản tài trợ theo chương trình"),
+            ("PARENT", "Phân bổ từ chiến dịch cha"), ("OTHER", "Nguồn vốn khác"));
 
         void Seed(string kind, params (string Code, string Name)[] items) => entry.HasData(
             items.Select(item => new { Kind = kind, item.Code, item.Name, IsActive = true }));

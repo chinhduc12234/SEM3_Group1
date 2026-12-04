@@ -27,7 +27,9 @@ function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const [data, setData] = useState<Workspace | null>(null);
+  const scope = `${id}:${user?.id ?? ""}`;
+  const [loaded, setLoaded] = useState<{ scope: string; data: Workspace } | null>(null);
+  const data = loaded?.scope === scope ? loaded.data : null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
@@ -41,26 +43,25 @@ function Shell({ children }: { children: ReactNode }) {
     try {
       const result = await api<Workspace>(`/api/organizations/${id}/workspace`, { signal });
       if (signal?.aborted) return;
-      setData(result);
+      setLoaded({ scope, data: result });
       setError("");
     } catch (failure) {
       if (signal?.aborted) return;
       if (failure instanceof ApiError && (failure.status === 403 || failure.status === 404)) {
-        setData(null);
+        setLoaded(null);
         setError("");
         router.replace("/");
         return;
       }
       throw failure;
     }
-  }, [id, router]);
+  }, [id, router, scope]);
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
     setError("");
     reload(controller.signal).catch((ex) => { if (!controller.signal.aborted) setError(ex.message); });
     return () => controller.abort();
-  }, [reload, user?.id, isVolunteerPage]);
+  }, [reload]);
   const isOwner = data?.roles.includes("OWNER");
   const isCoordinator = data?.roles.includes("VOLUNTEER_COORDINATOR");
   const volunteerAccessDenied = !!data && isVolunteerPage && !isCoordinator;

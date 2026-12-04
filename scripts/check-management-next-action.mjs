@@ -19,3 +19,11 @@ test("published campaigns use readiness unless they predate the workflow", () =>
   assert.equal(managementNextAction("PUBLISHED", roles({ owner: true }), false)?.suffix, "/readiness");
   assert.equal(managementNextAction("PUBLISHED", roles({ owner: true }), true), undefined);
 });
+
+test("published campaigns open operation or summary according to their current stage", () => {
+  const actor = roles({ manager: true, assigned: true });
+  assert.equal(managementNextAction("PUBLISHED", actor, false, "RUNNING")?.suffix, "/team-execution");
+  assert.equal(managementNextAction("PUBLISHED", actor, false, "SUMMARIZING")?.suffix, "/execution/summary");
+  assert.equal(managementNextAction("PUBLISHED", actor, false, "CLOSED")?.suffix, "/execution/summary");
+  assert.equal(managementNextAction("PUBLISHED", roles({ manager: true }), false, "RUNNING"), undefined);
+});

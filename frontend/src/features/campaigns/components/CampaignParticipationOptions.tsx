@@ -10,7 +10,7 @@ import css from "./CampaignParticipationOptions.module.css";
 
 type Option = "volunteer" | "donation" | "in-kind";
 
-export default function CampaignParticipationOptions({ campaign }: { campaign: Campaign }) {
+export default function CampaignParticipationOptions({ campaign, onProgressChanged }: { campaign: Campaign; onProgressChanged?: () => void }) {
   const [active, setActive] = useState<Option | null>(null);
   const [opened, setOpened] = useState<Partial<Record<Option, true>>>({});
   const [resumeDonationId, setResumeDonationId] = useState<string>();
@@ -52,9 +52,11 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
     const modal = dialog.current;
     if (!modal) return;
     if (active) {
-      if (!modal.open) modal.showModal();
+      if (!modal.open) {
+        modal.showModal();
+        closeButton.current?.focus({ preventScroll: true });
+      }
       scrollArea.current?.scrollTo({ top: 0 });
-      closeButton.current?.focus({ preventScroll: true });
     } else if (modal.open) {
       modal.close();
       returnFocus.current?.focus({ preventScroll: true });
@@ -107,14 +109,14 @@ export default function CampaignParticipationOptions({ campaign }: { campaign: C
         <div ref={scrollArea} className={css.scrollArea} data-participation-scroll="">
           <div id="campaign-volunteer-panel" hidden={active !== "volunteer"}>
             {opened.volunteer && <VolunteerRegistrationWizard campaign={campaign} active={active === "volunteer"}
-              onDonate={() => choose("donation")} />}
+              onDonate={() => choose("donation")} onProgressChanged={onProgressChanged} />}
           </div>
           <div id="campaign-in-kind-panel" hidden={active !== "in-kind"}>
             {opened["in-kind"] && <InKindDonationPanel campaign={campaign} />}
           </div>
           <div id="campaign-donation-panel" hidden={active !== "donation"}>
             {opened.donation && <DonationPanel campaign={campaign} resumeId={resumeDonationId}
-              onVolunteer={() => choose("volunteer")} />}
+              onVolunteer={() => choose("volunteer")} onProgressChanged={onProgressChanged} />}
           </div>
         </div>
       </dialog>

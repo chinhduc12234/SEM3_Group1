@@ -48,7 +48,11 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
               placeholder={group.isPriority ? String(group.volunteerCount) : "0"}
               onChange={(event) => update({ minimumConfirmed: event.target.value === "" ? null : event.target.valueAsNumber })} />
           </label>
-          <label><input type="checkbox" checked={group.requiresReview ?? false} onChange={(event) => update({ requiresReview: event.target.checked })} /> Cần điều phối viên xác minh trước khi xếp</label>
+          <label>Cách duyệt hồ sơ<select value={group.requiresReview ? "manual" : "auto"}
+            onChange={(event) => update({ requiresReview: event.target.value === "manual" })}>
+            <option value="auto">Tự động khi đủ điều kiện</option>
+            <option value="manual">Điều phối viên duyệt thủ công</option>
+          </select></label>
           <label><input type="checkbox" checked={group.activityIds != null}
             onChange={(event) => update(event.target.checked
               ? { activityIds: group.activityId ? [group.activityId] : [], dayId: null, activityId: null }

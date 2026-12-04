@@ -6,10 +6,11 @@ export type DonationSummary = {
   donatedAmount: number;
   remainingAmount: number;
   confirmedDonationCount: number;
+  simulatedAmount?: number;
   targets: MoneyTarget[];
   inKindTargets: {
     budgetItemId: string; name: string; unit: string; targetQuantity: number;
-    receivedQuantity: number; availableToSchedule: number; isComplete: boolean;
+    receivedQuantity: number; reservedQuantity: number; availableToSchedule: number; isComplete: boolean;
   }[];
   isClosed: boolean;
   operationalWritesClosed?: boolean;

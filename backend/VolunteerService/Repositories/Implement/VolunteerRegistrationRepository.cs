@@ -53,7 +53,11 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
             .ToDictionaryAsync(row => row.Id, row => row.Count, ct);
 
     public Task<int> CountSubmitted(Guid campaignId, CancellationToken ct) =>
-        db.Registrations.CountAsync(row => row.CampaignId == campaignId, ct);
+        db.Registrations.Where(row => row.CampaignId == campaignId).Select(row => row.UserId).Distinct().CountAsync(ct);
+
+    public Task<int> CountConfirmedVolunteers(Guid campaignId, CancellationToken ct) =>
+        Active(DateTimeOffset.UtcNow).Where(row => row.CampaignId == campaignId && row.ConfirmedAt != null)
+            .Select(row => row.Registration.UserId).Distinct().CountAsync(ct);
 
     public async Task<SqlSessionLock> LockCampaign(Guid campaignId, CancellationToken ct)
     {

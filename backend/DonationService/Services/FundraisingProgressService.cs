@@ -15,7 +15,8 @@ public sealed class FundraisingProgressService(DonationDb db)
         var confirmed = await db.Donations.AsNoTracking()
             .Where(x => x.CampaignId == context.CampaignId && x.Status == "CONFIRMED")
             .GroupBy(x => x.BudgetItemId)
-            .Select(group => new { Id = group.Key, Amount = group.Sum(x => x.Amount), Count = group.Count() })
+            .Select(group => new { Id = group.Key, Amount = group.Sum(x => x.Amount), Count = group.Count(),
+                Simulated = group.Sum(x => x.PaymentMethod == "SIMULATED_QR" ? x.Amount : 0m) })
             .ToDictionaryAsync(x => x.Id, ct);
         var rawFinancialTargets = context.Targets.Select(target =>
         {
@@ -75,7 +76,8 @@ public sealed class FundraisingProgressService(DonationDb db)
         var donatedAmount = financialTargets.Sum(x => x.DonatedAmount);
         return new(context.CampaignId, targetAmount, donatedAmount, financialTargets.Sum(x => x.RemainingAmount),
             confirmed.Values.Sum(x => x.Count), financialTargets, inKindTargets, complete,
-            OperationalWritesClosed: context.OperationalWritesClosed);
+            OperationalWritesClosed: context.OperationalWritesClosed,
+            SimulatedAmount: financialTargets.Sum(x => confirmed.GetValueOrDefault(x.BudgetItemId)?.Simulated ?? 0m));
     }
 
     public async Task CloseIfComplete(CampaignDonationContext context, CancellationToken ct)

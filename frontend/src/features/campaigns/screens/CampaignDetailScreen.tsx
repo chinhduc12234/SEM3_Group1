@@ -21,12 +21,14 @@ import { formatCampaignDate as date } from "../formatCampaignDate";
 import CampaignSupport from "../components/CampaignSupport";
 import CampaignItinerary from "../components/itinerary/CampaignItinerary";
 import CampaignParticipationOptions from "../components/CampaignParticipationOptions";
+import CampaignPublicProgress from "../components/CampaignPublicProgress";
 export default function CampaignDetailScreen() {
   const { id } = useParams<{ id: string }>();
   const { locale, t } = useLocale();
   const catalog = useCampaignCauses();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [error, setError] = useState("");
+  const [progressRevision, setProgressRevision] = useState(0);
   useEffect(() => {
     let active = true;
     api<Campaign>(`/api/campaigns/${id}`)
@@ -59,7 +61,7 @@ export default function CampaignDetailScreen() {
     })),
   })) : sortSchedules(details.schedules ?? []);
   const stops = publicPlan ? publicPlan.days.flatMap((day, index) => {
-    if (!day.mapPin && !day.ward) return [];
+    if (!day.mapPin && !day.ward && !day.location.trim()) return [];
     return [{ day: index + 1, activity: 0, title: day.title, date: date(day.date), start: "", detail: day.location,
       ward: day.ward ?? "", province: day.province ?? "", district: day.district ?? undefined, pin: day.mapPin,
       schedule: day.activities.map((activity) => [activity.start?.slice(0, 5), activity.title].filter(Boolean).join(" · ")) }];
@@ -111,8 +113,11 @@ export default function CampaignDetailScreen() {
               )}
               <div className={campaignStyles.storyLayout}>
                 <article className={campaignStyles.story} data-cp-story="">
-                  {campaign.status === "PUBLISHED" && !campaign.publicOutcome &&
-                    <CampaignParticipationOptions key={campaign.id} campaign={campaign} />}
+                  {campaign.status === "PUBLISHED" && <>
+                    <CampaignPublicProgress key={`progress-${campaign.id}`} campaign={campaign} revision={progressRevision} />
+                    {!campaign.publicOutcome && <CampaignParticipationOptions key={campaign.id} campaign={campaign}
+                      onProgressChanged={() => setProgressRevision((value) => value + 1)} />}
+                  </>}
                   {campaign.publicOutcome && <section className={`${campaignStyles.detailSection} ${campaignStyles.outcome}`} id="ket-qua" aria-labelledby="outcome-title">
                     <h2 id="outcome-title">{t("Kết quả chương trình")}</h2>
                     <p className={campaignStyles.detailDeck} data-public-translation="">{campaign.publicOutcome.summary}</p>

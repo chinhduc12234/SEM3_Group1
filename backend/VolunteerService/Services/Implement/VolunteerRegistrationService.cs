@@ -22,7 +22,7 @@ public sealed partial class VolunteerRegistrationService(
         if (request.CampaignId == Guid.Empty) throw new ApiException(400, "Chiến dịch không hợp lệ.");
         if (!request.AgreedToTerms) throw new ApiException(400, "Bạn cần đồng ý với điều khoản ứng tuyển.");
         var automatic = request.AutoAssign || request.AvailableDates is not null;
-        if (request.AutoAssign && (request.AvailableDates is not null || request.GroupIds.Length > 0))
+        if (request.AutoAssign && request.GroupIds.Length > 0)
             throw new ApiException(400, "Hệ thống sẽ tự chọn nhóm tình nguyện còn chỗ.");
         if (!automatic && !request.CommitsToAllDays) throw new ApiException(400, "Chọn ngày bạn có thể tham gia.");
         if ((!automatic && request.GroupIds.Length == 0) || request.GroupIds.Any(id => id == Guid.Empty) ||
@@ -66,8 +66,8 @@ public sealed partial class VolunteerRegistrationService(
             Motivation = Normalize(request.Motivation),
             EmergencyContactName = Normalize(request.EmergencyContactName),
             EmergencyContactPhone = Normalize(request.EmergencyContactPhone),
-            CommitsToAllDays = !request.AutoAssign && (availableDates is null ||
-                openings.Days.All(day => day.Date is DateOnly date && availableDates.Contains(date))),
+            CommitsToAllDays = availableDates is null ||
+                openings.Days.All(day => day.Date is DateOnly date && availableDates.Contains(date)),
             AvailableDatesJson = availableDates is not null ? JsonSerializer.Serialize(availableDates) : null,
             AgreedToTerms = true,
             TermsAgreedAt = now,
@@ -84,15 +84,20 @@ public sealed partial class VolunteerRegistrationService(
 
         var counts = await repository.CountActiveAssignments(openings.CampaignId, availableGroupIds.ToArray(), ct);
         // CampaignService returns the groups in the order configured in the operations plan.
-        var nextGroup = openings.Groups.FirstOrDefault(group => HasOpenSpot(group, openings, counts, now));
-        if (nextGroup is null)
+        var openGroups = openings.Groups.Where(group => HasOpenSpot(group, openings, counts, now)).ToArray();
+        if (openGroups.Length == 0 && (!automatic || request.AutoAssign && availableDates is null))
             throw new ApiException(409, "Các nhóm tình nguyện đã đủ chỗ hoặc đã đóng đăng ký.");
 
         repository.Add(registration);
         if (request.AutoAssign)
         {
-            if (CanAutoApprove(registration, nextGroup))
+            var compatible = availableDates is null ? openGroups :
+                openGroups.Where(group => FitsAvailableDates(group, openings, availableDates)).ToArray();
+            var nextGroup = compatible.FirstOrDefault(group => CanAutoApprove(registration, group));
+            if (nextGroup is not null)
                 ApproveAutomatic(registration, nextGroup, openings, now);
+            else if (availableDates is not null)
+                PlaceAutomatic(registration, openings, counts, now);
             else
             {
                 registration.Status = "UNDER_REVIEW";

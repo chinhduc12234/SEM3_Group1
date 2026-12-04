@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/shared/api/api";
 import { Legend, ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import CampaignScheduleChangePanel from "./CampaignScheduleChangePanel";
+import ReadinessGoodsSummary from "./budget/ReadinessGoodsSummary";
 import styles from "./CampaignReadinessScreen.module.css";
 import { ConfirmManagementAction, ManagementAction, ManagementHeader } from "./components/ManagementFlow";
 
@@ -34,6 +35,7 @@ export default function CampaignReadinessScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [goodsOpen, setGoodsOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,17 +95,26 @@ export default function CampaignReadinessScreen() {
     return <ul className={styles.checkList}>{rows.map((check) => {
       const title = t(checkLabels[check.code] ?? (check.code.startsWith("GROUP_") ? "Quân số tình nguyện" : names[check.department] ?? check.department));
       const metric = check.code === "FUNDING" ? money : count;
+      const metricUnit = check.code === "GOODS" ? t("hạng mục đã đạt") : check.code.startsWith("GROUP_") ? t("người đã xác nhận") : "";
+      const canOpenDepartment = view?.allowedConfirmations.includes(check.department);
+      const readOnlyGoods = view?.canStart && check.code === "GOODS" && !canOpenDepartment;
       return <li key={check.code} data-level={check.level}>
         <div><strong>{title}</strong>
           <p>{t(check.message)}</p></div>
         <StatusPill tone={tones[check.level]}>{t(levels[check.level])}</StatusPill>
         {check.current != null && check.target != null && check.target > 0 && <div className={styles.checkMetric}>
-          <span>{metric.format(check.current)} / {metric.format(check.target)}</span>
+          <span>{metric.format(check.current)} / {metric.format(check.target)} {metricUnit}</span>
           <ProgressTrack limit={check.target} segments={[{ value: check.current, tone: tones[check.level] }]}
             label={`${title} ${metric.format(check.current)} / ${metric.format(check.target)}`} />
         </div>}
-        {view && (view.canStart || check.department === "CAMPAIGN" || view.allowedConfirmations.includes(check.department)) &&
-          <Link href={check.path}>{t("Mở hồ sơ liên quan")} <span aria-hidden="true">↗</span></Link>}
+        {check.code === "GOODS" && check.level === "WARNING" && <p>{t("Có thể bắt đầu nếu các điều kiện bắt buộc đều đạt và bộ phận đã xác nhận.")}</p>}
+        {readOnlyGoods ? <button className="secondary" type="button" aria-expanded={goodsOpen}
+          onClick={() => setGoodsOpen((open) => !open)}>{t(goodsOpen ? "Đóng đối chiếu hiện vật" : "Xem đối chiếu hiện vật")}</button>
+          : (check.department === "CAMPAIGN" || canOpenDepartment) &&
+            <Link href={check.path}>{t("Mở hồ sơ liên quan")} <span aria-hidden="true">↗</span></Link>}
+        {readOnlyGoods && goodsOpen && <div className={styles.goodsDetail}>
+          <ReadinessGoodsSummary key={campaignId} campaignId={campaignId} />
+        </div>}
       </li>;
     })}</ul>;
   }

@@ -16,6 +16,7 @@ public interface IVolunteerRegistrationRepository
     Task<Dictionary<Guid, int>> CountActiveAssignments(Guid campaignId, Guid[] groupIds, CancellationToken ct);
     Task<Dictionary<Guid, int>> CountConfirmedAssignments(Guid campaignId, CancellationToken ct);
     Task<int> CountSubmitted(Guid campaignId, CancellationToken ct);
+    Task<int> CountConfirmedVolunteers(Guid campaignId, CancellationToken ct);
     Task<SqlSessionLock> LockCampaign(Guid campaignId, CancellationToken ct);
     Task<VolunteerRegistration[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct);
     Task<VolunteerParticipationHistory[]> ParticipationHistory(Guid userId, int page, CancellationToken ct);

@@ -129,6 +129,7 @@ export default function CampaignRouteMap({
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
   const editable = !!onPick;
+  const canPlot = editable || stops.some((stop) => stop.pin || (stop.ward && (stop.province || province)));
   const stopKey = JSON.stringify({ stops, province, editable, isPublic });
   const label = (stop: RouteStop) => stop.title
     ? `Ngày ${stop.day} · ${stop.title}`
@@ -144,7 +145,7 @@ export default function CampaignRouteMap({
     };
   }, [stopKey]);
   async function showLocations() {
-    if ((!stops.length && !editable) || !mapRef.current) return;
+    if (!canPlot || !mapRef.current) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setStatus("Đang tìm vị trí các hoạt động…");
@@ -257,7 +258,7 @@ export default function CampaignRouteMap({
       }
       setStatus(
         missing.length
-          ? `Không tìm được vị trí cho ${missing.length} địa điểm. Địa chỉ vẫn được liệt kê bên dưới.`
+          ? `Không tìm được vị trí cho ${missing.length} địa điểm. Hãy xem địa chỉ trong danh sách.`
           : points.length ? "Đã hiển thị các địa điểm trên bản đồ." : "",
       );
     } catch {
@@ -273,6 +274,7 @@ export default function CampaignRouteMap({
         {editable && <p className="muted">Bấm vào bản đồ để đặt ghim tại điểm triển khai.</p>}
         {stops.some((stop) => !stop.pin && stop.ward) && <p className="muted">Các điểm chưa đặt ghim được ước lượng theo xã/phường.</p>}
         {!editable && stops.length === 0 && <p className="notice">Chưa có địa điểm để hiển thị.</p>}
+        {!canPlot && stops.length > 0 && <p className="notice">Chưa có ghim xác nhận. Xem địa chỉ trong danh sách.</p>}
         {!editable && <ol className={routeMapStyles.routeStops}>
           {stops.map((stop, i) => (
             <li key={i}>
@@ -283,6 +285,8 @@ export default function CampaignRouteMap({
                 {[stop.date, stop.start, stop.detail].filter(Boolean).join(" · ")}
               </small>
               {stop.schedule?.map((entry, index) => <small key={index} data-public-translation={isPublic ? "" : undefined}>{entry}</small>)}
+              {(stop.pin || stop.detail) && <small><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                stop.pin ? `${stop.pin.latitude},${stop.pin.longitude}` : stop.detail)}`} target="_blank" rel="noreferrer">Tra địa điểm trên bản đồ</a></small>}
             </li>
           ))}
         </ol>}
@@ -291,7 +295,7 @@ export default function CampaignRouteMap({
             {status}
           </p>
         )}
-        <div className={routeMapStyles.mapFrame} hidden={!stops.length && !editable}
+        <div className={routeMapStyles.mapFrame} hidden={!canPlot}
           onKeyDown={(event) => {
             if (event.key === "Escape" && preview) {
               event.stopPropagation();
@@ -328,13 +332,13 @@ export default function CampaignRouteMap({
             </section>
           )}
         </div>
-        <small>
+        {canPlot && <small>
           Dữ liệu © OpenStreetMap contributors.{" "}
           <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">
             Góp ý dữ liệu bản đồ
           </a>
           .
-        </small>
+        </small>}
       </div>
     </LocalizedTree>
   );

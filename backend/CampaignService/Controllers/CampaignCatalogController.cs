@@ -54,7 +54,7 @@ public sealed class CampaignCatalogController(CampaignDb db) : ControllerBase
         var code = request.Code.Trim().ToUpperInvariant();
         if (await CampaignCatalog.Query(db, kind).AnyAsync(x => x.Code == code, ct))
             throw Duplicate();
-        var entry = new CampaignCatalogItem { Kind = kind, Code = code, Name = Name(request.Name) };
+        var entry = new CampaignCatalogItem { Kind = kind, Code = code, Name = Name(kind, request.Name) };
         db.CatalogItems.Add(entry);
         await Save(ct);
         return CreatedAtAction(nameof(Get), new { kind, code }, View(entry));
@@ -64,7 +64,7 @@ public sealed class CampaignCatalogController(CampaignDb db) : ControllerBase
     public async Task<CatalogEntry> Update(string kind, string code, UpdateCatalogEntry request, CancellationToken ct)
     {
         var entry = await Find(kind, code, request.Version, ct);
-        entry.Name = Name(request.Name);
+        entry.Name = Name(kind, request.Name);
         await Save(ct);
         return View(entry);
     }
@@ -102,10 +102,13 @@ public sealed class CampaignCatalogController(CampaignDb db) : ControllerBase
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { throw Duplicate(); }
     }
 
-    private static string Name(string value)
+    private static string Name(string kind, string value)
     {
         var name = value.Trim();
-        return name.Length == 0 ? throw new ApiException(400, "Hãy nhập tên danh mục.") : name;
+        if (name.Length == 0) throw new ApiException(400, "Hãy nhập tên danh mục.");
+        if (kind == CampaignCatalog.UnitKind && name.Length > CampaignCatalogItem.UnitNameMaxLength)
+            throw new ApiException(400, "Tên đơn vị tính chỉ được tối đa 40 ký tự.");
+        return name;
     }
 
     private static CatalogEntry View(CampaignCatalogItem x) =>

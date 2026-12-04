@@ -190,14 +190,14 @@ export default function CampaignDirectoryScreen() {
                   </h3>
                   <p className={campaignStyles.cardDescription} data-public-translation="">{campaign.description}</p>
                   <div className={campaignStyles.cardGoals}>
-                    <div>
+                    {campaign.goalAmount > 0 && <div>
                       <span>Mục tiêu quyên góp</span>
                       <strong>
                         {campaign.goalAmount.toLocaleString("vi-VN")} <small>VNĐ</small>
                       </strong>
-                    </div>
+                    </div>}
                     {campaign.volunteerTarget > 0 && <div>
-                      <span>Tình nguyện viên</span>
+                      <span>Số tình nguyện viên cần</span>
                       <strong>
                         {campaign.volunteerTarget} <small>người</small>
                       </strong>

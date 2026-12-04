@@ -3,6 +3,7 @@ import { api, apiBlob } from "@/shared/api/api";
 import type { BudgetExpense, BudgetReceiving } from "./budget";
 import styles from "../CampaignManagement.module.css";
 import finance from "./BudgetDashboard.module.css";
+import PeoplePicker from "../components/PeoplePicker";
 
 const emptyBank = { bankName: "", accountHolder: "", accountNumber: "", qrMediaId: null, transferNote: "" };
 const emptyGoods = { acceptedItems: "", address: "", receivingHours: "", contact: "", budgetItemIds: [] };
@@ -97,16 +98,11 @@ export default function BudgetReceivingFields({ receiving, expenses, campaignId,
         <input value={goods[key]} maxLength={limit} onChange={(event) => onChange({ bank, goods: { ...goods, [key]: event.target.value } })} />
       </label>)}
       {goods && <>
-        <fieldset><legend>Nhân viên tiếp nhận</legend>
-          {receiverError ? <p role="alert">{receiverError}</p> : !candidates && <p role="status">Đang tải thành viên…</p>}
-          {candidates?.map((candidate) => <label className={finance.check} key={candidate.userId}>
-            <input type="checkbox" checked={goods.receiverUserIds?.includes(candidate.userId) ?? false} onChange={(event) => {
-              const previous = goods.receiverUserIds ?? [];
-              onChange({ bank, goods: { ...goods, receiverUserIds: event.target.checked
-                ? [...previous, candidate.userId] : previous.filter((id) => id !== candidate.userId) } });
-            }} /> <span translate="no">{candidate.fullName}</span>
-          </label>)}
-        </fieldset>
+        {receiverError ? <p role="alert">{receiverError}</p> : !candidates ? <p role="status">Đang tải thành viên…</p> :
+          <PeoplePicker label="Nhân viên tiếp nhận"
+            options={candidates.map(({ userId, fullName }) => ({ id: userId, name: fullName }))}
+            values={goods.receiverUserIds ?? []}
+            change={(receiverUserIds) => onChange({ bank, goods: { ...goods, receiverUserIds } })} />}
         <fieldset>
           <legend>Hạng mục nhận hiện vật</legend>
           {goods.budgetItemIds == null && <p>Hồ sơ đang dùng danh mục theo tên. Chọn hạng mục để lưu danh mục cụ thể.</p>}

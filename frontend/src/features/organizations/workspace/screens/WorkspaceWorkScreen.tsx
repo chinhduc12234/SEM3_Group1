@@ -8,7 +8,8 @@ import { useAuth } from "@/features/auth/components/AuthProvider";
 import { api } from "@/shared/api/api";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
 import type { PageResult } from "@/shared/api/pagination";
-import { campaignStatuses } from "@/features/campaigns/types/campaigns";
+import CampaignStage from "@/features/campaigns/management/components/CampaignStage";
+import { managementNextAction } from "@/features/campaigns/management/managementNextAction";
 import type { CampaignRow } from "@/features/campaigns/management/campaignManagement";
 import styles from "../Workspace.module.css";
 import { WorkspaceEmpty, WorkspaceLoading } from "../components/WorkspaceUI";
@@ -97,11 +98,17 @@ export default function WorkspaceWorkScreen() {
           const details = `${root}/${queue.path}/${row.id}`;
           const openOnly = queue.path === "campaigns" && (row.legacyPublished ||
             (queue.status === "PENDING_CONCEPT_APPROVAL" && (!user || user.id === row.createdBy)));
+          const next = queue.path === "campaigns" && !openOnly ? managementNextAction(row.status, {
+            owner: data.roles.includes("OWNER"), manager: data.roles.includes("CAMPAIGN_MANAGER"),
+            assigned: row.isAssigned, own: user?.id === row.createdBy,
+          }, row.legacyPublished, row.managementStage) : undefined;
+          const label = queue.path === "budget" && ["CLOSED", "CLOSEOUT_REVIEW"].includes(row.managementStage ?? "")
+            ? "Xem ngân sách đã chốt" : queue.action;
           return <tr key={row.id} role="row">
             <th scope="row" role="rowheader" data-public-translation={row.status === "PUBLISHED" ? "" : undefined}>{row.title}</th>
-            <td role="cell"><StatusPill tone={row.status === "PUBLISHED" ? "positive" : row.status === "PLANNING" ? "info" : "warning"}>{campaignStatuses[row.status] ?? row.status}</StatusPill></td>
+            <td role="cell"><CampaignStage {...row} /></td>
             <td role="cell">{row.startDate ? <time dateTime={row.startDate}>{dateFormat.format(new Date(row.startDate + "T00:00:00Z"))}</time> : "—"}</td>
-            <td role="cell"><div className={flow.rowActions}><ManagementAction href={openOnly ? details : details + queue.next}>{t(openOnly ? "Mở hồ sơ" : queue.action)}</ManagementAction>
+            <td role="cell"><div className={flow.rowActions}><ManagementAction href={openOnly ? details : details + (next?.suffix ?? queue.next)}>{t(openOnly ? "Mở hồ sơ" : next?.label ?? label)}</ManagementAction>
             {queue.path === "budget" && row.status === "PUBLISHED" &&
               <Link href={details + "?tab=donations"}>{t("Ủng hộ và tiếp nhận")}</Link>}
             {queue.path === "campaigns" && queue.next && !openOnly && <Link href={details}>Xem hồ sơ</Link>}

@@ -3,11 +3,11 @@ import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import type { CampaignManagementModel } from "@/features/campaigns/management/hooks/useCampaignManagement";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
-import { campaignStatuses, campaignTypes } from "@/features/campaigns/types/campaigns";
+import { campaignTypes } from "@/features/campaigns/types/campaigns";
 import { formatCampaignDate } from "../../formatCampaignDate";
 import PlanReadiness from "../review/PlanReadiness";
 
-import { StatusPill } from "@/shared/ui/StatusVisuals";
+import CampaignStage, { campaignStageLabels } from "./CampaignStage";
 import { ManagementAction } from "./ManagementFlow";
 import flow from "./ManagementFlow.module.css";
 import { managementNextAction } from "../managementNextAction";
@@ -113,7 +113,7 @@ export default function CampaignList({
               }}
             >
               <option value="ALL">Tất cả trạng thái</option>
-              {Object.entries(campaignStatuses).map(([key, label]) => (
+              {Object.entries(campaignStageLabels).filter(([key]) => key !== "PENDING_REVIEW").map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
                 </option>
@@ -126,14 +126,14 @@ export default function CampaignList({
           <tbody role="rowgroup">{rows.items.map((campaign) => {
             const own = !!actorId && campaign.createdBy === actorId;
             const editableDraft = manager && own && ["DRAFT", "NEEDS_REVISION"].includes(campaign.status);
-            const next = managementNextAction(campaign.status, { owner, manager, assigned: campaign.isAssigned, own }, campaign.legacyPublished);
+            const next = managementNextAction(campaign.status, { owner, manager, assigned: campaign.isAssigned, own }, campaign.legacyPublished, campaign.managementStage);
             const detail = `${campaignsPath}/${campaign.id}`;
             return <tr key={campaign.id} role="row">
               <th scope="row" role="rowheader">
                 <Link href={detail}>{campaign.title || "Đề xuất chưa có tên"}</Link>
                 <p className={flow.rowMeta}>{campaignTypes[campaign.campaignType]}{campaign.isAssigned ? " · " + t("Được phân công") : ""}</p>
               </th>
-              <td role="cell"><StatusPill tone={campaign.status === "PUBLISHED" ? "positive" : "info"}>{campaignStatuses[campaign.status] ?? campaign.status}</StatusPill>
+              <td role="cell"><CampaignStage {...campaign} />
                 {owner && campaign.status === "PLANNING" && <PlanReadiness {...campaign} />}</td>
               <td role="cell">{campaign.startDate || campaign.endDate
                 ? `${formatCampaignDate(campaign.startDate)} – ${formatCampaignDate(campaign.endDate)}` : "—"}</td>
