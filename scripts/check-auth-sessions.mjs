@@ -11,9 +11,9 @@ import { setTimeout as delay } from "node:timers/promises";
 const env = Object.fromEntries(readFileSync(new URL("../.env", import.meta.url), "utf8")
   .replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => /^[A-Z0-9_]+=/.test(line))
   .map(line => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
-const port = Number(env.WEB_PORT || 8080);
+const port = Number(process.env.WEB_PORT || env.WEB_PORT || 8080);
 assert(Number.isInteger(port) && port >= 1 && port <= 65535);
-const root = `http://localhost:${port}`;
+const root = new URL(process.env.GIVEAID_TEST_BASE || `http://localhost:${port}`).origin;
 const cookieName = "giveaid_refresh";
 const email = `auth-check-${randomUUID()}@example.test`;
 const password = `Auth1!${randomUUID()}`;
@@ -136,10 +136,11 @@ async function checkApi() {
 async function checkBrowser(modulePath) {
   const { chromium } = createRequire(import.meta.url)(resolve(modulePath));
   const profile = mkdtempSync(join(tmpdir(), "giveaid-auth-test-"));
-  const options = { channel: "chrome", locale: "en-US", viewport: { width: 1600, height: 900 } };
+  const options = { channel: "chrome", locale: "vi-VN", viewport: { width: 1600, height: 900 } };
   let context;
   try {
     context = await chromium.launchPersistentContext(profile, options);
+    await context.addCookies([{ name: "giveaid-locale", value: "vi", url: root }]);
     const page = context.pages()[0];
     await page.route("**/api/auth/refresh", route => route.fulfill({ status: 503 }), { times: 1 });
     await page.goto(root + "/login");
@@ -188,7 +189,8 @@ async function checkBrowser(modulePath) {
     await second.goto(root + "/account/security");
     await second.locator("#account-current-password").waitFor();
     await page.getByRole("button", { name: "Đăng xuất" }).first().click();
-    await second.waitForURL(root + "/login");
+    await second.waitForURL(url => url.origin === root && url.pathname === "/login" &&
+      url.searchParams.get("returnTo") === "/account/security");
     await second.goto(root + "/register");
     assert.equal(await second.locator("#register-password").getAttribute("autocomplete"), "new-password");
     console.log("PASS Chrome: form semantics, keyboard, retry, session cookie, reload and logout across tabs");

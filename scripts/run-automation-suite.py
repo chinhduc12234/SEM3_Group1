@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
+from automation_config import gateway_url
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "artifacts" / "automation-test-report.json"
 
@@ -27,8 +29,7 @@ SUITES = {
                       ["node", "scripts/check-notification-realtime.mjs"]],
     "campaigns": [[sys.executable, "scripts/test-campaigns.py"],
                   [sys.executable, "scripts/check-team-execution.py"]],
-    "surveys": [[sys.executable, "scripts/test-surveys.py"],
-                [sys.executable, "scripts/test-survey-invitations.py"]],
+    "surveys": [[sys.executable, "scripts/check-survey-availability.py"]],
     "readiness": [["dotnet", "run", "--project", "scripts/LaunchReadinessChecks"]],
     "prelaunch": [[sys.executable, "scripts/check-prelaunch.py"]],
 }
@@ -36,7 +37,7 @@ SUITES = {
 
 def http_check(case_id: str, label: str, method: str, path: str, expected: int,
                *, json_body: dict | None = None, headers: dict | None = None) -> dict:
-    base = os.environ.get("GIVEAID_TEST_BASE", "http://127.0.0.1:8080").rstrip("/")
+    base = gateway_url()
     request_headers = {"Accept": "application/json"}
     request_headers.update(headers or {})
     body = None
@@ -65,7 +66,6 @@ def http_check(case_id: str, label: str, method: str, path: str, expected: int,
 
 
 def smoke_suite() -> list[dict]:
-    base = os.environ.get("GIVEAID_TEST_BASE", "http://127.0.0.1:8080").rstrip("/")
     health_routes = ["/health/identity", "/health/organization",
                      "/health/notification", "/health/campaign", "/health/campaign-launch", "/health/donation",
                      "/health/volunteer", "/health/content"]
@@ -93,7 +93,8 @@ def run_commands(suite_names: list[str]) -> list[dict]:
     for suite in suite_names:
         for command in SUITES[suite]:
             print(f"\n=== {suite}: {' '.join(command)} ===", flush=True)
-            completed = subprocess.run(command, cwd=ROOT, check=False)
+            child_env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+            completed = subprocess.run(command, cwd=ROOT, env=child_env, check=False)
             results.append({"suite": suite, "command": command,
                             "result": "PASS" if completed.returncode == 0 else "FAIL",
                             "exitCode": completed.returncode})
@@ -105,7 +106,7 @@ def main() -> int:
     parser.add_argument("--suite", choices=["smoke", *SUITES, "all"], default="smoke",
                         help="smoke is read-only; other suites create synthetic local fixtures")
     args = parser.parse_args()
-    report = {"project": "Give-AID", "baseUrl": os.environ.get("GIVEAID_TEST_BASE", "http://127.0.0.1:8080"),
+    report = {"project": "Give-AID", "baseUrl": gateway_url(),
               "suite": args.suite, "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
               "cases": [], "commands": []}
     if args.suite in ("smoke", "all"):

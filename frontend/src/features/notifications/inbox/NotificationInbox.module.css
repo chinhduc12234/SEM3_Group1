@@ -67,7 +67,23 @@
 .pushStatus { margin: .5rem 0 0; color: #465e53; font-size: .875rem; text-align: end; }
 .pushStatus:empty { margin: 0; }
 .connectionStatus { color: #465e53; font-size: .83rem; }
-.toolbar .actions button[aria-pressed="true"] {
+.filters {
+  display: flex;
+  gap: .2rem;
+  padding: .25rem;
+  border: 1px solid #dbe6de;
+  border-radius: 12px;
+  background: #f2f7f3;
+}
+.inbox .filters > button {
+  padding: .5rem clamp(.55rem, 2vw, 1rem);
+  background: transparent;
+  color: #24543e;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.inbox .filters > button:hover { background: #e4f0e8; }
+.inbox .filters > button[aria-pressed="true"] {
   color: #fff;
   background: #175841;
   border-color: #175841;
@@ -86,18 +102,21 @@
   margin: 16px 0;
 }
 .list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   border: 1px solid #e0e8e4;
   margin-bottom: 12px;
   border-radius: 14px;
   background: #fff;
-  overflow: hidden;
+  box-shadow: 0 2px 8px rgb(23 88 65 / 4%);
 }
 .list li.isUnread {
   background: #f0faf4;
   border-color: #abd5ba;
 }
 .list li:hover { border-color: #7eaa94; }
-.list li > button {
+.list li > .itemMain {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -108,8 +127,24 @@
   background: transparent;
   color: #20392f;
   border: 0;
-  cursor: pointer;
 }
+.inbox .list li > .deleteButton {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  margin-inline: 6px 16px;
+  border: 1px solid #f2ceca;
+  border-radius: 10px;
+  background: #fff5f4;
+  color: #c72e25;
+}
+.inbox .list li > .deleteButton:hover:not(:disabled) {
+  border-color: #d4463c;
+  background: #ffe5e2;
+}
+.inbox .list li > .deleteButton:focus-visible { outline-color: #c72e25; }
 .itemContent {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -146,12 +181,13 @@
     padding: 12px;
     margin: 12px auto;
   }
-  .list li > button {
+  .list li > .itemMain {
     padding: 16px;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px 10px;
   }
   .list .itemAction { grid-column: 2; text-align: start; }
+  .inbox .list li > .deleteButton { margin-inline: 0 10px; }
 }
 .inbox button {
   border: 1px solid transparent;
@@ -172,11 +208,11 @@
   opacity: 0.55;
   cursor: default;
 }
-:global(.ga-site) .inbox .list li > button {
+.inbox .list li > .itemMain {
   background: transparent;
   color: #20392f;
   border: 0;
-  border-radius: 0;
+  border-radius: 12px;
   padding: 18px 22px;
   font-weight: 400;
 }
@@ -187,7 +223,7 @@
   border-color: #ccddd3;
 }
 @media (max-width: 600px) {
-  :global(.ga-site) .inbox .list li > button {
+  .inbox .list li > .itemMain {
     padding: 16px;
   }
 }
@@ -218,7 +254,7 @@
   font-weight: 700;
   text-align: end;
 }
-.list li:hover .itemAction { text-decoration: underline; text-underline-offset: .2em; }
+.itemMain:hover .itemAction { text-decoration: underline; text-underline-offset: .2em; }
 .empty {
   margin: 1rem 0;
   padding: 2rem 1rem;

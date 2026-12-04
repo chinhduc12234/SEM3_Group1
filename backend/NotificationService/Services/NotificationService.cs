@@ -14,7 +14,8 @@ public sealed class NotificationInbox(NotificationRepository repository, IDataPr
     IHubContext<NotificationHub> hub, IOptions<FirebaseOptions> options)
 {
     private readonly IDataProtector protector = protection.CreateProtector("GiveAid.Notification.PushToken.v1");
-    public Task<NotificationPage> List(NotificationActor actor, int page, bool unread, CancellationToken ct) => repository.List(actor.UserId, page, unread, ct);
+    public Task<NotificationPage> List(NotificationActor actor, int page, bool unread, bool readOnly, CancellationToken ct) =>
+        repository.List(actor.UserId, page, unread, ct, readOnly);
     public Task<int> Unread(NotificationActor actor, CancellationToken ct) => repository.Unread(actor.UserId, ct);
     public async Task<NotificationDto> Open(NotificationActor actor, Guid id, CancellationToken ct)
     {
@@ -33,6 +34,11 @@ public sealed class NotificationInbox(NotificationRepository repository, IDataPr
         await repository.ReadAll(actor.UserId, through, ct);
         await Notify(actor.UserId, ct);
     }
+    public async Task Delete(NotificationActor actor, Guid id, CancellationToken ct)
+    {
+        if (await repository.Delete(actor.UserId, id, ct) > 0)
+            await Notify(actor.UserId, ct);
+    }
     public Task Subscribe(NotificationActor actor, string token, CancellationToken ct)
     {
         if (!options.Value.Enabled) throw new ApiException(503, "Thông báo đẩy chưa được cấu hình.");
@@ -43,7 +49,7 @@ public sealed class NotificationInbox(NotificationRepository repository, IDataPr
     public Task<int> Unsubscribe(NotificationActor actor, CancellationToken ct) => repository.Unsubscribe(actor, ct);
     private async Task Notify(Guid userId, CancellationToken ct)
     {
-        // Read state already committed. Catch-up GET also synchronizes tabs if realtime is temporarily down.
+        // The inbox change is already committed. Catch-up GET synchronizes tabs if realtime is temporarily down.
         try { await hub.Clients.User(userId.ToString()).SendAsync("notificationsChanged", ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { }
     }

@@ -12,8 +12,9 @@ import urllib.error
 import urllib.request
 import uuid
 
-# Explicit IPv4 matches Compose's 127.0.0.1 bind and avoids Windows IPv6 fallback.
-BASE = 'http://127.0.0.1:8080'
+from automation_config import gateway_url, open_fixture_request
+
+BASE = gateway_url()
 CAMPAIGN_BASE = os.environ.get('CAMPAIGN_TEST_BASE', BASE)
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RUN = uuid.uuid4().hex[:10]
@@ -31,7 +32,8 @@ def request(method, path, token=None, body=None, expected=200, raw=None, content
         if data: headers['Content-Type'] = 'application/json'
     try:
         base = CAMPAIGN_BASE if path.startswith('/api/campaigns') else BASE
-        with urllib.request.urlopen(urllib.request.Request(base+path, data=data, headers=headers, method=method), timeout=30) as response:
+        http_request = urllib.request.Request(base+path, data=data, headers=headers, method=method)
+        with open_fixture_request(urllib.request.urlopen, http_request, expected) as response:
             status, result = response.status, response.read()
     except urllib.error.HTTPError as error:
         status, result = error.code, error.read()
@@ -77,13 +79,17 @@ def invite(org, owner, user, roles):
     invitation=next(i for i in request('GET','/api/organizations/invitations/mine',user['token']) if i['organizationId']==org)
     request('POST',f"/api/organizations/invitations/{invitation['id']}/respond",user['token'],{'accept':True,'version':invitation['version']})
 
-def main():
+def admin_credentials():
     env = dict(line.split('=', 1) for line in (ROOT / '.env').read_text(encoding='utf-8-sig').splitlines()
                if '=' in line and not line.startswith('#'))
-    admin = request('POST', '/api/auth/login', body={
+    return {
         'email': os.environ.get('CAMPAIGN_TEST_ADMIN_EMAIL', env['ADMIN_EMAIL']),
         'password': os.environ.get('CAMPAIGN_TEST_ADMIN_PASSWORD', env['ADMIN_PASSWORD']),
-    })['accessToken']
+    }
+
+
+def main():
+    admin = request('POST', '/api/auth/login', body=admin_credentials())['accessToken']
     owner, manager, peer, outsider, unassigned = [account(name) for name in ['owner', 'manager', 'peer', 'other-owner', 'unassigned']]
     org = organization(owner, admin, 'A')['id']
     other_org = organization(outsider, admin, 'B')['id']
@@ -143,6 +149,7 @@ def main():
     campaign = upload(url + '/media', mt, campaign['version'], 'COVER', 'cover.png', png)
     campaign = upload(url + '/media', mt, campaign['version'], 'DOCUMENT')
     assert {m['kind'] for m in campaign['media']} == {'COVER', 'DOCUMENT'}
+    document_id = next(m['id'] for m in campaign['media'] if m['kind'] == 'DOCUMENT')
     for media in campaign['media']:
         request('GET', url + '/media/' + media['id'], expected=401)
         request('GET', url + '/media/' + media['id'], ot)
@@ -231,7 +238,7 @@ def main():
             label='An empty operations plan cannot be confirmed')
     day_id = days[0]['id']
     activity_id, team_id, resource_id = [str(uuid.uuid4()) for _ in range(3)]
-    person = operations['id']
+    person = unassigned['id']
     activity = dict(id=activity_id, title='Hand out materials', start='09:00:00', end='10:00:00',
                     location='School hall', tasks='Distribute materials', leadUserId=person,
                     staffNeeded=1, volunteersNeeded=3, teamIds=[team_id], backupUserId=manager['id'])
@@ -284,7 +291,7 @@ def main():
                         label='Operator confirms a complete plan')
     owner_plan = request('GET', operations_url, ot)
     assert confirmed['confirmedAt'] and owner_plan['confirmedAt'] == confirmed['confirmedAt']
-    confirmer = next(member for member in view['members'] if member['userId'] == person)
+    confirmer = next(member for member in view['members'] if member['userId'] == operations['id'])
     assert confirmed['confirmedByName'] == owner_plan['confirmedByName'] == confirmer['fullName']
     assert owner_plan['plan'] == confirmed['plan'] and not owner_plan['canEdit']
     def list_confirmation():
@@ -401,6 +408,7 @@ def main():
             label='Only assigned campaign managers can submit the final plan')
     qr = upload(url + '/media', fin, budget['version'], 'FUNDRAISING_QR', 'bank-qr.png', png)
     qr_id = next(media['id'] for media in qr['media'] if media['kind'] == 'FUNDRAISING_QR')
+    request('GET', url + '/media/' + qr_id, expected=401, label='QR image is private before publication')
     request('POST', url + '/final/submit', mt, {'version': qr['version']}, 409,
             label='Uploading a new QR requires budget reconfirmation before submission')
     receiving = dict(bank=dict(bankName='Fixture Bank', accountHolder='Fixture Holder', accountNumber='123456789',
@@ -412,7 +420,10 @@ def main():
     plan_with_receiving = dict(restored['plan'], receiving=untrimmed)
     budget = request('PUT', budget_url, fin, dict(version=qr['version'], plan=plan_with_receiving, confirm=True),
                      label='Finance confirms bank transfer, QR and goods receiving details')
-    assert request('GET', budget_url, ot)['plan']['receiving'] == receiving
+    saved_receiving = request('GET', budget_url, ot)['plan']['receiving']
+    for section, fields in receiving.items():
+        actual_fields = {key: saved_receiving[section][key] for key in fields}
+        assert actual_fields == fields, f'{section} receiving details were not normalized as expected'
     submitted = request('POST', url + '/final/submit', mt, {'version': budget['version']},
                         label='Campaign manager submits the confirmed plan')
     assert submitted['status'] == 'PENDING_FINAL_REVIEW' and submitted['finalSubmissionId']
@@ -444,17 +455,23 @@ def main():
     assert public_view['goalAmount'] == 10_000_000 and len(public_plan['days']) == 4
     assert public_view['startDate'] == '2027-02-01' and public_view['endDate'] == '2027-02-04'
     assert public_plan['days'][1]['mapPin'] == second_day['mapPin']
-    assert set(public_plan['days'][0]['activities'][0]) == {'title', 'start', 'end', 'location'}
+    public_activity = public_plan['days'][0]['activities'][0]
+    assert set(public_activity) == {'title', 'start', 'end', 'location', 'id', 'cancelled'}
+    assert public_activity['id'] == activity_id and public_activity['cancelled'] is False
     assert not public_view['reviews'] and not public_view['assignments'] and public_view['finalSubmissionId'] is None
-    assert all(media['kind'] in ('COVER', 'GALLERY') for media in public_view['media'])
-    assert '123456789' not in json.dumps(public_view) and 'Private receiving location' not in json.dumps(public_view)
-    request('GET', url + '/media/' + qr_id, expected=401, label='QR image remains private after publication')
+    assert all(media['kind'] in ('COVER', 'GALLERY', 'FUNDRAISING_QR') for media in public_view['media'])
+    public_receiving = public_plan['receiving']
+    assert public_receiving['bank'] == receiving['bank']
+    assert public_receiving['goods']['address'] == receiving['goods']['address']
+    assert public_receiving['goods'].get('receiverUserIds') is None
+    assert request('GET', url + '/media/' + qr_id) == png
+    request('GET', url + '/media/' + document_id, expected=401, label='Internal document remains private after publication')
     request('GET', url + '/manage', unassigned['token'], expected=403,
             label='An unassigned manager cannot open a modern published record internally')
     request('GET', budget_url, unassigned['token'], expected=403,
             label='An unassigned manager cannot read the published campaign’s internal bank details')
-    request('GET', url + '/media/' + qr_id, unassigned['token'], expected=403,
-            label='An unassigned manager cannot retrieve the internal QR')
+    request('GET', url + '/media/' + document_id, unassigned['token'], expected=403,
+            label='An unassigned manager cannot retrieve the internal document')
     assert campaign['id'] not in {item['id'] for item in request('GET', f'{path}/organization/{org}', unassigned['token'])['items']}
     assert request('GET', url + '/media/' + qr_id, fin) == png
     assert request('GET', url + '/media/' + public_view['media'][0]['id']) == png

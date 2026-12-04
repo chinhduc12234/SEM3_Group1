@@ -15,6 +15,13 @@ import { StatusPill } from "@/shared/ui/StatusVisuals";
 
 import { inboxDestination } from "./inboxDestination";
 
+const filters = [
+  { value: "all", label: "Tất cả" },
+  { value: "unread", label: "Chưa đọc" },
+  { value: "read", label: "Đã đọc" },
+] as const;
+type InboxFilter = (typeof filters)[number]["value"];
+
 function actionLabel(destination: string) {
   if (destination.startsWith("/account/participation/")) return "Xem lịch nhóm";
   if (destination.includes("/manage/budget/")) return "Xem ngân sách";
@@ -38,15 +45,20 @@ function Inbox() {
   const { revision, connected, pushEnabled, pushOptIn, pushState, busy, enablePush, disablePush, refresh } =
     useNotifications();
   const [page, setPage] = useState(1);
-  const [unread, setUnread] = useState(false);
-  const [result, setResult] = useState<InboxPage | null>(null);
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [loaded, setLoaded] = useState<{ key: string; data: InboxPage } | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pushAction, setPushAction] = useState<"enable" | "disable" | null>(null);
+  const listKey = `${user?.id ?? ""}:${filter}:${page}`;
+  const result = loaded?.key === listKey ? loaded.data : null;
   useEffect(() => {
     let active = true;
-    api<InboxPage>(`/api/notifications?page=${page}&unread=${unread}`)
+    const query = new URLSearchParams({ page: String(page) });
+    if (filter === "unread") query.set("unread", "true");
+    if (filter === "read") query.set("readOnly", "true");
+    api<InboxPage>(`/api/notifications?${query}`)
       .then((data) => {
         if (active) {
           const lastPage = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
@@ -54,7 +66,7 @@ function Inbox() {
             setPage(lastPage);
             return;
           }
-          setResult(data);
+          setLoaded({ key: listKey, data });
           setError("");
         }
       })
@@ -64,7 +76,7 @@ function Inbox() {
     return () => {
       active = false;
     };
-  }, [page, unread, revision, user?.id]);
+  }, [page, filter, revision, listKey]);
   async function open(item: InboxItem) {
     setWorking(true);
     setError("");
@@ -82,12 +94,39 @@ function Inbox() {
   async function readAll() {
     if (!result) return;
     setWorking(true);
+    setError("");
     try {
       await api("/api/notifications/read-all", {
         method: "PUT",
         body: JSON.stringify({ through: result.asOf }),
       });
       toast.success(t("Đã đánh dấu tất cả đã đọc."));
+      await refresh();
+    } catch (ex) {
+      setError((ex as Error).message);
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function deleteItem(item: InboxItem) {
+    if (!window.confirm(t("Bạn có muốn xóa thông báo này?"))) return;
+    setWorking(true);
+    setError("");
+    try {
+      await api(`/api/notifications/${item.id}`, { method: "DELETE" });
+      setLoaded((current) => {
+        if (!current?.data.items.some((entry) => entry.id === item.id)) return current;
+        return {
+          key: current.key,
+          data: {
+            ...current.data,
+            items: current.data.items.filter((entry) => entry.id !== item.id),
+            totalCount: current.data.totalCount - 1,
+            unreadCount: Math.max(0, current.data.unreadCount - (item.readAt ? 0 : 1)),
+          },
+        };
+      });
+      toast.success(t("Đã xóa thông báo."));
       await refresh();
     } catch (ex) {
       setError((ex as Error).message);
@@ -132,27 +171,19 @@ function Inbox() {
           </button>
         </div>
         <div className={notificationsStyles.toolbar}>
-          <div className={notificationsStyles.actions} role="group" aria-label="Lọc thông báo">
-            <button
-              className={!unread ? "" : "secondary"}
-              aria-pressed={!unread}
-              onClick={() => {
-                setUnread(false);
-                setPage(1);
-              }}
-            >
-              Tất cả
-            </button>
-            <button
-              className={unread ? "" : "secondary"}
-              aria-pressed={unread}
-              onClick={() => {
-                setUnread(true);
-                setPage(1);
-              }}
-            >
-              Chưa đọc
-            </button>
+          <div className={notificationsStyles.actions}>
+            <div className={notificationsStyles.filters} role="group" aria-label={t("Lọc thông báo")}>
+              {filters.map(({ value, label }) => (
+                <button key={value} type="button" aria-pressed={filter === value}
+                  onClick={() => {
+                    setError("");
+                    setFilter(value);
+                    setPage(1);
+                  }}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
             <button className={notificationsStyles.reloadButton} type="button" onClick={() => void reloadInbox()}
               aria-label="Tải lại thông báo" title="Tải lại" aria-busy={refreshing} disabled={refreshing}>
               <Image className={refreshing ? notificationsStyles.spinning : undefined} src="/images/refresh-gold.png"
@@ -205,9 +236,12 @@ function Inbox() {
             <ul className={notificationsStyles.list}>
               {result.items.map((item) => {
                 const destination = inboxDestination(item);
+                const canOpen = Boolean(destination || !item.readAt);
+                const Content = canOpen ? "button" : "div";
                 return (
                   <li key={item.id} className={item.readAt ? "" : notificationsStyles.isUnread}>
-                    <button onClick={() => open(item)} disabled={working}>
+                    <Content className={notificationsStyles.itemMain}
+                      {...(canOpen ? { type: "button" as const, onClick: () => void open(item), disabled: working } : {})}>
                       <span className={notificationsStyles.dot} aria-hidden="true" />
                       <span className={notificationsStyles.itemContent}>
                         <span className={notificationsStyles.inboxLabels}>
@@ -222,6 +256,14 @@ function Inbox() {
                       {(destination || !item.readAt) && <span className={notificationsStyles.itemAction}>
                         {destination ? actionLabel(destination) : "Đánh dấu đã đọc"} {destination && <span aria-hidden="true">→</span>}
                       </span>}
+                    </Content>
+                    <button className={notificationsStyles.deleteButton} type="button" disabled={working}
+                      onClick={() => void deleteItem(item)} title={t("Xóa thông báo")}
+                      aria-label={`${t("Xóa thông báo")}: ${item.title}`}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 6h16M9 6V4h6v2M6 9l1 11h10l1-11M10 10v7m4-7v7" />
+                      </svg>
                     </button>
                   </li>
                 );
@@ -229,9 +271,8 @@ function Inbox() {
             </ul>
             {!result.items.length && (
               <p className={notificationsStyles.empty}>
-                {unread
-                  ? "Bạn đã đọc hết thông báo."
-                  : "Chưa có thông báo."}
+                {t(filter === "read" ? "Chưa có thông báo đã đọc."
+                  : filter === "unread" ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo.")}
               </p>
             )}
             {result.totalCount > result.pageSize && <nav className={notificationsStyles.pagination} aria-label="Phân trang thông báo">

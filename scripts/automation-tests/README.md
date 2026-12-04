@@ -14,8 +14,9 @@ python scripts/run-automation-suite.py --suite smoke
 
 Smoke checks cover the web homepage, service liveness routes, anonymous access
 to protected endpoints, and a rejected login with synthetic credentials. They
-do not create or change application records. Set `GIVEAID_TEST_BASE` to override
-the default `http://127.0.0.1:8080` gateway URL.
+do not create or change application records. The runner uses `WEB_PORT` from
+the environment or the local `.env`, defaulting to 8080. Set
+`GIVEAID_TEST_BASE` to use another local gateway URL.
 
 ## Integration suites
 
@@ -35,6 +36,16 @@ scripts create synthetic local accounts and business fixtures; they are for a
 local development stack only. They may retain fixture data for inspection or
 restart a local service as described by the individual script documentation.
 Do not target a shared or production environment.
+
+Set `EMAILJS_ENABLED=false` and `FIREBASE_ENABLED=false` on the local test
+containers before running integration fixtures. Keep notification inbox
+delivery enabled for the notification checks. Set `GIVEAID_PLAYWRIGHT_MODULE`
+to the absolute path of an installed `playwright-core` package to include the
+Chrome session checks in an `all` run.
+
+The surveys suite checks the current paused state documented in
+[`CAMPAIGNS.md`](../../docs/CAMPAIGNS.md). The two original survey scripts
+describe the former workflow, which requires the retired `SURVEY_STAFF` role.
 
 The workbook `outputs/automation-test-20261204/Automation_Test_Give-AID_Full.xlsx`
 uses the supplied template's testcase fields on every sheet, adds actual results

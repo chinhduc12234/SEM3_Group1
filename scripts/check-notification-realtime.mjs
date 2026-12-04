@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import signalr from "../frontend/node_modules/@microsoft/signalr/dist/cjs/index.js";
 const { HubConnectionBuilder, LogLevel } = signalr;
 const env = Object.fromEntries(fs.readFileSync(new URL("../.env", import.meta.url), "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter(x => x && !x.startsWith("#") && x.includes("=")).map(x => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
-const root = `http://localhost:${env.WEB_PORT || 8080}`;
+const root = new URL(process.env.GIVEAID_TEST_BASE || `http://localhost:${process.env.WEB_PORT || env.WEB_PORT || 8080}`).origin;
 const password = "Ga1!" + randomUUID();
 const users = [], sessions = [], connections = [], org = randomUUID(), eventIds = [];
 const sql = (db, statement) => execFileSync("docker", ["exec", "-e", "SQLCMDPASSWORD", "give-aid-sqlserver-1", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-C", "-b", "-I", "-d", db, "-Q", statement], { env: { ...process.env, SQLCMDPASSWORD: env.SQL_SA_PASSWORD }, stdio: ["ignore", "pipe", "pipe"] });

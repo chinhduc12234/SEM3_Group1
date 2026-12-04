@@ -9,11 +9,12 @@ namespace NotificationService.Repositories;
 // All queries that expose user data are scoped here. No caller-provided recipient IDs in public APIs.
 public sealed class NotificationRepository(NotificationDb db)
 {
-    public async Task<NotificationPage> List(Guid userId, int page, bool unread, CancellationToken ct)
+    public async Task<NotificationPage> List(Guid userId, int page, bool unread, CancellationToken ct, bool readOnly = false)
     {
         var asOf = DateTimeOffset.UtcNow;
         var own = db.Notifications.AsNoTracking().Where(x => x.UserId == userId && x.CreatedAt <= asOf);
-        var query = unread ? own.Where(x => x.ReadAt == null) : own;
+        var query = unread ? own.Where(x => x.ReadAt == null)
+            : readOnly ? own.Where(x => x.ReadAt != null) : own;
         return new(await query.CountAsync(ct), await own.CountAsync(x => x.ReadAt == null, ct), page, 20, asOf,
             await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip((page - 1) * 20).Take(20)
                 .Select(x => new NotificationDto(x.Id, x.Kind, x.Title, x.Message, x.Url, x.CreatedAt, x.ReadAt)).ToListAsync(ct));
@@ -33,6 +34,9 @@ public sealed class NotificationRepository(NotificationDb db)
     public Task<int> ReadAll(Guid user, DateTimeOffset through, CancellationToken ct) => db.Notifications
         .Where(x => x.UserId == user && x.ReadAt == null && x.CreatedAt <= through)
         .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadAt, DateTimeOffset.UtcNow), ct);
+    public Task<int> Delete(Guid user, Guid id, CancellationToken ct) => db.Notifications
+        .Where(x => x.UserId == user && x.Id == id)
+        .ExecuteDeleteAsync(ct);
     public Task<int> Unsubscribe(NotificationActor actor, CancellationToken ct) => db.Subscriptions
         .Where(x => x.UserId == actor.UserId && x.SessionId == actor.SessionId && x.IsActive)
         .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsActive, false).SetProperty(x => x.ProtectedToken, ""), ct);

@@ -14,9 +14,11 @@ import urllib.request
 import urllib.error
 import uuid
 
+from automation_config import gateway_url, open_fixture_request
+
 ROOT = Path(__file__).resolve().parents[1]
 ENV = dict(line.split("=", 1) for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines() if line and not line.startswith("#") and "=" in line)
-BASE = "http://127.0.0.1:" + ENV.get("WEB_PORT", "8080")
+BASE = gateway_url()
 count = 0
 users = []
 organizations = []
@@ -43,7 +45,7 @@ class Client:
             headers["Content-Type"] = content_type
         request = urllib.request.Request(BASE + path, data=body, headers=headers, method=method)
         try:
-            response = self.opener.open(request, timeout=30)
+            response = open_fixture_request(self.opener.open, request, expected)
         except urllib.error.HTTPError as ex:
             response = ex
         content = response.read()

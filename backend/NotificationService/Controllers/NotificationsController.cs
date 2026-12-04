@@ -12,8 +12,8 @@ public sealed class NotificationsController(NotificationInbox inbox, IOptions<Fi
 {
     private NotificationActor Actor => NotificationActor.From(User);
     [HttpGet]
-    public Task<NotificationPage> List([FromQuery] int page = 1, [FromQuery] bool unread = false, CancellationToken ct = default) =>
-        inbox.List(Actor, Math.Clamp(page, 1, 10000), unread, ct);
+    public Task<NotificationPage> List([FromQuery] int page = 1, [FromQuery] bool unread = false, [FromQuery] bool readOnly = false, CancellationToken ct = default) =>
+        inbox.List(Actor, Math.Clamp(page, 1, 10000), unread, readOnly, ct);
     [HttpGet("unread-count")]
     public async Task<object> Unread(CancellationToken ct) => new { count = await inbox.Unread(Actor, ct) };
     [HttpPut("{id:guid}/read")]
@@ -22,6 +22,12 @@ public sealed class NotificationsController(NotificationInbox inbox, IOptions<Fi
     public Task<NotificationDto> Open(Guid id, CancellationToken ct) => inbox.Open(Actor, id, ct);
     [HttpPut("read-all")]
     public async Task<IActionResult> ReadAll(ReadAllRequest request, CancellationToken ct) { await inbox.ReadAll(Actor, request.Through, ct); return NoContent(); }
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await inbox.Delete(Actor, id, ct);
+        return NoContent();
+    }
     [HttpPost("push-subscriptions")]
     public async Task<IActionResult> Subscribe(SubscribeRequest request, CancellationToken ct) { await inbox.Subscribe(Actor, request.Token, ct); return NoContent(); }
     [HttpDelete("push-subscriptions/current-session")]
