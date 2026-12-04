@@ -70,7 +70,7 @@ export default function NotificationProvider({ children }: { children: ReactNode
       unsubscribe.current = await registerBrowserPush(config, false);
       setPushEnabled(true);
       setPushOptIn(true);
-      setPushState("Đã bật thông báo trình duyệt.");
+      setPushState("Đã thông báo");
     } catch (ex) {
       setPushState((ex as Error).message);
     } finally {
@@ -85,7 +85,7 @@ export default function NotificationProvider({ children }: { children: ReactNode
       await disableBrowserPush();
       setPushEnabled(false);
       setPushOptIn(false);
-      setPushState("Đã tắt push cho phiên đăng nhập này.");
+      setPushState("Đã tắt thông báo");
     } catch (ex) {
       setPushState((ex as Error).message);
     } finally {
@@ -168,7 +168,7 @@ export default function NotificationProvider({ children }: { children: ReactNode
             unsubscribe.current?.();
             unsubscribe.current = stop;
             setPushEnabled(true);
-            setPushState("Đã bật thông báo trình duyệt.");
+            setPushState("Đã thông báo");
           }
         })
         .catch(() => {

@@ -1,6 +1,7 @@
 "use client";
 import notificationsStyles from "./NotificationInbox.module.css";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Protected from "@/features/auth/components/Protected";
@@ -41,6 +42,8 @@ function Inbox() {
   const [result, setResult] = useState<InboxPage | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pushAction, setPushAction] = useState<"enable" | "disable" | null>(null);
   useEffect(() => {
     let active = true;
     api<InboxPage>(`/api/notifications?page=${page}&unread=${unread}`)
@@ -92,6 +95,23 @@ function Inbox() {
       setWorking(false);
     }
   }
+  async function togglePush() {
+    const action = pushEnabled ? "disable" : "enable";
+    setPushAction(action);
+    try {
+      await (action === "enable" ? enablePush() : disablePush());
+    } finally {
+      setPushAction(null);
+    }
+  }
+  async function reloadInbox() {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
   return (
     <LocalizedTree>
       <section className={notificationsStyles.inbox}>
@@ -133,29 +153,47 @@ function Inbox() {
             >
               Chưa đọc
             </button>
-            <button className="quiet" onClick={() => void refresh()}>
-              Tải lại
+            <button className={notificationsStyles.reloadButton} type="button" onClick={() => void reloadInbox()}
+              aria-label="Tải lại thông báo" title="Tải lại" aria-busy={refreshing} disabled={refreshing}>
+              <Image className={refreshing ? notificationsStyles.spinning : undefined} src="/images/refresh-gold.png"
+                width={28} height={28} alt="" aria-hidden="true" />
             </button>
           </div>
-          <details className={notificationsStyles.push}>
-            <summary>
-              <span>Thông báo trên trình duyệt</span>
-              <StatusPill tone={pushEnabled ? "positive" : pushOptIn ? "warning" : "neutral"}>
-                {t(pushEnabled ? "Đã bật trên trình duyệt" : pushOptIn ? "Chưa kết nối" : "Đang tắt trên trình duyệt")}
-              </StatusPill>
-            </summary>
-            <p className="muted">Nhận thông báo hệ thống khi Give-AID chạy nền.</p>
-            <p className="muted">Nếu Chrome đã cho phép nhưng Windows chưa hiện biểu ngữ, hãy kiểm tra quyền của Chrome trong Cài đặt → Hệ thống → Thông báo.</p>
-            <div className={notificationsStyles.actions}>
-              <button className={pushEnabled ? "secondary" : "primary"} disabled={busy}
-                onClick={pushEnabled ? disablePush : enablePush}>
-                {t(busy ? "Đang cập nhật…" : pushEnabled ? "Tắt thông báo" : "Bật thông báo")}
+          <div className={notificationsStyles.pushControls}>
+            {pushOptIn && !pushEnabled && (
+              <button type="button" className="secondary" disabled={busy} onClick={disablePush}>
+                {t("Tắt thông báo")}
               </button>
-              {pushOptIn && !pushEnabled && <button className="secondary" disabled={busy} onClick={disablePush}>{t("Tắt thông báo")}</button>}
-            </div>
-            {pushState && <p role="status">{pushState}</p>}
-          </details>
+            )}
+            <button
+              type="button"
+              className={notificationsStyles.pushBell}
+              aria-label={t("Thông báo trên trình duyệt")}
+              aria-pressed={pushAction ? pushAction === "enable" : pushEnabled}
+              aria-busy={busy || pushAction !== null}
+              title={t(busy || pushAction ? "Đang cập nhật…" : pushEnabled ? "Tắt thông báo" : "Bật thông báo")}
+              disabled={busy}
+              onClick={() => void togglePush()}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {pushAction ? (
+                  <>
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                    <circle cx="20" cy="20" r="2" fill="currentColor" stroke="none" />
+                  </>
+                ) : pushEnabled ? (
+                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                ) : (
+                  <path d="M3 3l18 18M9 4a6 6 0 0 1 9 5c0 2 .3 3.4.8 4.5M6 9c0 6-3 6-3 8h14M10 21h4" />
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
+        <p className={notificationsStyles.pushStatus} role="status">
+          {pushAction ? t("Đang cập nhật…") : pushState ? t(pushState) : pushOptIn && !pushEnabled ? t("Chưa kết nối") : ""}
+        </p>
         {error && (
           <p className="notice error" role="alert">
             {error}

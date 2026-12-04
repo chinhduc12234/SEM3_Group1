@@ -154,7 +154,6 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
                         <strong data-public-translation="">{activity.title}</strong>
                         <span>{[[activity.start?.slice(0, 5), activity.end?.slice(0, 5)].filter(Boolean).join(" – "),
                           activity.location || day.location || openings?.location].filter(Boolean).join(" · ")}</span>
-                        {activity.description && <span data-public-translation="">{activity.description}</span>}
                       </li>)}
                   </ul>}
                 </li>;

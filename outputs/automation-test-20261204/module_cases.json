@@ -1,0 +1,361 @@
+{
+  "Tài khoản": [
+    [
+      "TC-AUTH-01",
+      "Stack local; chưa có tài khoản fixture",
+      "Đăng ký email mới với mật khẩu hợp lệ",
+      "Tạo tài khoản USER và trả phiên hợp lệ",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-02",
+      "Email đã tồn tại",
+      "Đăng ký lại cùng email",
+      "Từ chối đăng ký trùng, không tạo bản ghi thứ hai",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-03",
+      "Tài khoản hợp lệ",
+      "Đăng nhập đúng mật khẩu",
+      "Trả access token và refresh cookie đúng thuộc tính bảo mật",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-04",
+      "Tài khoản hợp lệ",
+      "Đăng nhập với mật khẩu sai",
+      "Trả 401 và không tạo phiên",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-05",
+      "Không có access token",
+      "GET /api/auth/me",
+      "Trả 401",
+      "Smoke: PASS"
+    ],
+    [
+      "TC-AUTH-06",
+      "Có phiên đăng nhập",
+      "Refresh rồi dùng lại refresh cookie cũ",
+      "Token cũ bị từ chối; token mới còn hiệu lực",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-07",
+      "Có phiên đăng nhập",
+      "Đăng xuất rồi gọi API cần xác thực",
+      "Phiên bị thu hồi, API trả 401",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-AUTH-08",
+      "Có tài khoản",
+      "Đổi mật khẩu rồi dùng access token cũ",
+      "Các phiên cũ bị thu hồi",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Tổ chức": [
+    [
+      "TC-ORG-01",
+      "USER đã đăng nhập",
+      "Tạo hồ sơ tổ chức và gửi khi đủ thông tin",
+      "Hồ sơ vào PENDING_REVIEW",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-ORG-02",
+      "USER đã đăng nhập",
+      "Tạo hồ sơ thiếu dữ liệu bắt buộc",
+      "Từ chối validation, không tạo hồ sơ sai",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-ORG-03",
+      "Hồ sơ DRAFT",
+      "Tải giấy tờ sai loại hoặc sai chữ ký file",
+      "Từ chối tệp không hợp lệ",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-ORG-04",
+      "Hồ sơ thiếu tài liệu",
+      "Gửi hồ sơ",
+      "Không gửi cho tới khi hoàn tất đủ ba nhóm tài liệu",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-ORG-05",
+      "Hồ sơ PENDING_REVIEW",
+      "USER sửa hồ sơ hoặc Admin yêu cầu bổ sung",
+      "USER bị chặn sửa; Admin yêu cầu sửa cần lý do",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-ORG-06",
+      "Admin và hồ sơ PENDING_REVIEW",
+      "Phê duyệt hồ sơ",
+      "Tổ chức ACTIVE và người nộp nhận vai trò OWNER",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Workspace": [
+    [
+      "TC-WS-01",
+      "Thành viên đang hoạt động",
+      "Mở workspace và xem quyền hiện tại",
+      "Chỉ trả workspace của tổ chức có quyền",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-WS-02",
+      "OWNER và thành viên",
+      "Mời thành viên, chấp nhận lời mời",
+      "Membership và role được gán đúng tổ chức",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-WS-03",
+      "Thành viên không phải OWNER",
+      "Thử đổi role hoặc khóa thành viên",
+      "Trả 403 và không đổi quyền",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-WS-04",
+      "OWNER; thành viên mục tiêu hoạt động",
+      "Cập nhật role / trạng thái thành viên",
+      "Lưu thay đổi với version mới nhất",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-WS-05",
+      "Dữ liệu workspace có phân trang",
+      "Lấy members và activity",
+      "Trả dữ liệu đúng tổ chức và phân trang",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Campaign": [
+    [
+      "TC-CAM-01",
+      "CAMPAIGN_MANAGER cùng tổ chức ACTIVE",
+      "Tạo campaign với dữ liệu hợp lệ",
+      "Tạo DRAFT; nội dung chưa công khai",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-02",
+      "Manager không thuộc tổ chức",
+      "Tạo hoặc sửa campaign",
+      "Trả 403",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-03",
+      "Campaign DRAFT",
+      "Gửi duyệt hoặc nhập ngày không hợp lệ",
+      "Gửi đúng trạng thái; validation chặn dữ liệu sai",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-04",
+      "Campaign PENDING_REVIEW",
+      "Người tạo tự duyệt",
+      "Trả 403",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-05",
+      "Owner cùng tổ chức",
+      "Yêu cầu sửa, từ chối hoặc phê duyệt",
+      "Đổi trạng thái đúng và yêu cầu lý do khi cần",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-06",
+      "Campaign đang chỉnh sửa",
+      "Gửi version cũ",
+      "Trả 409, không ghi đè bản cập nhật mới",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-07",
+      "Campaign PUBLISHED",
+      "Xem campaign công khai và tài liệu riêng",
+      "Chỉ nội dung/tệp công khai đúng được hiển thị",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-CAM-08",
+      "Campaign có hoạt động và đội",
+      "Cập nhật team execution / timeline",
+      "Chỉ role phụ trách được cập nhật; version được kiểm tra",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Tình nguyện & quyên góp": [
+    [
+      "TC-VOL-01",
+      "Campaign tuyển tình nguyện viên",
+      "Đăng ký tham gia với tài khoản phù hợp",
+      "Tạo đăng ký đúng campaign và người dùng",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-VOL-02",
+      "Đăng ký đang chờ",
+      "Người duyệt xử lý đăng ký",
+      "Chỉ vai trò phụ trách được duyệt/từ chối",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-VOL-03",
+      "Lịch có hoạt động và nhóm",
+      "Xem lịch tình nguyện",
+      "Lịch khớp campaign, múi giờ và trạng thái",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-DON-01",
+      "Campaign quyên góp đang mở",
+      "Gửi khoản quyên góp demo hợp lệ",
+      "Ghi nhận đúng campaign và số tiền",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-DON-02",
+      "Campaign đã đóng hoặc dữ liệu sai",
+      "Tạo giao dịch quyên góp",
+      "Từ chối giao dịch không hợp lệ",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-DON-03",
+      "Điểm nhận hiện vật hợp lệ",
+      "Đặt lịch / ghi nhận hàng hiện vật",
+      "Kiểm tra điểm nhận, thời hạn, ngân sách và quyền",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Thông báo": [
+    [
+      "TC-NOTI-01",
+      "Người dùng đăng nhập",
+      "Mở inbox thông báo",
+      "Chỉ trả thông báo của tài khoản hiện tại",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-NOTI-02",
+      "Thông báo thuộc người dùng khác",
+      "Đánh dấu đã đọc",
+      "Trả 404; không sửa thông báo của người khác",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-NOTI-03",
+      "Có thông báo unread",
+      "Đọc tất cả tới mốc asOf",
+      "Không đánh dấu đã đọc thông báo đến sau mốc",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-NOTI-04",
+      "Có sự kiện nội bộ hợp lệ",
+      "Gửi event lặp lại cùng event ID",
+      "Không tạo inbox trùng; payload khác bị từ chối",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-NOTI-05",
+      "Có JWT hợp lệ",
+      "Kết nối realtime và kiểm tra sai origin",
+      "Chỉ phiên và origin hợp lệ nhận cập nhật",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "Khảo sát": [
+    [
+      "TC-SUR-01",
+      "SURVEY_STAFF thuộc tổ chức ACTIVE",
+      "Tạo và sửa báo cáo DRAFT",
+      "Server xác định tác giả; validate nội dung",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-SUR-02",
+      "Báo cáo DRAFT",
+      "Tải ảnh hợp lệ và ảnh giả/script",
+      "Chỉ nhận JPEG/PNG đúng định dạng và giới hạn",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-SUR-03",
+      "Báo cáo có ảnh và Manager được phân công",
+      "Gửi báo cáo",
+      "Gửi đúng Manager; yêu cầu tối thiểu một ảnh",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-SUR-04",
+      "Báo cáo được gửi cho Manager khác",
+      "Manager không phụ trách xem/duyệt",
+      "Trả 403/404; ảnh vẫn riêng tư",
+      "Có script • chưa chạy trong lượt này"
+    ],
+    [
+      "TC-SUR-05",
+      "Báo cáo NEEDS_REVISION",
+      "Sửa, gửi lại và duyệt",
+      "Giữ lịch sử vòng xử lý, lưu thông báo đúng người",
+      "Có script • chưa chạy trong lượt này"
+    ]
+  ],
+  "API & triển khai": [
+    [
+      "TC-API-01",
+      "Stack local hoạt động",
+      "GET từng /health/{service}",
+      "Các service trả 200",
+      "Smoke: cần xử lý môi trường"
+    ],
+    [
+      "TC-API-02",
+      "Không có JWT",
+      "GET /api/auth/me",
+      "Trả 401",
+      "Smoke: PASS"
+    ],
+    [
+      "TC-API-03",
+      "Không có JWT",
+      "GET API workspace hoặc notification",
+      "Trả 401",
+      "Smoke: chưa xác định do timeout"
+    ],
+    [
+      "TC-API-04",
+      "Đăng nhập sai",
+      "POST /api/auth/login",
+      "Trả 401",
+      "Smoke: FAIL — nhận 403"
+    ],
+    [
+      "TC-DEP-01",
+      "Mã nguồn hiện tại",
+      "Parse Docker Compose và build solution",
+      "Cấu hình hợp lệ, không có lỗi build",
+      "Chưa chạy trong lượt này"
+    ],
+    [
+      "TC-DEP-02",
+      "Frontend hiện tại",
+      "Chạy npm run check:i18n và build",
+      "Không có lỗi kiểm tra i18n/build",
+      "Chưa chạy trong lượt này"
+    ]
+  ]
+}

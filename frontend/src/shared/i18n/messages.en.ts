@@ -1942,9 +1942,9 @@ export const en: Record<string, string> = Object.fromEntries([
   ["Thay đổi pháp lý chờ duyệt", "Legal changes awaiting review"],
   ["Quản trị viên", "Administrator"],
   ["Chưa tải được thông báo", "Could not load notifications"],
-  ["Đã bật thông báo trình duyệt.", "Browser notifications are enabled."],
+  ["Đã thông báo", "Notifications enabled."],
   [
-    "Đã tắt push cho phiên đăng nhập này.",
+    "Đã tắt thông báo",
     "Push notifications are disabled for this sign-in session.",
   ],
   [

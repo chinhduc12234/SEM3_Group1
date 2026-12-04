@@ -138,3 +138,13 @@ cd frontend
 npm ci
 npm run build
 ```
+
+## Automation test
+
+Chạy smoke test chỉ đọc trên Docker Compose local:
+
+```powershell
+python scripts/run-automation-suite.py --suite smoke
+```
+
+Chạy regression theo nhóm bằng `--suite auth|onboarding|workspace|campaigns|surveys|notifications|readiness|prelaunch`; `--suite all` chạy toàn bộ. Các nhóm regression tạo dữ liệu fixture giả trong database local. Xem [hướng dẫn automation test](scripts/automation-tests/README.md). Kết quả lần chạy gần nhất ghi ở `artifacts/automation-test-report.json`.
