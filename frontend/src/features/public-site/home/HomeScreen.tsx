@@ -6,104 +6,10 @@ import HeroSlideshow from "@/features/public-site/home/HeroSlideshow";
 import JoinButton from "@/features/public-site/participation/JoinButton";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 
-const causes = [
-  {
-    name: "Trẻ em",
-    image: "/images/causes/children-user.png",
-    label: "Bảo vệ và chăm sóc trẻ em",
-    href: "#tre-em",
-  },
-  {
-    name: "Giáo dục",
-    image: "/images/causes/education.jpg",
-    label: "Cơ hội học tập cho mọi trẻ em",
-    href: "#giao-duc",
-  },
-  {
-    name: "Sức khỏe",
-    image: "/images/causes/health-user.png",
-    label: "Sức khỏe và chăm sóc cộng đồng",
-    href: "#suc-khoe",
-  },
-  {
-    name: "Cộng đồng",
-    image: "/images/causes/community.jpg",
-    label: "Cùng nhau xây dựng cộng đồng",
-    href: "#suc-khoe",
-  },
-  {
-    name: "Người lớn tuổi",
-    image: "/images/causes/seniors-user.png",
-    label: "Quan tâm và hỗ trợ người lớn tuổi",
-    href: "#nguoi-lon-tuoi",
-  },
-  {
-    name: "Thiên tai",
-    image: "/images/causes/disaster-user.png",
-    label: "Hỗ trợ người dân sau thiên tai",
-    href: "#tre-em",
-  },
-];
-const stories = [
-  {
-    category: "Giáo dục · Trẻ em",
-    title: "Một cánh cửa mới đến tri thức",
-    place: "Bảo Yên, Lào Cai",
-    image:
-      "https://www.unicef.org/vietnam/sites/unicef.org.vietnam/files/styles/hero_desktop/public/UNI765704.webp?itok=auS69Feq",
-    alt: "Hai nữ sinh dân tộc Dao cùng khám phá bài học trên máy tính bảng",
-    credit: "UNICEF/UNI765704/Vũ Lê Hoàng",
-    summary:
-      "Trong lớp học vùng cao, Thơ và Hương lần đầu học với máy tính bảng và màn hình tương tác. Công nghệ mở ra trải nghiệm mới, giúp các em tự tin khám phá bài học.",
-    source: "https://www.unicef.org/vietnam/stories/new-window-learning",
-    sourceLabel: "Đọc câu chuyện tại UNICEF",
-    id: "giao-duc",
-  },
-  {
-    category: "Thiên tai · Trẻ em",
-    title: "Chiếc ba lô mới, hy vọng trở lại trường",
-    place: "Bản Phố, Lào Cai",
-    image:
-      "https://www.unicef.org/vietnam/sites/unicef.org.vietnam/files/styles/media_large_image/public/DSC01833.webp?itok=d5exhP3F",
-    alt: "Thào Seo Hà trong lớp học sau khi được hỗ trợ đồ dùng học tập",
-    credit: "UNICEF/UNI656760/Lê Lijour",
-    summary:
-      "Sau bão Yagi và trận lở đất làm sập nhà, cậu bé 13 tuổi Thào Seo Hà mất sách vở và phải nghỉ học. Ba lô cùng dụng cụ học tập mới giúp em từng bước quay lại với lớp.",
-    source:
-      "https://www.unicef.org/vietnam/vi/mot-chiec-ba-lo-moi-mot-hy-vong-moi-cau-chuyen-phuc-hoi-cua-thao-seo-ha-sau-bao",
-    sourceLabel: "Đọc câu chuyện tại UNICEF",
-    id: "tre-em",
-  },
-  {
-    category: "Sức khỏe · Cộng đồng",
-    title: "Cùng gia đình vượt qua mùa lũ",
-    place: "Tuyên Quang",
-    image:
-      "https://vietnam.un.org/sites/default/files/styles/large/public/2026-03/UNI887874_0.jpg?h=b8aa45f6&itok=8S4q_R1y",
-    alt: "Nhân viên dinh dưỡng hướng dẫn gia đình chăm sóc sức khỏe cho trẻ sau lũ",
-    credit: "UNICEF Việt Nam/Vũ Lê Hoàng",
-    summary:
-      "Nước lũ cô lập gia đình chị Mường nhiều ngày, trong khi các con cần được chăm sóc dinh dưỡng. Nhân viên y tế cộng đồng hướng dẫn sử dụng thực phẩm điều trị và kết nối gia đình với hỗ trợ thiết yếu.",
-    source: "https://vietnam.un.org/vi/node/312084",
-    sourceLabel: "Đọc câu chuyện tại Liên Hợp Quốc",
-    id: "suc-khoe",
-  },
-  {
-    category: "Người lớn tuổi · Thiên tai",
-    title: "Từng bước dựng lại cuộc sống sau lũ",
-    place: "Thái Nguyên",
-    image:
-      "https://civil-protection-humanitarian-aid.ec.europa.eu/sites/default/files/styles/embed_large/public/2026-06/rising_from_the_mud_recovery_from_floods_in_Vietnam_08.png?itok=jzYBryZx",
-    alt: "Một người phụ nữ lớn tuổi được hỗ trợ khôi phục nguồn nước sạch sau lũ",
-    credit: "Liên minh châu Âu / Mallika Panorat",
-    summary:
-      "Sau lũ, bà Nguyễn Thái Len và gia đình trở về căn nhà ngập bùn, giếng và nhà vệ sinh hư hỏng. Khoản hỗ trợ linh hoạt giúp gia đình làm giếng mới sâu hơn và khôi phục sinh kế.",
-    source:
-      "https://civil-protection-humanitarian-aid.ec.europa.eu/news-stories/stories/rising-mud-recovery-floods-vietnam_en?prefLang=uk",
-    sourceLabel: "Đọc câu chuyện tại EU ECHO",
-    id: "nguoi-lon-tuoi",
-  },
-];
+import homeContent from "../../../../public/giveaid-home.json";
+
+const { causes, stories, moments } = homeContent;
+
 export default function HomeScreen() {
   return (
     <LocalizedTree>
@@ -252,36 +158,12 @@ export default function HomeScreen() {
                 <p>Mỗi sự quan tâm đều góp phần gắn kết cộng đồng và mở ra những khởi đầu mới.</p>
               </div>
               <div className={homeStyles.momentsGrid}>
-                <figure>
-                  <img
-                    src="/images/community.jpg"
-                    alt="Cộng đồng cùng nhau sẻ chia"
-                    loading="lazy"
-                  />
-                  <figcaption>
-                    Gắn kết cộng đồng <span>01</span>
-                  </figcaption>
-                </figure>
-                <figure>
-                  <img
-                    src="/images/together.jpg"
-                    alt="Những người cùng chung tay giúp đỡ"
-                    loading="lazy"
-                  />
-                  <figcaption>
-                    Cùng nhau hành động <span>02</span>
-                  </figcaption>
-                </figure>
-                <figure>
-                  <img
-                    src="/images/volunteers.jpg"
-                    alt="Những bàn tay cùng chung sức"
-                    loading="lazy"
-                  />
-                  <figcaption>
-                    Lan tỏa sự tử tế <span>03</span>
-                  </figcaption>
-                </figure>
+                {moments.map((moment, index) => (
+                  <figure key={moment.src}>
+                    <img src={moment.src} alt={moment.alt} loading="lazy" />
+                    <figcaption>{moment.label} <span>{String(index + 1).padStart(2, "0")}</span></figcaption>
+                  </figure>
+                ))}
               </div>
             </div>
           </section>

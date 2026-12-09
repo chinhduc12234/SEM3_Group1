@@ -5,50 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 
-const slides = [
-  {
-    src: "/images/slide-1.jpg",
-    alt: "Trao nhu yếu phẩm hỗ trợ người dân sau mưa lũ",
-    label: "Chung tay sẻ chia",
-    title: "Một hành động nhỏ,",
-    accent: "một hy vọng lớn.",
-  },
-  {
-    src: "/images/slide-2.webp",
-    alt: "Những nụ cười trong buổi gặp gỡ và thăm hỏi người cao tuổi",
-    label: "Kết nối yêu thương",
-    title: "Trao đi quan tâm,",
-    accent: "nhận về nụ cười.",
-  },
-  {
-    src: "/images/slide-3.jpg",
-    alt: "Đôi bàn tay nâng niu một trái tim đỏ",
-    label: "Mỗi tấm lòng đều đáng quý",
-    title: "Sự tử tế bắt đầu",
-    accent: "từ chính bạn.",
-  },
-  {
-    src: "/images/slide-4.jpg",
-    alt: "Những người làm thiện nguyện đến thăm và trao quà cho một cụ bà",
-    label: "Đồng hành cùng cộng đồng",
-    title: "Đến gần hơn,",
-    accent: "để hiểu và sẻ chia.",
-  },
-  {
-    src: "/images/slide-5.jpg",
-    alt: "Những em nhỏ vui đùa bên nhau trước hiên nhà",
-    label: "Vì những ngày mai tươi sáng",
-    title: "Cùng vun đắp",
-    accent: "những nụ cười nhỏ.",
-  },
-  {
-    src: "/images/slide-6.webp",
-    alt: "Buổi thăm hỏi và tặng quà cho người cao tuổi",
-    label: "Lan tỏa điều tốt đẹp",
-    title: "Một lần chung tay,",
-    accent: "thêm nhiều ấm áp.",
-  },
-];
+import homeContent from "../../../../public/giveaid-home.json";
+
+const { slides } = homeContent;
 
 export default function HeroSlideshow() {
   const { t } = useLocale();
@@ -119,7 +78,7 @@ export default function HeroSlideshow() {
           ))}
           <div className={heroStyles.sliderCaption}>
             <span>{t(slide.label)}</span>
-            <span>{String(index + 1).padStart(2, "0")} / 06</span>
+            <span>{String(index + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</span>
           </div>
         </div>
       </div>
