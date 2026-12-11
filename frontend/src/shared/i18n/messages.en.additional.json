@@ -616,7 +616,7 @@
   "Khoản đã ghi chi thực tế cần được giữ trong dự toán.": "Expenses already recorded as actual spending must remain in the budget.",
   "Khoản ủng hộ": "Donation",
   "Khoản ủng hộ này đã được xác nhận.": "This donation has been confirmed.",
-  "Khoản ủng hộ {0} đ cho {1} trong chiến dịch {2} đã được ghi nhận (mô phỏng).": "Donation of {0} VND for {1} in campaign {2} has been recorded (simulated).",
+  "Khoản ủng hộ {0} đ cho {1} trong chiến dịch {2} đã được ghi nhận.": "Donation of {0} VND for {1} in campaign {2} has been recorded.",
   "Khoản ủng hộ đã được ghi nhận": "Donation has been recorded",
   "Khoảng thời gian dự kiến không hợp lệ.": "Invalid expected time period.",
   "Khoảng thời gian hoặc nội dung gây quỹ không hợp lệ.": "Invalid time period or fundraising details.",

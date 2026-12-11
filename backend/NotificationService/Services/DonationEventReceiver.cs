@@ -156,8 +156,8 @@ public sealed class DonationEventReceiver(NotificationDb db)
             return;
         }
 
-        var managerMessage = $"{item.DonorName} đã ủng hộ {item.Amount:N0} đ cho khoản {item.TargetName} của chiến dịch {item.CampaignTitle} (mô phỏng).";
-        var donorMessage = $"Khoản ủng hộ {item.Amount:N0} đ cho {item.TargetName} trong chiến dịch {item.CampaignTitle} đã được ghi nhận (mô phỏng).";
+        var managerMessage = $"{item.DonorName} đã ủng hộ {item.Amount:N0} đ cho khoản {item.TargetName} của chiến dịch {item.CampaignTitle}.";
+        var donorMessage = $"Khoản ủng hộ {item.Amount:N0} đ cho {item.TargetName} trong chiến dịch {item.CampaignTitle} đã được ghi nhận.";
         var recipients = item.FinanceUserIds.Append(item.DonorUserId).Distinct().Select(userId =>
         {
             var isDonor = userId == item.DonorUserId;
