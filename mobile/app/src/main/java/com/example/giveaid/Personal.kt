@@ -139,8 +139,8 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
             if (items.isEmpty()) Text("Bạn chưa có thông báo ở trang này.")
             items.forEach { row ->
                 HorizontalDivider()
-                ListItem(headlineContent = { Text(row.text("title")) },
-                    supportingContent = { Text(row.text("message"), maxLines = 2) },
+                ListItem(headlineContent = { Text(notificationCopy(row.text("title"))) },
+                    supportingContent = { Text(notificationCopy(row.text("message")), maxLines = 2) },
                     overlineContent = { if (row.isNull("readAt")) Text("Chưa đọc") },
                     trailingContent = { TextButton({
                         selected = row.text("id")
@@ -149,8 +149,8 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
             }
             items.firstOrNull { it.text("id") == selected }?.let { row ->
                 val campaign = Regex("""^/chien-dich/([\da-fA-F-]{36})(?:[?#].*)?$""").matchEntire(row.text("url"))?.groupValues?.get(1)
-                AlertDialog(onDismissRequest = { selected = "" }, title = { Text(row.text("title")) },
-                    text = { Text(row.text("message")) }, confirmButton = {
+                AlertDialog(onDismissRequest = { selected = "" }, title = { Text(notificationCopy(row.text("title"))) },
+                    text = { Text(notificationCopy(row.text("message"))) }, confirmButton = {
                         TextButton({ selected = ""; if (campaign != null) open("campaign|$campaign") }) {
                             Text(if (campaign == null) "Đóng" else "Xem chiến dịch")
                         }
@@ -162,6 +162,21 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun notificationCopy(source: String): String {
+    val locale = LocalLanguage.current.locale
+    if (locale != "en") return source
+    val donation = Regex("""^Khoản ủng hộ ([\d.,]+) đ cho (.+?) trong chiến dịch (.+?) đã được ghi nhận\.$""")
+        .matchEntire(source)
+    if (donation != null) {
+        val amount = donation.groupValues[1]
+        val target = publicCopy(donation.groupValues[2])
+        val campaign = publicCopy(donation.groupValues[3])
+        return "Donation of $amount VND for $target in campaign $campaign has been recorded."
+    }
+    return publicCopy(source)
 }
 
 @Composable

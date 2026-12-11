@@ -33,7 +33,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit) {
+internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit, openHome: () -> Unit) {
     var latestPayment by remember(id) { mutableStateOf<JSONObject?>(null) }
     val scroll = rememberScrollState()
     Screen(scroll) {
@@ -44,7 +44,7 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
 
             if (settled) {
                 LaunchedEffect(id) { scroll.scrollTo(0) }
-                PaymentSuccessScreen(transaction, openHistory)
+                PaymentSuccessScreen(transaction, openHistory, openHome)
             } else {
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -69,15 +69,17 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
 }
 
 @Composable
-private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Unit) {
+private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Unit, openHome: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val english = LocalLanguage.current.locale == "en"
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PaymentCelebration(transaction.text("reference"))
-            Text("Thanh toán thành công", style = MaterialTheme.typography.headlineSmall,
+            Text(if (english) "Payment successful" else "Thanh toán thành công", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("Khoản ủng hộ đã được ghi nhận. Cảm ơn bạn đã chung tay!",
+            Text(if (english) "Your donation has been received. Thank you for your support!"
+                else "Khoản ủng hộ đã được ghi nhận. Cảm ơn bạn đã chung tay!",
                 modifier = Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
@@ -111,6 +113,9 @@ private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Uni
             }
         }
         Primary("Xem lịch sử quyên góp", action = openHistory)
+        OutlinedButton(onClick = openHome, modifier = Modifier.fillMaxWidth()) {
+            Text("Về trang chủ")
+        }
     }
 }
 

@@ -328,7 +328,12 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                             "inbox" -> RequireUser(user, { open("login|") }) { InboxScreen(gateway, open) }
                             "campaign" -> CampaignDetail(gateway, id, user != null, protected, open)
                             "money" -> RequireUser(user, { open("login|$current") }) { MoneyScreen(gateway, id) { open("payment|$it") } }
-                            "payment" -> RequireUser(user, { open("login|$current") }) { PaymentScreen(gateway, id) { open("history|money") } }
+                            "payment" -> RequireUser(user, { open("login|$current") }) {
+                                PaymentScreen(gateway, id, openHistory = { open("history|money") }, openHome = {
+                                    tab = Destination.HOME
+                                    routes = arrayListOf()
+                                })
+                            }
                             "payment-scan" -> SandboxQrScannerScreen(gateway)
                             "appointment" -> RequireUser(user, { open("login|$current") }) { AppointmentScreen(gateway, id) }
                             "kind" -> RequireUser(user, { open("login|$current") }) { InKindScreen(gateway, id) { open("appointment|$it") } }
