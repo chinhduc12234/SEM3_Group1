@@ -85,6 +85,14 @@ public sealed class CampaignMedia
     public byte[] Content { get; set; } = [];
     public string? StoragePath { get; set; }
 }
+public sealed class SavedCampaign
+{
+    public Guid UserId { get; set; }
+    public Guid CampaignId { get; set; }
+    public Campaign Campaign { get; set; } = null!;
+    public DateTimeOffset SavedAt { get; set; }
+}
+
 public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext(options)
 {
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -92,9 +100,14 @@ public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext
     public DbSet<CampaignMedia> Media => Set<CampaignMedia>();
     public DbSet<CampaignNotification> AssignmentNotifications => Set<CampaignNotification>();
     public DbSet<CampaignCatalogItem> CatalogItems => Set<CampaignCatalogItem>();
+    public DbSet<SavedCampaign> SavedCampaigns => Set<SavedCampaign>();
     protected override void OnModelCreating(ModelBuilder b)
     {
         CampaignCatalogItem.Configure(b);
+        var saved = b.Entity<SavedCampaign>();
+        saved.HasKey(x => new { x.UserId, x.CampaignId });
+        saved.HasIndex(x => new { x.UserId, x.SavedAt });
+        saved.HasOne(x => x.Campaign).WithMany().HasForeignKey(x => x.CampaignId);
         var c = b.Entity<Campaign>();
         c.HasIndex(x => new { x.OrganizationId, x.Status });
         c.HasIndex(x => new { x.Status, x.StartDate, x.EndDate });

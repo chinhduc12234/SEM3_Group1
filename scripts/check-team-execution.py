@@ -133,6 +133,12 @@ def main():
     request("PUT", attendance, lead1["token"], {**prelaunch.version(state), "entries": [
         {"registrationId": reg, "status": "PRESENT"},
     ]})
+    request("PUT", attendance, lead1["token"], {**prelaunch.version(state), "entries": [
+        {"registrationId": reg, "status": "ABSENT"},
+    ]}, 409)
+    after_attendance = request("GET", route, lead1["token"])["teams"][0]["attendance"]
+    assert next(row for row in after_attendance["entries"] if row["registrationId"] == reg)["status"] == "PRESENT"
+    print("PASS Stale team attendance cannot overwrite a newer save")
     print("PASS First-day attendance and a scoped photo are required before chốt phần việc")
 
     changes = program + "/execution/changes"

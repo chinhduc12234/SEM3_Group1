@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using IdentityService.Data;
 using IdentityService.Services;
 using Microsoft.AspNetCore.Identity;
@@ -52,5 +53,6 @@ if (args.Contains("--migrate"))
 }
 app.UseApi();
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "identity" }));
-app.MapGet("/health/ready", async (IdentityDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (IdentityDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();

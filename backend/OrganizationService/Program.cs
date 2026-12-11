@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using OrganizationService.Data;
@@ -59,5 +60,6 @@ if (args.Contains("--migrate"))
 }
 app.UseApi();
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "organizations" }));
-app.MapGet("/health/ready", async (OrganizationDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (OrganizationDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();

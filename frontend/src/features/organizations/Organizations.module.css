@@ -855,3 +855,13 @@
     padding: 28px 18px;
   }
 }
+
+.publicOrgPage { padding-block: clamp(28px, 6vw, 72px); color: #163b2c; }
+.publicOrgPage > header { background: #f2f8f5; border: 1px solid #d8e7dd; border-radius: 12px; margin-block: 18px 30px; padding: clamp(18px, 4vw, 40px); }
+.publicOrgPage h1 { margin-block: 5px 10px; font-size: clamp(1.7rem, 4vw, 3.2rem); }
+.publicOrgPage > header p { max-width: 72ch; margin-block: 4px 10px; }
+.publicOrgPrograms ul { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.publicOrgPrograms li { border: 1px solid #d8e7dd; border-radius: 8px; padding: 16px; }
+.publicOrgPrograms h3, .publicOrgPrograms p { margin: 0 0 6px; }
+.publicOrgPage a { color: inherit; text-decoration: underline; }
+.publicOrgPrograms nav { display: flex; flex-wrap: wrap; gap: 10px; }

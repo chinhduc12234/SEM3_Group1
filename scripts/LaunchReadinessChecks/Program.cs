@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CampaignLaunchService.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NotificationService.Services;
 using Shared;
@@ -89,6 +92,17 @@ try
 }
 catch (ApiException ex) when (ex.Status == 400) { }
 Console.WriteLine("PASS: six operational notification routing and office data checks.");
+
+using var services = new ServiceCollection().AddDistributedMemoryCache().BuildServiceProvider();
+var cache = services.GetRequiredService<IDistributedCache>();
+var ready = (IStatusCodeHttpResult)await DependencyReadiness.Check(cache, _ => Task.FromResult(true), default);
+Check(ready.StatusCode == 200, "Ready requires a working dependency and session registry.");
+var databaseDown = (IStatusCodeHttpResult)await DependencyReadiness.Check(cache, _ => Task.FromResult(false), default);
+Check(databaseDown.StatusCode == 503, "A failed database probe should report 503.");
+var downstreamDown = (IStatusCodeHttpResult)await DependencyReadiness.Check(cache,
+    _ => Task.FromException<bool>(new HttpRequestException()), default);
+Check(downstreamDown.StatusCode == 503, "An unreachable dependency should report 503.");
+Console.WriteLine("PASS: three dependency readiness result checks.");
 
 static void Check(bool passed, string message)
 {

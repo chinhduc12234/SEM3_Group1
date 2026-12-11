@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Shared;
 using Microsoft.EntityFrameworkCore;
 using VolunteerService.Data;
@@ -55,5 +56,6 @@ app.UseApi();
 
 // The liveness endpoint reports process health independently of downstream dependencies.
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "volunteers" }));
-app.MapGet("/health/ready", async (VolunteerDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (VolunteerDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();

@@ -46,7 +46,7 @@ def new_walk_in(point, item):
 
 def create_program(org, manager, owner, ops, finance, receiver, today, first_day, *, minimum_roster=1,
                    minimum_funds=500000, funded=True, event_second_lead=None, additional_team_leads=(),
-                   browser_handoff=False):
+                   browser_handoff=False, published_address=None, event_format='IN_PERSON'):
     path = '/api/campaigns'
     mt, ot, opt, ft = (person['token'] for person in (manager, owner, ops, finance))
     is_event = event_second_lead is not None
@@ -54,13 +54,16 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
     concept = {'shortDescription': 'School supplies', 'primaryGoal': 'Distribute learning materials',
                'mission': 'Support learning', 'plannedScale': 'One community hall'}
     if is_event:
-        concept.update(eventFormat='IN_PERSON', eventStartTime='00:00:00', eventEndTime='23:59:00')
+        concept.update(eventFormat=event_format, eventStartTime='00:00:00', eventEndTime='23:59:00')
+    if published_address:
+        concept['plannedAddress'] = published_address
+    venue = '' if event_format == 'ONLINE' else 'Community hall'
     draft = request('POST', path, mt, {
         'organizationId': org, 'campaignType': 'EVENT' if is_event else 'CAMPAIGN',
         'title': f"{'One-day event' if is_event else 'Prelaunch'} {fixture.RUN} {first_day}",
         'cause': 'EDUCATION', 'description': 'A local school supplies campaign fixture.',
         'beneficiaryDescription': 'Local students', 'startDate': str(first_day), 'endDate': str(end_day),
-        'location': 'Community hall', 'contactEmail': manager['email'], 'contactPhone': '0900000003',
+        'location': venue, 'contactEmail': manager['email'], 'contactPhone': '0900000003',
         'concept': concept,
     }, 201)
     url = path + '/' + draft['id']
@@ -80,7 +83,7 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
     team_id, activity_id, group_id, item_id = [identifier() for _ in range(4)]
     activity = {
         'id': activity_id, 'title': 'Deliver items', 'start': '13:00:00', 'end': '14:00:00',
-        'location': 'Community hall', 'tasks': 'Distribute the donated items',
+        'location': venue, 'tasks': 'Distribute the donated items',
         'leadUserId': receiver['id'], 'staffNeeded': 1, 'volunteersNeeded': 2, 'teamIds': [team_id],
     }
     other = {**activity, 'id': identifier(), 'title': 'Pack remaining supplies',
@@ -101,7 +104,7 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
                       'leadUserId': second_lead_id, 'staffUserIds': [second_lead_id], 'volunteersNeeded': 0})
         other.update(title='Pack supplies', start='13:00:00', end='14:00:00',
                      leadUserId=second_lead_id, teamIds=[second_team], volunteersNeeded=0)
-    distribution_day = {**days[-1], 'title': 'Distribution', 'location': 'Community hall',
+    distribution_day = {**days[-1], 'title': 'Distribution', 'location': venue, 'address': published_address,
                         'activities': [activity, other]}
     plan = {
         'days': [distribution_day] if is_event else

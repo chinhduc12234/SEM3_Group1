@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Shared;
 using CampaignService.Data;
 using CampaignService.Services;
@@ -51,5 +52,6 @@ app.UseApi();
 
 // The liveness endpoint reports process health independently of downstream dependencies.
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "campaigns" }));
-app.MapGet("/health/ready", async (CampaignDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (CampaignDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();

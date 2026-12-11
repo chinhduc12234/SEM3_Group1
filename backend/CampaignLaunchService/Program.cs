@@ -1,4 +1,5 @@
 using CampaignLaunchService.Services;
+using Microsoft.Extensions.Caching.Distributed;
 using Shared;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,4 +30,14 @@ builder.Services.AddHttpClient("donation", client =>
 var app = builder.Build();
 app.UseApi();
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "campaign-launch" }));
+app.MapGet("/health/ready", (IHttpClientFactory clients, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, async token =>
+    {
+        var states = await Task.WhenAll(new[] { "campaign", "volunteer", "donation" }.Select(async name =>
+        {
+            using var response = await clients.CreateClient(name).GetAsync("health/ready", token);
+            return response.IsSuccessStatusCode;
+        }));
+        return states.All(ready => ready);
+    }, ct));
 app.Run();

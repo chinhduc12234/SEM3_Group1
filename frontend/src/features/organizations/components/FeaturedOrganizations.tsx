@@ -5,23 +5,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/shared/api/api";
 
-type Organization = {
-  id: string;
-  name: string;
-  type: string;
-  province: string;
-  mission: string;
-  status: "ACTIVE" | "PAST";
-};
-type Directory = { totalCount: number; items: Organization[] };
+import { organizationTypes, type PublicOrganization } from "../publicOrganization";
 
-const types: Record<string, string> = {
-  NGO: "Tổ chức phi chính phủ",
-  CHARITY: "Tổ chức từ thiện",
-  FOUNDATION: "Quỹ xã hội / từ thiện",
-  ASSOCIATION: "Hiệp hội",
-  SOCIAL_ENTERPRISE: "Doanh nghiệp xã hội",
-};
+type Directory = { totalCount: number; items: PublicOrganization[] };
 
 export default function FeaturedOrganizations() {
   const [directory, setDirectory] = useState<Directory | null>(null);
@@ -94,7 +80,7 @@ export default function FeaturedOrganizations() {
                     {organization.name.trim().charAt(0).toLocaleUpperCase("vi-VN")}
                   </div>
                   <p className={orgStyles.featuredOrgType}>
-                    {types[organization.type] || "Tổ chức cộng đồng"}
+                    {organizationTypes[organization.type] || "Tổ chức cộng đồng"}
                   </p>
                   <h3 translate="no">{organization.name}</h3>
                   <p className={orgStyles.featuredOrgLocation}>
@@ -105,7 +91,7 @@ export default function FeaturedOrganizations() {
                       ? organization.mission.slice(0, 162).trimEnd() + "…"
                       : organization.mission}
                   </p>
-                  <Link className={orgStyles.featuredOrgLink} href="/chien-dich">
+                  <Link className={orgStyles.featuredOrgLink} href={`/organizations/public/${organization.id}`}>
                     Khám phá hoạt động <span aria-hidden="true">↗</span>
                   </Link>
                 </article>
