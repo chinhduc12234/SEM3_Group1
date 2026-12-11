@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { formatCampaignDate } from "../formatCampaignDate";
 import { useAddressUnits } from "../hooks/useAddressUnits";
 import { campaignTypes } from "../types/campaigns";
+import { provinceFromPosition } from "../nearbyLocation";
 import styles from "./NearbyCampaigns.module.css";
 
 const northwest = [11, 12, 14, 15];
@@ -25,18 +26,50 @@ export default function NearbyCampaigns() {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<(Results & { partial: boolean }) | null>(null);
   const [failed, setFailed] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const locationRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try { setArea(localStorage.getItem(preference) ?? ""); } catch { /* Storage is optional. */ }
+    return () => locationRequest.current?.abort();
   }, []);
 
   function choose(value: string) {
+    locationRequest.current?.abort();
+    setLocating(false);
+    setLocationError("");
     setArea(value);
     setPage(1);
     try {
       if (value) localStorage.setItem(preference, value);
       else localStorage.removeItem(preference);
     } catch { /* Storage is optional. */ }
+  }
+
+  async function usePosition() {
+    setLocationError("");
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setLocationError("Trình duyệt chưa hỗ trợ định vị ở đây. Hãy chọn tỉnh hoặc vùng.");
+      return;
+    }
+    const request = new AbortController();
+    locationRequest.current?.abort();
+    locationRequest.current = request;
+    setLocating(true);
+    try {
+      const match = await provinceFromPosition(provinces.items, navigator.geolocation, request.signal);
+      if (match) choose(String(match.code));
+      else setLocationError("Chưa xác định được tỉnh từ vị trí của bạn. Hãy chọn tỉnh hoặc vùng.");
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setLocationError(typeof error === "object" && error !== null && "code" in error && error.code === 1
+          ? "Bạn chưa cấp quyền vị trí. Hãy chọn tỉnh hoặc vùng."
+          : "Chưa lấy được vị trí của bạn. Hãy chọn tỉnh hoặc vùng.");
+      }
+    } finally {
+      if (!request.signal.aborted) setLocating(false);
+    }
   }
 
   useEffect(() => {
@@ -88,6 +121,13 @@ export default function NearbyCampaigns() {
           </select>
         </label>
       </div>
+      <div className={styles.actions}>
+        <button type="button" className="secondary" onClick={usePosition} disabled={locating || !provinces.items.length}>
+          {t(locating ? "Đang xác định tỉnh…" : "Dùng vị trí hiện tại")}
+        </button>
+        <small>{t("Gửi vị trí đã làm tròn cho Photon để xác định tỉnh. Give-AID chỉ nhớ tỉnh đã chọn.")}</small>
+      </div>
+      {locationError && <p role="status">{t(locationError)}</p>}
       {provinces.error && <p role="status">{t("Chưa tải được danh sách tỉnh, thành phố.")}{" "}
         <button type="button" className="secondary" onClick={provinces.retry}>{t("Tải lại")}</button></p>}
       {area && !result && !failed && <p role="status">{t("Đang tìm chương trình phù hợp…")}</p>}

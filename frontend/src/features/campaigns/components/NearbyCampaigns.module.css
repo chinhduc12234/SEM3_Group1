@@ -11,4 +11,4 @@
 .cards li > div { padding: 15px; }
 .cards p, .cards h3 { margin: 0 0 6px; }
 .cards a { display: inline-block; margin: 6px 14px 0 0; color: inherit; font-weight: 600; text-decoration: underline; }
-.actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 12px; }

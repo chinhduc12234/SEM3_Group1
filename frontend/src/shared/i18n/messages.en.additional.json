@@ -1,4 +1,11 @@
 {
+  "Bạn chưa cấp quyền vị trí. Hãy chọn tỉnh hoặc vùng.": "Location permission was not granted. Choose a province or region.",
+  "Chưa lấy được vị trí của bạn. Hãy chọn tỉnh hoặc vùng.": "Could not get your location. Choose a province or region.",
+  "Chưa xác định được tỉnh từ vị trí của bạn. Hãy chọn tỉnh hoặc vùng.": "Could not match your location to a province. Choose a province or region.",
+  "Dùng vị trí hiện tại": "Use current location",
+  "Gửi vị trí đã làm tròn cho Photon để xác định tỉnh. Give-AID chỉ nhớ tỉnh đã chọn.": "Give-AID sends rounded coordinates to Photon to find your province and only remembers the province.",
+  "Trình duyệt chưa hỗ trợ định vị ở đây. Hãy chọn tỉnh hoặc vùng.": "Location is unavailable in this browser. Choose a province or region.",
+  "Đang xác định tỉnh…": "Finding your province…",
   "Chương trình chưa đến ngày mở đăng ký tình nguyện.": "Volunteer registration has not opened yet.",
   "Mở tuyển tình nguyện từ {0}": "Volunteer registration opens {0}",
   "Ngày mở tuyển phải trước hoặc trùng ngày hoạt động tình nguyện đầu tiên.": "Registration must open on or before the first volunteer activity.",
