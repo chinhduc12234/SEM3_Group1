@@ -21,3 +21,10 @@ Web kiểm thử của worktree dùng cổng 8082 và database riêng trong proj
 - Lưu chiến dịch và trang tổ chức: chạy `python -B scripts/check-saved-campaigns.py` và `python -B scripts/check-public-organization.py` sau khi đã có fixture công khai.
 
 Tỉnh thành đến từ Province Open API v2 đã được sử dụng trong form địa chỉ. Vùng Tây Bắc trong bản này gồm Điện Biên, Lai Châu, Sơn La và Lào Cai. Mở Google Maps từ ghim đã công bố của hoạt động khi có ghim. Thiết bị lưu lựa chọn tỉnh/vùng để lần sau có thể dùng lại.
+
+## Đợt bổ sung
+
+1. Dùng npm cập nhật các dependency gián tiếp cần vá, dựng lại frontend và chạy smoke trước khi mở PR nháp.
+2. Phân trang, lọc trạng thái và hạng mục hiện vật trên DonationService. Kiểm chứng với hơn 500 hồ sơ và giữ kiểm tra quyền theo chiến dịch.
+3. Gửi thông báo khi một nhóm tình nguyện trong chiến dịch đã lưu có thể nhận đăng ký. CampaignService kiểm tra định kỳ qua VolunteerService, rồi ghi cùng giao dịch dữ liệu trạng thái và thông báo chờ gửi. NotificationService nhận qua luồng outbox hiện có.
+4. Thêm lựa chọn dùng vị trí hiện tại. Trình duyệt chỉ xin quyền khi người dùng yêu cầu. Làm tròn tọa độ trước khi gửi dịch vụ Photon và chỉ nhớ tỉnh đã chọn.

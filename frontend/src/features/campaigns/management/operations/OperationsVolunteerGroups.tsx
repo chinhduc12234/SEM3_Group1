@@ -18,6 +18,11 @@ export default function OperationsVolunteerGroups({ plan, view, activities, team
 
   return <LocalizedTree>
     <p className="muted">Hệ thống tự tuyển theo thứ tự nhóm bên dưới, từ trên xuống.</p>
+    <label>Ngày mở tuyển tình nguyện
+      <input type="date" value={plan.recruitmentOpensOn ?? ""} disabled={!view.canEdit}
+        onChange={(event) => edit((current) => ({ ...current, recruitmentOpensOn: event.target.value || null }))} />
+      <small>Để trống để nhận đăng ký ngay khi công bố chương trình.</small>
+    </label>
     {plan.volunteerGroups.length === 0 && <p>Chưa có nhóm tình nguyện.</p>}
     {plan.volunteerGroups.map((group, index) => {
       function update(values: Partial<VolunteerGroup>) {

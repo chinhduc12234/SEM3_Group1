@@ -46,7 +46,8 @@ function SaveControl({ campaignId }: { campaignId: string }) {
     {saved !== undefined && <button type="button" className="secondary" aria-pressed={saved} disabled={busy} onClick={toggle}>
       {t(saved ? "Đã lưu chiến dịch" : "Lưu chiến dịch")}
     </button>}
-    {saved && <Link href="/account/saved">{t("Xem danh sách đã lưu")}</Link>}
+    {saved && <><Link href="/account/saved">{t("Xem danh sách đã lưu")}</Link>
+      <small>{t("Bạn sẽ nhận thông báo khi chương trình mở tuyển hoặc có suất tình nguyện trở lại.")}</small></>}
     {failed && <span role="alert">{t("Chưa cập nhật được trạng thái lưu.")}{" "}
       <button type="button" className="secondary" onClick={() => retry(attempt + 1)}>{t("Thử lại")}</button></span>}
   </div>;

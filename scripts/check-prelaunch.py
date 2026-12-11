@@ -46,7 +46,7 @@ def new_walk_in(point, item):
 
 def create_program(org, manager, owner, ops, finance, receiver, today, first_day, *, minimum_roster=1,
                    minimum_funds=500000, funded=True, event_second_lead=None, additional_team_leads=(),
-                   browser_handoff=False, published_address=None, event_format='IN_PERSON'):
+                   browser_handoff=False, published_address=None, event_format='IN_PERSON', recruitment_opens_on=None):
     path = '/api/campaigns'
     mt, ot, opt, ft = (person['token'] for person in (manager, owner, ops, finance))
     is_event = event_second_lead is not None
@@ -111,6 +111,7 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
                 [{**days[0], 'title': 'Setup', 'location': 'Community hall'}, distribution_day],
         'teams': teams,
         'resources': [],
+        'recruitmentOpensOn': str(recruitment_opens_on) if recruitment_opens_on else None,
         'volunteerGroups': [{'id': group_id, 'name': 'Distribution', 'categoryId': 'EVENT_SUPPORT',
                              'volunteerCount': 2, 'minimumConfirmed': minimum_roster, 'dayId': days[-1]['id'],
                              'activityId': activity_id, 'teamId': team_id, 'notes': '', 'requiresReview': True}],

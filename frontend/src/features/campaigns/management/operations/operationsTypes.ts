@@ -23,7 +23,7 @@ export type VolunteerGroup = {
   dayId: string | null; activityId: string | null; activityIds?: string[] | null; teamId: string | null; notes: string;
   isPriority?: boolean; requiresReview?: boolean; minimumConfirmed?: number | null;
 };
-export type Plan = { days: Day[]; teams: Team[]; resources: unknown[]; volunteerGroups: VolunteerGroup[] };
+export type Plan = { days: Day[]; teams: Team[]; resources: unknown[]; volunteerGroups: VolunteerGroup[]; recruitmentOpensOn?: string | null };
 export type OperationsView = {
   version: string; plan: Plan; confirmedAt: string | null; canEdit: boolean; members: Member[];
   confirmedByName: string | null;

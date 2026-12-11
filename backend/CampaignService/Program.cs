@@ -26,6 +26,12 @@ builder.Services.AddHttpClient("notifications", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<AssignmentNotificationWorker>();
 builder.Services.AddHostedService<CampaignOperationalReminderWorker>();
+builder.Services.AddHostedService<SavedRecruitmentWorker>();
+builder.Services.AddHttpClient("volunteer-availability", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["InternalApi:VolunteerUrl"] ?? "http://volunteer:8080/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient("launch-volunteer", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["InternalApi:VolunteerUrl"] ?? "http://volunteer:8080/");

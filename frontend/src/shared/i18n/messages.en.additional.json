@@ -1,4 +1,11 @@
 {
+  "Chương trình chưa đến ngày mở đăng ký tình nguyện.": "Volunteer registration has not opened yet.",
+  "Mở tuyển tình nguyện từ {0}": "Volunteer registration opens {0}",
+  "Ngày mở tuyển phải trước hoặc trùng ngày hoạt động tình nguyện đầu tiên.": "Registration must open on or before the first volunteer activity.",
+  "Ngày mở tuyển tình nguyện": "Volunteer registration opening date",
+  "Để trống để nhận đăng ký ngay khi công bố chương trình.": "Leave blank to accept applications as soon as the program is published.",
+  "Bạn sẽ nhận thông báo khi chương trình mở tuyển hoặc có suất tình nguyện trở lại.": "You will be notified when registration opens or a volunteer spot becomes available again.",
+  "Chương trình đã lưu đang có suất tình nguyện": "Volunteer spots are available for a saved program",
   "Chưa có đề nghị tặng hiện vật phù hợp.": "No matching in-kind pledges.",
   "Lọc đề nghị hiện vật": "Filter in-kind pledges",
   "Đang tải đề nghị hiện vật…": "Loading in-kind pledges…",

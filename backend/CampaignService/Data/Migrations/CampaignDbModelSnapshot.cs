@@ -665,6 +665,23 @@ namespace CampaignService.Data.Migrations
                     b.ToTable("SavedCampaigns");
                 });
 
+            modelBuilder.Entity("CampaignService.Data.SavedRecruitmentCheck", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OpenGroupIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("CampaignId");
+
+                    b.ToTable("SavedRecruitmentChecks");
+                });
+
             modelBuilder.Entity("CampaignService.Data.Campaign", b =>
                 {
                     b.HasOne("CampaignService.Data.Campaign", "ParentCampaign")
@@ -711,6 +728,15 @@ namespace CampaignService.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Campaign");
+                });
+
+            modelBuilder.Entity("CampaignService.Data.SavedRecruitmentCheck", b =>
+                {
+                    b.HasOne("CampaignService.Data.Campaign", null)
+                        .WithOne()
+                        .HasForeignKey("CampaignService.Data.SavedRecruitmentCheck", "CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CampaignService.Data.Campaign", b =>

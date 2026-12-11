@@ -93,6 +93,13 @@ public sealed class SavedCampaign
     public DateTimeOffset SavedAt { get; set; }
 }
 
+public sealed class SavedRecruitmentCheck
+{
+    public Guid CampaignId { get; set; }
+    public DateTimeOffset CheckedAt { get; set; }
+    public string OpenGroupIds { get; set; } = "[]";
+}
+
 public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext(options)
 {
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -101,9 +108,13 @@ public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext
     public DbSet<CampaignNotification> AssignmentNotifications => Set<CampaignNotification>();
     public DbSet<CampaignCatalogItem> CatalogItems => Set<CampaignCatalogItem>();
     public DbSet<SavedCampaign> SavedCampaigns => Set<SavedCampaign>();
+    public DbSet<SavedRecruitmentCheck> SavedRecruitmentChecks => Set<SavedRecruitmentCheck>();
     protected override void OnModelCreating(ModelBuilder b)
     {
         CampaignCatalogItem.Configure(b);
+        var recruitment = b.Entity<SavedRecruitmentCheck>();
+        recruitment.HasKey(x => x.CampaignId);
+        recruitment.HasOne<Campaign>().WithOne().HasForeignKey<SavedRecruitmentCheck>(x => x.CampaignId);
         var saved = b.Entity<SavedCampaign>();
         saved.HasKey(x => new { x.UserId, x.CampaignId });
         saved.HasIndex(x => new { x.UserId, x.SavedAt });

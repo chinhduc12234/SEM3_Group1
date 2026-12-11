@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using CampaignService.Data;
 using Microsoft.EntityFrameworkCore;
 using Shared;
@@ -8,6 +9,8 @@ namespace CampaignService.Services;
 public sealed class AssignmentNotificationWorker(IServiceScopeFactory scopes, IHttpClientFactory clients,
     ILogger<AssignmentNotificationWorker> logger) : BackgroundService
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -31,6 +34,18 @@ public sealed class AssignmentNotificationWorker(IServiceScopeFactory scopes, IH
         if (item is null) return false;
         try
         {
+            var assignment = JsonSerializer.Deserialize<CampaignAssignmentEvent>(item.Payload, Json);
+            if (assignment?.SavedRecruitmentObservedAt is { } observedAt &&
+                !await db.SavedCampaigns.AnyAsync(saved => saved.CampaignId == assignment.CampaignId &&
+                    saved.UserId == assignment.UserId && saved.SavedAt <= observedAt &&
+                    saved.Campaign.Status == "PUBLISHED" && saved.Campaign.StartedAt == null &&
+                    db.SavedRecruitmentChecks.Any(check => check.CampaignId == saved.CampaignId &&
+                        check.OpenGroupIds != "[]" && check.CheckedAt >= now.AddMinutes(-5)), ct))
+            {
+                db.AssignmentNotifications.Remove(item);
+                await db.SaveChangesAsync(ct);
+                return true;
+            }
             using var body = new StringContent(item.Payload, Encoding.UTF8, "application/json");
             using var response = await clients.CreateClient("notifications").PostAsync("internal/notifications/campaign-assignments", body, ct);
             response.EnsureSuccessStatusCode();

@@ -228,6 +228,7 @@ services:
       InternalApi__LaunchKey: ${LAUNCH_INTERNAL_API_KEY:-}
       InternalApi__OrganizationUrl: http://organization:8080/
       CampaignUploads__Directory: /app/uploads/campaigns
+      SavedRecruitment__PollSeconds: ${SAVED_RECRUITMENT_POLL_SECONDS:-30}
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
       - ${CAMPAIGN_UPLOAD_DIR:-./uploads/campaigns}:/app/uploads/campaigns

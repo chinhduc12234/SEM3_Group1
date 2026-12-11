@@ -37,7 +37,9 @@ public sealed partial class VolunteerRegistrationService(
             ?? throw new ApiException(404, "Chiến dịch chưa mở đăng ký tình nguyện viên.");
         VolunteerOperationalWrites.EnsureOpen(openings.OperationalWritesClosed);
         if (!openings.RegistrationOpen)
-            throw new ApiException(409, "Chương trình đã bắt đầu và đã đóng đăng ký tình nguyện.");
+            throw new ApiException(409, openings.RegistrationOpensOn.HasValue
+                ? "Chương trình chưa đến ngày mở đăng ký tình nguyện."
+                : "Chương trình đã bắt đầu và đã đóng đăng ký tình nguyện.");
         var availableGroupIds = openings.Groups.Select(group => group.Id).ToHashSet();
         if (request.GroupIds.Any(groupId => !availableGroupIds.Contains(groupId)))
             throw new ApiException(400, "Có nhóm không thuộc chiến dịch hoặc không còn mở đăng ký.");
