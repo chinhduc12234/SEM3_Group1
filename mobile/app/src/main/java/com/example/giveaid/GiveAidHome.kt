@@ -50,7 +50,7 @@ internal fun GiveAidHome(
     gateway: Gateway,
     support: (String) -> Unit,
     openCampaign: (String) -> Unit,
-    discover: () -> Unit
+    openFeed: () -> Unit
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var content by remember { mutableStateOf<JSONObject?>(null) }
@@ -117,7 +117,7 @@ internal fun GiveAidHome(
             item("actions") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile("Ủng hộ", 5, Modifier.weight(1f), warm = true) { support("") }
-                    ActionTile("Khám phá", 1, Modifier.weight(1f), action = discover)
+                    ActionTile("Bảng tin", 2, Modifier.weight(1f), action = openFeed)
                 }
             }
             if (categories.isNotEmpty()) item("causes") {
@@ -174,7 +174,7 @@ private fun HomeHeading(title: String) {
 }
 
 @Composable
-private fun HomeHero(gateway: Gateway, slides: List<JSONObject>, refresh: Int, discover: () -> Unit) {
+private fun HomeHero(gateway: Gateway, slides: List<JSONObject>, refresh: Int, support: () -> Unit) {
     val pager = rememberPagerState { slides.size }
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -213,9 +213,9 @@ private fun HomeHero(gateway: Gateway, slides: List<JSONObject>, refresh: Int, d
                     Text(publicCopy(slide.text("accent")), color = Color(0xFFFFDA9B), fontFamily = FontFamily.Serif,
                         fontStyle = FontStyle.Italic, style = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.height(14.dp))
-                    Button(discover, colors = ButtonDefaults.buttonColors(
+                    Button(support, colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFFAF3E1), contentColor = Color(0xFF18352B)
-                    )) { Text("Khám phá chiến dịch →", fontWeight = FontWeight.SemiBold) }
+                    )) { Text("Ủng hộ chiến dịch →", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -271,10 +271,16 @@ private fun HomePhotoRail(
 
 @Composable
 internal fun WebHomePhoto(gateway: Gateway, src: String, alt: String, refresh: Int, modifier: Modifier) {
+    RemotePhoto(src, alt, refresh, modifier) { gateway.homeImage(src) }
+}
+
+@Composable
+internal fun RemotePhoto(src: String, alt: String, refresh: Int, modifier: Modifier,
+                         contentScale: ContentScale = ContentScale.Crop, load: suspend () -> ByteArray) {
     val bitmap by produceState<android.graphics.Bitmap?>(null, src, refresh) {
         value = null
         try {
-            val bytes = gateway.homeImage(src)
+            val bytes = load()
             value = withContext(Dispatchers.Default) {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -290,5 +296,5 @@ internal fun WebHomePhoto(gateway: Gateway, src: String, alt: String, refresh: I
         }
     }
     val description = publicCopy(alt)
-    bitmap?.let { Image(it.asImageBitmap(), description.ifBlank { null }, modifier, contentScale = ContentScale.Crop) }
+    bitmap?.let { Image(it.asImageBitmap(), description.ifBlank { null }, modifier, contentScale = contentScale) }
 }

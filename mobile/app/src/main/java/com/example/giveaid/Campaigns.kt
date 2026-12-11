@@ -3,8 +3,11 @@ package com.example.giveaid
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -14,8 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -56,26 +62,31 @@ internal val campaignCauses = mapOf("CHILDREN" to "Trẻ em", "EDUCATION" to "Gi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boolean = false,
-    scanPayment: (() -> Unit)? = null, open: (String) -> Unit) {
+    open: (String) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var cause by rememberSaveable(initialCause) { mutableStateOf(initialCause) }
     var page by rememberSaveable(initialCause) { mutableIntStateOf(1) }
     var onlyAccepting by rememberSaveable { mutableStateOf(false) }
+    var onlyAcceptingVolunteers by rememberSaveable { mutableStateOf(false) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val catalogData = rememberServerData(gateway) {
         gateway.get("/api/campaigns/catalogs/causes").rows()
             .filter { it.optBoolean("isActive") }
             .associate { it.text("code") to it.text("name") }
     }
     val catalog = catalogData.result?.getOrNull() ?: campaignCauses
-    val listing = rememberServerData(gateway, query, cause, page, support, onlyAccepting) {
+    val listing = rememberServerData(gateway, query, cause, page, support, onlyAccepting, onlyAcceptingVolunteers) {
         val data = gateway.get("/api/campaigns?page=$page&search=${encoded(query)}&cause=${encoded(cause)}") as JSONObject
         val rows = data.rows("items")
         val cards = if (support) {
             val summaries = availableSupport(gateway, rows).toMap()
+            val volunteering = if (onlyAcceptingVolunteers) availableVolunteering(gateway, rows) else emptySet()
             rows.mapNotNull { campaign ->
                 val summary = summaries[campaign]
-                if (onlyAccepting && summary == null) null else campaign to summary
+                val acceptsDonations = !onlyAccepting || summary != null
+                val acceptsVolunteers = !onlyAcceptingVolunteers || campaign.text("id") in volunteering
+                if (acceptsDonations && acceptsVolunteers) campaign to summary else null
             }
         } else rows.map { it to null }
         data to cards
@@ -90,6 +101,9 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
         delay(300)
         if (query != search.trim()) { query = search.trim(); page = 1 }
     }
+    val selected = catalog[initialCause]
+    val filters = listOf("" to "Tất cả chủ đề") +
+        listOfNotNull(selected?.let { initialCause to it }) + catalog.filterKeys { it != initialCause }.toList()
     PullToRefreshBox(isRefreshing = listing.refreshing || catalogData.refreshing, onRefresh = {
         listing.refresh()
         catalogData.refresh()
@@ -97,25 +111,27 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
         Screen {
             if (support) EditorialBanner("Góp sức cho cộng đồng", "Xem chiến dịch và chọn cách ủng hộ phù hợp.", warm = true)
             else EditorialBanner("Tìm chiến dịch phù hợp", "Tìm theo tên hoặc lọc theo chủ đề bạn quan tâm.")
-            if (scanPayment != null) OutlinedButton(scanPayment, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("Quét mã thanh toán")
-            }
-            Field("Tìm chiến dịch", search, { search = it.take(200) })
-            if (support) FilterChip(onlyAccepting, { onlyAccepting = !onlyAccepting; page = 1 },
-                label = { Text("Đang nhận ủng hộ") })
-            val selected = catalog[initialCause]
-            val filters = listOf("" to "Tất cả chủ đề") +
-                listOfNotNull(selected?.let { initialCause to it }) + catalog.filterKeys { it != initialCause }.toList()
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filters.size, key = { filters[it].first }) { index ->
-                    val (code, label) = filters[index]
-                    FilterChip(cause == code, { cause = code; page = 1 }, label = { Text(publicCopy(label)) })
-                }
-            }
-
+            OutlinedTextField(search, { search = it.take(200) }, Modifier.fillMaxWidth(),
+                label = { Text("Tìm chiến dịch") }, singleLine = true,
+                trailingIcon = {
+                    Box {
+                        IconButton(onClick = { filtersOpen = true },
+                            modifier = Modifier.semantics { contentDescription = "Mở bộ lọc chiến dịch" }) {
+                            CampaignFilterIcon()
+                        }
+                        val selectedCount = (if (cause.isNotEmpty()) 1 else 0) +
+                            (if (onlyAccepting) 1 else 0) + (if (onlyAcceptingVolunteers) 1 else 0)
+                        if (selectedCount > 0) Badge(Modifier.align(Alignment.TopEnd)) { Text(selectedCount.toString()) }
+                    }
+                })
             ServerContent(listing) { (data, cards), _ ->
                 if (cards.isEmpty()) {
-                    if (support && onlyAccepting) Section("Trang này chưa có chiến dịch đang nhận ủng hộ", "Thử đổi bộ lọc hoặc xem trang tiếp theo nếu còn.")
+                    if (support && onlyAccepting && onlyAcceptingVolunteers)
+                        Section("Trang này chưa có chiến dịch nhận cả ủng hộ và tình nguyện", "Thử đổi bộ lọc hoặc chọn một hình thức đồng hành.")
+                    else if (support && onlyAcceptingVolunteers)
+                        Section("Trang này chưa có chiến dịch đang nhận tình nguyện viên", "Thử đổi bộ lọc hoặc xem trang tiếp theo nếu còn.")
+                    else if (support && onlyAccepting)
+                        Section("Trang này chưa có chiến dịch đang nhận ủng hộ", "Thử đổi bộ lọc hoặc xem trang tiếp theo nếu còn.")
                     else Section("Chưa có chiến dịch", "Thử đổi từ khóa hoặc chủ đề.")
                 }
                 cards.forEach { (campaign, donation) ->
@@ -133,6 +149,62 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
             }
         }
     }
+
+    if (filtersOpen) ModalBottomSheet(onDismissRequest = { filtersOpen = false }) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Bộ lọc chiến dịch", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (support) {
+                    Text("Hình thức đồng hành", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(onlyAccepting, { onlyAccepting = !onlyAccepting; page = 1 },
+                            label = { Text("Đang nhận ủng hộ") })
+                        FilterChip(onlyAcceptingVolunteers,
+                            { onlyAcceptingVolunteers = !onlyAcceptingVolunteers; page = 1 },
+                            label = { Text("Đang nhận tình nguyện viên", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    }
+                }
+                Text("Chủ đề", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    filters.forEach { (code, label) ->
+                        FilterChip(cause == code, { cause = code; page = 1 },
+                            label = { Text(publicCopy(label)) })
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    cause = ""
+                    onlyAccepting = false
+                    onlyAcceptingVolunteers = false
+                    page = 1
+                }, modifier = Modifier.weight(1f)) { Text("Xóa bộ lọc") }
+                Button(onClick = { filtersOpen = false }, modifier = Modifier.weight(1f)) { Text("Xong") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampaignFilterIcon() {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(22.dp).semantics { contentDescription = "Bộ lọc" }) {
+        val scale = size.width / 24f
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f * scale,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(3f * scale, 5f * scale),
+            androidx.compose.ui.geometry.Offset(21f * scale, 5f * scale), line.width, cap = line.cap)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(6f * scale, 12f * scale),
+            androidx.compose.ui.geometry.Offset(18f * scale, 12f * scale), line.width, cap = line.cap)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(10f * scale, 19f * scale),
+            androidx.compose.ui.geometry.Offset(14f * scale, 19f * scale), line.width, cap = line.cap)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(5f * scale, 5f * scale),
+            androidx.compose.ui.geometry.Offset(10f * scale, 19f * scale), line.width, cap = line.cap)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(19f * scale, 5f * scale),
+            androidx.compose.ui.geometry.Offset(14f * scale, 19f * scale), line.width, cap = line.cap)
+    }
 }
 
 private suspend fun availableSupport(gateway: Gateway, campaigns: List<JSONObject>): List<Pair<JSONObject, JSONObject>> =
@@ -145,6 +217,20 @@ private suspend fun availableSupport(gateway: Gateway, campaigns: List<JSONObjec
             }
         }.awaitAll().filterNotNull()
     }
+
+private suspend fun availableVolunteering(gateway: Gateway, campaigns: List<JSONObject>): Set<String> = coroutineScope {
+    val limit = Semaphore(4)
+    campaigns.filter { it.optInt("volunteerTarget") > 0 }.map { campaign ->
+        async {
+            val id = campaign.text("id")
+            val openings = limit.withPermit { gateway.optional("/api/campaigns/$id/volunteer-openings") }
+            id.takeIf {
+                openings != null && openings.optBoolean("registrationOpen") &&
+                    !openings.optBoolean("operationalWritesClosed") && openings.rows("groups").any { it.optInt("target") > 0 }
+            }
+        }
+    }.awaitAll().filterNotNull().toSet()
+}
 
 private fun JSONObject.acceptsSupport() = !optBoolean("operationalWritesClosed") && !optBoolean("isClosed")
 

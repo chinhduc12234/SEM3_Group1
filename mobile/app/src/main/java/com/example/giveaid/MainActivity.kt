@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -152,8 +153,8 @@ private fun GiveAidTheme(content: @Composable () -> Unit) {
     ), content = content)
 }
 
-private enum class Destination(val label: String) {
-    HOME("Trang chủ"), SUPPORT("Ủng hộ"), DISCOVER("Khám phá"), ACCOUNT("Tài khoản")
+private enum class Destination(val label: String, val icon: Int) {
+    HOME("Trang chủ", 0), SUPPORT("Ủng hộ", 5), FEED("Bảng tin", 2), ACCOUNT("Tài khoản", 4)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -195,6 +196,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
     val welcome = !restoring && account == null && !guest && current == null
     val authenticating = welcome || route == "login"
     val dark = isSystemInDarkTheme()
+    val feedTab = current == null && tab == Destination.FEED
     SideEffect {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView)
             .isAppearanceLightStatusBars = !dark && !authenticating && !restoring
@@ -219,10 +221,17 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
     Scaffold(
         topBar = {
             if (!authenticating && !restoring) TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = if (feedTab) feedSurface() else MaterialTheme.colorScheme.surface
+                ),
+                expandedHeight = if (feedTab) 68.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (current == null && tab == Destination.HOME) BrandMark(Modifier.size(36.dp))
-                        Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(title, Modifier.padding(start = if (feedTab) 4.dp else 0.dp),
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                            style = if (feedTab) MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-.8).sp)
+                                    else MaterialTheme.typography.titleLarge)
                     }
                 },
                 navigationIcon = {
@@ -238,7 +247,8 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                             BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { TabIcon(3) }
                         }
                     }
-                    LanguageSwitch()
+                    if (feedTab) Box(Modifier.padding(end = 12.dp)) { LanguageSwitch(onPhoto = dark) }
+                    else LanguageSwitch()
                 }
             )
         },
@@ -251,9 +261,8 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
             if (current == null && !authenticating && !restoring) {
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        val icons = listOf(0, 5, 1, 4)
-                        Destination.entries.forEachIndexed { index, destination ->
+                    NavigationBar(containerColor = if (feedTab) feedSurface() else MaterialTheme.colorScheme.surface) {
+                        Destination.entries.forEach { destination ->
                             val active = tab == destination
                             NavigationBarItem(active, { tab = destination },
                                 colors = NavigationBarItemDefaults.colors(
@@ -261,7 +270,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                                     selectedIconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                     indicatorColor = MaterialTheme.colorScheme.tertiaryContainer
                                 ),
-                                icon = { TabIcon(icons[index]) },
+                                icon = { TabIcon(destination.icon) },
                                 label = { Text(destination.label, maxLines = 1,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium) })
                         }
@@ -286,7 +295,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                         val previous = routes.dropLast(1)
                         routes = ArrayList(if (previous.lastOrNull() == destination) previous else previous + destination)
                     } else {
-                        tab = Destination.HOME
+                        if (tab != Destination.FEED) tab = Destination.HOME
                         routes = arrayListOf()
                     }
                 }
@@ -350,14 +359,13 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                                     supportCause = cause
                                     supportEntry++
                                     tab = Destination.SUPPORT
-                                }, { open("campaign|$it") }, { tab = Destination.DISCOVER })
-                                Destination.DISCOVER -> ExploreScreen(gateway)
+                                }, { open("campaign|$it") }, { tab = Destination.FEED })
                                 Destination.SUPPORT -> key(supportEntry) {
-                                    CampaignFeed(gateway, supportCause, support = true,
-                                        scanPayment = { open("payment-scan|") }) {
+                                    CampaignFeed(gateway, supportCause, support = true) {
                                         open("campaign|$it")
                                     }
                                 }
+                                Destination.FEED -> CommunityFeed(gateway, user?.text("id")) { open("login|") }
                                 Destination.ACCOUNT -> if (user == null) GuestAccount { open("login|") }
                                 else ProfileScreen(model, user, open)
                             }

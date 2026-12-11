@@ -94,8 +94,27 @@ public sealed class OrganizationDb(DbContextOptions<OrganizationDb> options) : D
     public DbSet<OrganizationInvitation> Invitations => Set<OrganizationInvitation>();
     public DbSet<OrganizationActivity> Activities => Set<OrganizationActivity>();
     public DbSet<OrganizationLegalChange> LegalChanges => Set<OrganizationLegalChange>();
+    public DbSet<CommunityPost> CommunityPosts => Set<CommunityPost>();
+    public DbSet<CommunityLike> CommunityLikes => Set<CommunityLike>();
+    public DbSet<CommunityComment> CommunityComments => Set<CommunityComment>();
+    public DbSet<CommunityFollow> CommunityFollows => Set<CommunityFollow>();
+    public DbSet<CommunityPostImage> CommunityPostImages => Set<CommunityPostImage>();
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<CommunityPost>().HasIndex(x => new { x.PublishedAt, x.Id });
+        b.Entity<CommunityPost>().Property(x => x.Body).HasMaxLength(3000);
+        b.Entity<CommunityPost>().Property(x => x.ImageType).HasMaxLength(32);
+        b.Entity<CommunityPost>().HasMany(x => x.Likes).WithOne().HasForeignKey(x => x.PostId);
+        b.Entity<CommunityPost>().HasMany(x => x.Comments).WithOne().HasForeignKey(x => x.PostId);
+        b.Entity<CommunityPost>().HasMany(x => x.AdditionalImages).WithOne().HasForeignKey(x => x.PostId);
+        b.Entity<CommunityPostImage>().HasKey(x => new { x.PostId, x.Position });
+        b.Entity<CommunityPostImage>().Property(x => x.ContentType).HasMaxLength(32);
+        b.Entity<CommunityFollow>().HasKey(x => new { x.UserId, x.OrganizationId });
+        b.Entity<CommunityFollow>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+        b.Entity<CommunityLike>().HasKey(x => new { x.PostId, x.UserId });
+        b.Entity<CommunityComment>().HasIndex(x => new { x.PostId, x.CreatedAt, x.Id });
+        b.Entity<CommunityComment>().Property(x => x.AuthorName).HasMaxLength(200);
+        b.Entity<CommunityComment>().Property(x => x.Body).HasMaxLength(600);
         b.Entity<NotificationEvent>().Property(x => x.Sequence).UseIdentityColumn();
         b.Entity<NotificationEvent>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<NotificationEvent>().HasIndex(x => x.Sequence).IsUnique();

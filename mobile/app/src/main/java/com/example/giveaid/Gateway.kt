@@ -84,19 +84,26 @@ internal class Gateway(context: Context, private val onSessionExpired: () -> Uni
         return send(path, "GET").check().bytes
     }
 
-    suspend fun photo(path: String, field: String, image: ByteArray, fields: Map<String, String>, method: String = "POST"): JSONObject {
-        require(image.size < 5_000_000)
+    suspend fun photo(path: String, field: String, image: ByteArray?, fields: Map<String, String>, method: String = "POST"): JSONObject =
+        photos(path, field, listOfNotNull(image), fields, method)
+
+    suspend fun photos(path: String, field: String, images: List<ByteArray>, fields: Map<String, String>,
+                       method: String = "POST"): JSONObject = withContext(Dispatchers.IO) {
+        require(images.all { it.size < 5_000_000 })
         val boundary = UUID.randomUUID().toString()
         val payload = java.io.ByteArrayOutputStream().apply {
             fields.forEach { (key, value) ->
                 write(("--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n").toByteArray())
             }
-            write(("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"photo.jpg\"\r\n" +
-                "Content-Type: image/jpeg\r\n\r\n").toByteArray())
-            write(image)
-            write("\r\n--$boundary--\r\n".toByteArray())
+            images.forEachIndexed { index, image ->
+                write(("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"photo-$index.jpg\"\r\n" +
+                    "Content-Type: image/jpeg\r\n\r\n").toByteArray())
+                write(image)
+                write("\r\n".toByteArray())
+            }
+            write("--$boundary--\r\n".toByteArray())
         }.toByteArray()
-        return authorized(path, method, payload = payload, contentType = "multipart/form-data; boundary=$boundary")
+        authorized(path, method, payload = payload, contentType = "multipart/form-data; boundary=$boundary")
             .value() as? JSONObject ?: JSONObject()
     }
 

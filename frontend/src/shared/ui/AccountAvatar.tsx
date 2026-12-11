@@ -8,8 +8,17 @@ export default function AccountAvatar({ userId, name }: { userId: string; name: 
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((value) => value + 1);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     window.addEventListener("giveaid-profile-avatar-updated", refresh);
-    return () => window.removeEventListener("giveaid-profile-avatar-updated", refresh);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener("giveaid-profile-avatar-updated", refresh);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, []);
   useEffect(() => {
     let active = true;

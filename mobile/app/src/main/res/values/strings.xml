@@ -1,8 +1,7 @@
 <resources>
-    <string name="app_name">Give-AID</string>
-    <string name="tab_home">Trang chủ</string>
-    <string name="tab_discover">Khám phá</string>
-    <string name="tab_history">Hoạt động</string>
-    <string name="tab_notifications">Thông báo</string>
-    <string name="tab_profile">Cá nhân</string>
+  <string name="app_name">Give-AID</string>
+  <string name="tab_home">Trang chủ</string>
+  <string name="tab_history">Hoạt động</string>
+  <string name="tab_notifications">Thông báo</string>
+  <string name="tab_profile">Cá nhân</string>
 </resources>

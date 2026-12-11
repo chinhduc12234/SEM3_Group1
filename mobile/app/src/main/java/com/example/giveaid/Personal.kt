@@ -19,6 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.json.JSONObject
 
 internal fun statusLabel(status: String) = when (status) {
@@ -185,10 +188,7 @@ internal fun ProfileScreen(model: AidModel, user: JSONObject, open: (String) -> 
     val gateway = model.gateway
     Screen {
         ProfileHeader(gateway, user) { open("profile|") }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionTile("Hoạt động", 2, Modifier.weight(1f), warm = true) { open("history|") }
-            ActionTile("Thông báo", 3, Modifier.weight(1f)) { open("inbox|") }
-        }
+        ActionTile("Hoạt động", 2, Modifier.fillMaxWidth(), warm = true) { open("history|") }
         Load(user.text("id"), live = true, fetch = { assignedCampaigns(gateway, user.text("id")) }) { campaigns, _ ->
             if (campaigns.isNotEmpty()) {
                 ActionTile("Quản lý nhóm", 4, Modifier.fillMaxWidth(),
@@ -206,6 +206,7 @@ internal fun ProfileScreen(model: AidModel, user: JSONObject, open: (String) -> 
 
 @Composable
 private fun ProfileHeader(gateway: Gateway, user: JSONObject, edit: () -> Unit) {
+    val avatarRevision = rememberResumeRevision()
     ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Box(Modifier.fillMaxWidth().height(182.dp)) {
@@ -217,7 +218,8 @@ private fun ProfileHeader(gateway: Gateway, user: JSONObject, edit: () -> Unit) 
                 color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
                 Box(Modifier.padding(4.dp).clip(CircleShape)) {
                     BrandMark(Modifier.matchParentSize())
-                    RemotePhoto(gateway, "/api/auth/profile/avatar", copy("Ảnh đại diện"), Modifier.matchParentSize())
+                    RemotePhoto(gateway, "/api/auth/profile/avatar", copy("Ảnh đại diện"),
+                        Modifier.matchParentSize(), avatarRevision.intValue)
                 }
             }
         }
@@ -240,14 +242,15 @@ internal fun EditProfile(model: AidModel) {
     val gateway = model.gateway
     val context = LocalContext.current
     val state = formState()
-    var photoRevision by remember { mutableIntStateOf(0) }
+    val photoRevision = rememberResumeRevision()
     Screen {
-        key(photoRevision) {
-            RemotePhoto(gateway, "/api/auth/profile/avatar", "Ảnh đại diện", Modifier.size(88.dp).clip(CircleShape))
+        key(photoRevision.intValue) {
+            RemotePhoto(gateway, "/api/auth/profile/avatar", "Ảnh đại diện", Modifier.size(88.dp).clip(CircleShape),
+                photoRevision.intValue)
         }
         PickImage({ uri -> state.run("Đã lưu ảnh đại diện.") {
             gateway.photo("/api/auth/profile/avatar", "avatar", compressPhoto(context, uri), emptyMap(), "PUT")
-            photoRevision++
+            photoRevision.intValue++
         } }, !state.busy)
         Feedback(state)
         Load(fetch = { gateway.get("/api/auth/profile/details") as JSONObject }) { data, _ ->
@@ -272,6 +275,20 @@ internal fun EditProfile(model: AidModel) {
             }
         }
     }
+}
+
+@Composable
+private fun rememberResumeRevision(): androidx.compose.runtime.MutableIntState {
+    val revision = remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) revision.intValue++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return revision
 }
 
 @Composable
