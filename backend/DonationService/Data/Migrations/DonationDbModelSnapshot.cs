@@ -319,6 +319,9 @@ namespace DonationService.Data.Migrations
 
                     b.HasIndex("CampaignId", "BudgetItemId", "Status");
 
+                    b.HasIndex("CampaignId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
                     b.HasIndex("CampaignId", "PointId", "Status", "ScheduledAt");
 
                     b.ToTable("InKindPledges", null, t =>

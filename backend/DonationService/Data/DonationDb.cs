@@ -150,6 +150,7 @@ public sealed class DonationDb(DbContextOptions<DonationDb> options) : DbContext
         var pledge = b.Entity<InKindPledge>();
         pledge.ToTable("InKindPledges", t => t.HasCheckConstraint("CK_InKindPledges_Quantity", "[Quantity] > 0 AND [ReceivedQuantity] >= 0 AND [ReceivedQuantity] <= [Quantity]"));
         pledge.HasIndex(x => new { x.CampaignId, x.BudgetItemId, x.Status });
+        pledge.HasIndex(x => new { x.CampaignId, x.CreatedAt, x.Id }).IsDescending(false, true, true);
         pledge.HasIndex(x => new { x.DonorUserId, x.CreatedAt });
         pledge.HasIndex(x => new { x.CampaignId, x.PointId, x.Status, x.ScheduledAt });
         pledge.Property(x => x.Quantity).HasPrecision(18, 2);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, downloadDocument } from "@/shared/api/api";
 import { ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import { GoodsProgress, MoneyProgress, type MoneyTarget as Target, type GoodsTarget as InKindTarget } from "../../components/donation/FundraisingProgress";
@@ -14,7 +14,7 @@ type Pledge = { id: string; budgetItemId: string; donorName: string; donorEmail:
 type ManagerView = { summary: { targetAmount: number; donatedAmount: number; remainingAmount: number; confirmedDonationCount: number; targets: Target[]; inKindTargets: InKindTarget[]; isClosed: boolean }; pendingCount: number; donations: Donation[]; page: number; totalCount: number };
 const donationStatuses: Record<string, string> = { CONFIRMED: "Đã xác nhận OTP", OTP_PENDING: "Chờ OTP", PENDING: "Chờ thanh toán", EXPIRED: "Hết hạn" };
 const pledgeStatuses: Record<string, string> = { PENDING: "Chờ duyệt", APPROVED: "Chờ giao", RECEIVED: "Đã nhận đủ", REJECTED: "Từ chối", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn" };
-type InKindView = { targets: InKindTarget[]; pledges: Pledge[] };
+type InKindView = { targets: InKindTarget[]; pledges: Pledge[]; page: number; pageSize: number; totalCount: number };
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 const time = (value: string) => new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 const PAGE_SIZE = 5;
@@ -39,7 +39,11 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
   const [view, setView] = useState<ManagerView>();
   const [inKind, setInKind] = useState<InKindView>();
   const [receiveQuantities, setReceiveQuantities] = useState<Record<string, string>>({});
-  const [error, setError] = useState("");
+  const [moneyError, setMoneyError] = useState("");
+  const [inKindError, setInKindError] = useState("");
+  const [inKindLoading, setInKindLoading] = useState(true);
+  const [moneyReload, setMoneyReload] = useState(0);
+  const [inKindReload, setInKindReload] = useState(0);
   const [retry, setRetry] = useState(0);
   const [actionError, setActionError] = useState("");
   const [acting, setActing] = useState("");
@@ -50,30 +54,31 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
   const [donationPage, setDonationPage] = useState(1);
   const [inKindPage, setInKindPage] = useState(1);
   const [moneyFilters, setMoneyFilters] = useState({ status: "", reference: "", budgetItemId: "" });
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const query = new URLSearchParams({ page: String(donationPage), pageSize: String(PAGE_SIZE) });
-    for (const [key, value] of Object.entries(moneyFilters)) if (value) query.set(key, value);
-    const [moneyView, goodsView] = await Promise.all([
-      api<ManagerView>(`/api/donations/manager/campaigns/${campaignId}?${query}`, { signal }),
-      api<InKindView>(`/api/donations/manager/campaigns/${campaignId}/in-kind`, { signal }),
-    ]);
-    return { moneyView, goodsView };
-  }, [campaignId, donationPage, moneyFilters]);
+  const [inKindFilters, setInKindFilters] = useState({ status: "", budgetItemId: "" });
   useEffect(() => {
     const controller = new AbortController();
-    load(controller.signal).then((result) => { if (!controller.signal.aborted) { setView(result.moneyView); setInKind(result.goodsView); setError(""); } })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+    setMoneyError("");
+    const query = new URLSearchParams({ page: String(donationPage), pageSize: String(PAGE_SIZE) });
+    for (const [key, value] of Object.entries(moneyFilters)) if (value) query.set(key, value);
+    api<ManagerView>(`/api/donations/manager/campaigns/${campaignId}?${query}`, { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setView(data); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setMoneyError(failure.message); });
     return () => controller.abort();
-  }, [load, retry]);
+  }, [campaignId, donationPage, moneyFilters, moneyReload, retry]);
 
-  if (error) return <p className={css.empty} role="alert">{error} <button type="button" className="quiet" onClick={() => setRetry((n) => n + 1)}>Tải lại</button></p>;
-  if (!view) return <p role="status" className={css.empty}>Đang tải khoản ủng hộ…</p>;
-  const { summary } = view;
-  const pledges = inKind?.pledges ?? [];
-  const donationPages = Math.max(1, Math.ceil(view.totalCount / PAGE_SIZE));
-  const pledgePages = Math.max(1, Math.ceil(pledges.length / PAGE_SIZE));
-  const activeInKindPage = Math.min(inKindPage, pledgePages);
-  const visiblePledges = pledges.slice((activeInKindPage - 1) * PAGE_SIZE, activeInKindPage * PAGE_SIZE);
+  useEffect(() => {
+    const controller = new AbortController();
+    setInKindError("");
+    setInKindLoading(true);
+    const query = new URLSearchParams({ page: String(inKindPage), pageSize: String(PAGE_SIZE) });
+    for (const [key, value] of Object.entries(inKindFilters)) if (value) query.set(key, value);
+    api<InKindView>(`/api/donations/manager/campaigns/${campaignId}/in-kind?${query}`, { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setInKind(data); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setInKindError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setInKindLoading(false); });
+    return () => controller.abort();
+  }, [campaignId, inKindPage, inKindFilters, inKindReload, retry]);
+
   async function reviewPledge(id: string, decision: "APPROVE" | "REJECT") {
     setActing(id); setActionError("");
     try {
@@ -113,11 +118,14 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
       </button>
       <button id="donation-tab-in-kind" type="button" role="tab" aria-selected={activeTab === "in-kind"} aria-controls="donation-panel-in-kind"
         className={activeTab === "in-kind" ? css.activeTab : ""} onClick={() => setActiveTab("in-kind")}>
-        Hiện vật <span>{pledges.length}</span>
+        Hiện vật
       </button>
     </div>
     {activeTab === "money" && <div id="donation-panel-money" role="tabpanel" aria-labelledby="donation-tab-money" className={css.tabPanel}>
-      <MoneyProgress summary={summary} pendingCount={view.pendingCount} />
+      {moneyError ? <p className={css.empty} role="alert">{moneyError} <button type="button" className="quiet"
+        onClick={() => setMoneyReload((n) => n + 1)}>Tải lại</button></p>
+        : !view ? <p role="status" className={css.empty}>Đang tải khoản ủng hộ…</p> : <>
+      <MoneyProgress summary={view.summary} pendingCount={view.pendingCount} />
       <section aria-labelledby="donor-list-title">
         <h4 id="donor-list-title">Danh sách giao dịch mô phỏng</h4>
         <form className={css.filters} onSubmit={(event) => {
@@ -131,7 +139,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
             {Object.entries(donationStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           <label>Hạng mục<select name="budgetItemId" defaultValue={moneyFilters.budgetItemId}><option value="">Tất cả</option>
-            {summary.targets.map((target) => <option key={target.budgetItemId} value={target.budgetItemId}>{target.name}</option>)}
+            {view.summary.targets.map((target) => <option key={target.budgetItemId} value={target.budgetItemId}>{target.name}</option>)}
           </select></label>
           <label>Mã tham chiếu<input name="reference" maxLength={40} defaultValue={moneyFilters.reference} /></label>
           <button type="submit">Lọc giao dịch</button>
@@ -146,22 +154,39 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
             </tr>)}</tbody>
           </table>
         </div>}
-        <Pagination page={view.page} pages={donationPages} total={view.totalCount} onChange={setDonationPage} />
+        <Pagination page={view.page} pages={Math.max(1, Math.ceil(view.totalCount / PAGE_SIZE))} total={view.totalCount} onChange={setDonationPage} />
       </section>
       {actionError && <p role="alert">{actionError}</p>}
       <button type="button" disabled={exporting} onClick={() => void exportConfirmed()}>
         {exporting ? "Đang xuất kê khai…" : "Tải CSV giao dịch đã xác nhận"}
       </button>
-      <p className="muted">Đây là số liệu môi trường thử nghiệm; không đại diện cho tiền thật đã vào tài khoản.</p>
+      <p className="muted">Đây là số liệu môi trường thử nghiệm; không đại diện cho tiền thật đã vào tài khoản.</p></>}
     </div>}
     {activeTab === "in-kind" && <div id="donation-panel-in-kind" role="tabpanel" aria-labelledby="donation-tab-in-kind" className={css.tabPanel}>
       {actionError && <p role="alert">{actionError}</p>}
       {inKind && <GoodsProgress targets={inKind.targets} />}
       <section aria-labelledby="in-kind-review-title">
         <h4 id="in-kind-review-title">Lịch giao và đề nghị tặng hiện vật</h4>
-        {!pledges.length ? <p className={css.empty}>Chưa có đề nghị tặng hiện vật.</p> : <div className={css.tableWrap}>
+        <form className={css.filters} onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          setInKindPage(1);
+          setInKindFilters({ status: String(values.get("status") ?? ""), budgetItemId: String(values.get("budgetItemId") ?? "") });
+        }}>
+          <label>Trạng thái<select name="status" defaultValue={inKindFilters.status}><option value="">Tất cả</option>
+            {Object.entries(pledgeStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <label>Hạng mục<select name="budgetItemId" defaultValue={inKindFilters.budgetItemId}><option value="">Tất cả</option>
+            {inKind?.targets.map((target) => <option key={target.budgetItemId} value={target.budgetItemId}>{target.name}</option>)}
+          </select></label>
+          <button type="submit">Lọc đề nghị hiện vật</button>
+        </form>
+        {inKindError ? <p className={css.empty} role="alert">{inKindError} <button type="button" className="quiet"
+          onClick={() => setInKindReload((n) => n + 1)}>Tải lại</button></p>
+          : inKindLoading || !inKind ? <p className={css.empty} role="status">Đang tải đề nghị hiện vật…</p>
+          : !inKind.pledges.length ? <p className={css.empty}>Chưa có đề nghị tặng hiện vật phù hợp.</p> : <div className={css.tableWrap}>
           <table className={css.table}><thead><tr><th>Người tặng</th><th>Hiện vật</th><th>Ghi chú</th><th>Đã nhận</th><th>Trạng thái / thao tác</th></tr></thead>
-            <tbody>{visiblePledges.map((row) => <tr key={row.id}>
+            <tbody>{inKind.pledges.map((row) => <tr key={row.id}>
               <td><span translate="no">{row.donorName}</span><small>{row.donorEmail}</small></td><td>{row.quantity} {row.unit} · {row.targetName}</td>
               <td>{row.note || "—"}</td><td>{row.receivedQuantity} / {row.quantity} {row.unit}
                 <ProgressTrack limit={row.quantity} segments={[{ value: row.receivedQuantity, tone: "positive" }]}
@@ -184,7 +209,8 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
             </tr>)}</tbody>
           </table>
         </div>}
-        <Pagination page={activeInKindPage} pages={pledgePages} total={pledges.length} onChange={setInKindPage} />
+        {inKind && !inKindLoading && !inKindError && <Pagination page={inKind.page}
+          pages={Math.max(1, Math.ceil(inKind.totalCount / inKind.pageSize))} total={inKind.totalCount} onChange={setInKindPage} />}
       </section>
       {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly}
         selectedAppointment={selectedAppointment} onReceived={() => setRetry(value => value + 1)} />}

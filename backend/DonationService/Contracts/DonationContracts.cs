@@ -60,7 +60,7 @@ public sealed record InKindPledgeView(Guid Id, Guid BudgetItemId, string DonorNa
     Guid CampaignId = default, Guid? PointId = null, DateTimeOffset? ScheduledAt = null, DateTimeOffset? ExpiresAt = null);
 public sealed record InKindReceptionAppointment(Guid Id, Guid BudgetItemId, string TargetName, decimal Quantity,
     decimal ReceivedQuantity, string Unit, string Status, DateTimeOffset? ScheduledAt, DateTimeOffset? ExpiresAt);
-public sealed record InKindManagerView(InKindTargetProgress[] Targets, InKindPledgeView[] Pledges);
+public sealed record InKindManagerView(InKindTargetProgress[] Targets, InKindPledgeView[] Pledges, int Page, int PageSize, int TotalCount);
 public sealed record DonationManagerView(DonationSummary Summary, int PendingCount, DonationManagerRow[] Donations,
     int Page, int PageSize, int TotalCount);
 public sealed record PublicDonationRow(string? DonorName, string TargetName, decimal Amount, DateTimeOffset? ConfirmedAt, string PaymentMethod);
