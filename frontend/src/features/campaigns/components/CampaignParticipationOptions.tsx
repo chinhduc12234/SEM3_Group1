@@ -87,7 +87,10 @@ export default function CampaignParticipationOptions({ campaign, onProgressChang
         {acceptsInKind && <button type="button" className={css.option} aria-haspopup="dialog"
           aria-expanded={active === "in-kind"} aria-controls="campaign-participation-dialog"
           ref={inKindChoice} onClick={() => choose("in-kind")}>
-          <span><strong>Ủng hộ hiện vật</strong><small>Đặt lịch giao hoặc xem điểm tiếp nhận</small></span>
+          <span className={css.optionCopy}>
+            <strong>Ủng hộ hiện vật</strong>
+            <small>Đặt lịch giao hoặc xem điểm tiếp nhận</small>
+          </span>
           <span className={css.arrow} aria-hidden="true">↗</span>
         </button>}
       </div>

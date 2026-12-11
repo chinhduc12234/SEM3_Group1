@@ -31,7 +31,7 @@ internal fun EditorialBanner(title: String, detail: String, warm: Boolean = fals
         }
         Column(Modifier.fillMaxWidth(.84f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(detail, color = Color(0xFFFFEDD8), style = MaterialTheme.typography.bodyMedium)
+            if (detail.isNotBlank()) Text(detail, color = Color(0xFFFFEDD8), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

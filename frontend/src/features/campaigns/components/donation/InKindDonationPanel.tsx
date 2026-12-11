@@ -10,6 +10,7 @@ import type { DonationSummary } from "./donationTypes";
 import { appointmentTime, defaultReceivingTimezone, displayReceivingTime, type InKindAppointment, type InKindPoint } from "./inKind";
 import InKindAppointmentCode from "./InKindAppointmentCode";
 import css from "./DonationPanel.module.css";
+import layout from "./InKindDonationPanel.module.css";
 
 export default function InKindDonationPanel({ campaign }: { campaign: Campaign }) {
   const { user, loading } = useAuth();
@@ -66,51 +67,65 @@ export default function InKindDonationPanel({ campaign }: { campaign: Campaign }
   }
 
   const login = "/login?" + new URLSearchParams({ returnTo: `/chien-dich/${campaign.id}?tham-gia=hien-vat` });
-  return <section className={css.panel} aria-labelledby="in-kind-title">
+  return <section className={`${css.panel} ${layout.panel}`} aria-labelledby="in-kind-title">
     <header className={css.intro}><h2 id="in-kind-title">Ủng hộ hiện vật</h2></header>
-    {point && <div className={css.empty}>
-      <strong>{point.address}</strong>
-      {point.receivingHours && <p>{point.receivingHours}</p>}
-      {point.contact && <p>{point.contact}</p>}
-    </div>}
-    {operationalWritesClosed ? <p role="status">Chương trình đã ngừng tiếp nhận ủng hộ.</p> : <div className={css.actions}>
-      <button type="button" className={css.secondary} aria-pressed={mode === "schedule"} onClick={() => setMode("schedule")}>Đặt lịch giao</button>
-      <button type="button" className={css.secondary} aria-pressed={mode === "walk-in"} onClick={() => setMode("walk-in")}>Mang đến trực tiếp</button>
-    </div>}
-    {error && <div role="alert" className={css.error}>{t(error)}
-      {(!point || !targets) && <button type="button" onClick={() => { setError(""); setRevision((value) => value + 1); }}>Tải lại</button>}
-    </div>}
-    {!operationalWritesClosed && mode === "walk-in" && <p>Mang hiện vật đến trong giờ tiếp nhận để nhân viên lập phiếu tại chỗ.</p>}
-    {mode === "walk-in" && !!targets?.length && <ul>{targets.map((item) =>
-      <li key={item.budgetItemId}>{item.name} · {item.receivedQuantity}/{item.targetQuantity} {item.unit}</li>)}</ul>}
-    {mode === "schedule" && receipt && <div className={css.empty}>
-      <p role="status">Đã đặt lịch giao hiện vật.</p>
-      <p>{receipt.targetName} · {receipt.quantity} {receipt.unit}{receipt.scheduledAt &&
-        " · " + displayReceivingTime(receipt.scheduledAt, timezone, locale)}</p>
-      <InKindAppointmentCode id={receipt.id} />
-      <Link href={`/account/payments?pledge=${receipt.id}`}>Xem trong Ủng hộ của tôi</Link>
-    </div>}
-    {!operationalWritesClosed && mode === "schedule" && !receipt && point && targets && (
-      !target ? <p role="status">Hiện không còn hạng mục có thể đặt lịch.</p> :
-      loading ? <p role="status">Đang kiểm tra trạng thái đăng nhập…</p> :
-      !user ? <Link className={css.primary} href={login}>Đăng nhập để đặt lịch</Link> :
-      <form className={css.form} onSubmit={schedule} aria-busy={busy}>
-        <label>Hạng mục
-          <select disabled={busy} value={target.budgetItemId} onChange={(event) => setSelection(event.target.value)}>
-            {available.map((item) => <option key={item.budgetItemId} value={item.budgetItemId}>
-              {item.name} · {item.availableToSchedule} {item.unit}
-            </option>)}
-          </select>
-        </label>
-        <label>Số lượng ({target.unit})<input type="number" required min="1" max={Math.min(1000000, target.availableToSchedule)}
-          step="0.01" value={quantity} disabled={busy} onChange={(event) => setQuantity(event.target.value)} /></label>
-        <label>Ngày giờ giao theo giờ điểm nhận ({timezone})
-          <input type="datetime-local" required disabled={busy} value={date}
-            min={point.opensOn ? point.opensOn + "T00:00" : undefined}
-            max={point.closesOn ? point.closesOn + "T23:59" : undefined}
-            onChange={(event) => setDate(event.target.value)} />
-        </label>
-        <button type="submit" className={css.primary} disabled={busy}>Xác nhận đặt lịch</button>
-      </form>)}
+    <div className={layout.body}>
+      {point && <section className={layout.point}>
+        <h3>Điểm tiếp nhận</h3>
+        <strong data-public-translation="">{point.address}</strong>
+        {(point.receivingHours || point.contact) && <div className={layout.pointDetails}>
+          {point.receivingHours && <p>{point.receivingHours}</p>}
+          {point.contact && <p translate="no">{point.contact}</p>}
+        </div>}
+      </section>}
+      {operationalWritesClosed ? <p role="status">Chương trình đã ngừng tiếp nhận ủng hộ.</p> : <div className={layout.methods}>
+        <button type="button" className={css.secondary} aria-pressed={mode === "schedule"} onClick={() => setMode("schedule")}>Đặt lịch giao</button>
+        <button type="button" className={css.secondary} aria-pressed={mode === "walk-in"} onClick={() => setMode("walk-in")}>Mang đến trực tiếp</button>
+      </div>}
+      {!error && (!point || !targets) && <p role="status">Đang tải thông tin ủng hộ…</p>}
+      {error && <div role="alert" className={css.error}>{t(error)}
+        {(!point || !targets) && <button type="button" onClick={() => { setError(""); setRevision((value) => value + 1); }}>Tải lại</button>}
+      </div>}
+      {mode === "walk-in" && <div className={layout.walkIn}>
+        {!operationalWritesClosed && <p>Mang hiện vật đến trong giờ tiếp nhận để nhân viên lập phiếu tại chỗ.</p>}
+        {!!targets?.length && <ul>{targets.map((item) =>
+          <li key={item.budgetItemId}>
+            <strong>{item.name}</strong><span>{item.receivedQuantity}/{item.targetQuantity} {item.unit}</span>
+          </li>)}</ul>}
+      </div>}
+      {mode === "schedule" && receipt && <div className={css.receipt}>
+        <p role="status">Đã đặt lịch giao hiện vật.</p>
+        <p>{receipt.targetName} · {receipt.quantity} {receipt.unit}{receipt.scheduledAt &&
+          " · " + displayReceivingTime(receipt.scheduledAt, timezone, locale)}</p>
+        <InKindAppointmentCode id={receipt.id} />
+        <Link href={`/account/payments?pledge=${receipt.id}`}>Xem trong Ủng hộ của tôi</Link>
+      </div>}
+      {!operationalWritesClosed && mode === "schedule" && !receipt && point && targets && (
+        !target ? <p role="status">Hiện không còn hạng mục có thể đặt lịch.</p> :
+        loading ? <p role="status">Đang kiểm tra trạng thái đăng nhập…</p> :
+        !user ? <Link className={css.primary} href={login}>Đăng nhập để đặt lịch</Link> :
+        <form className={css.form} onSubmit={schedule} aria-busy={busy}>
+          <label>Hạng mục
+            <select disabled={busy} value={target.budgetItemId} onChange={(event) => setSelection(event.target.value)}>
+              {available.map((item) => <option key={item.budgetItemId} value={item.budgetItemId}>
+                {item.name} · {item.availableToSchedule} {item.unit}
+              </option>)}
+            </select>
+          </label>
+          <div className={layout.deliveryFields}>
+            <label>Số lượng ({target.unit})<input type="number" required min="1" max={Math.min(1000000, target.availableToSchedule)}
+              step="0.01" value={quantity} disabled={busy} onChange={(event) => setQuantity(event.target.value)} /></label>
+            <label>Ngày giờ giao
+              <input type="datetime-local" required disabled={busy} value={date}
+                aria-describedby="in-kind-timezone"
+                min={point.opensOn ? point.opensOn + "T00:00" : undefined}
+                max={point.closesOn ? point.closesOn + "T23:59" : undefined}
+                onChange={(event) => setDate(event.target.value)} />
+            </label>
+            <small id="in-kind-timezone" className={layout.timezone}>Múi giờ điểm tiếp nhận <span translate="no">{timezone}</span></small>
+          </div>
+          <button type="submit" className={css.primary} disabled={busy}>Xác nhận đặt lịch</button>
+        </form>)}
+    </div>
   </section>;
 }

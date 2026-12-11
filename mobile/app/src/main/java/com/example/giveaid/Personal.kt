@@ -27,7 +27,9 @@ internal fun statusLabel(status: String) = when (status) {
     "CONFIRMED" -> "Đã xác nhận"
     "EXPIRED" -> "Đã hết hạn"
     "APPROVED" -> "Đã duyệt"
-    "WAITLIST" -> "Danh sách chờ"
+    "SUBMITTED" -> "Đã tiếp nhận hồ sơ"
+    "UNDER_REVIEW" -> "Đang xét duyệt"
+    "WAITLIST", "WAITLISTED" -> "Danh sách chờ"
     "REJECTED" -> "Không được duyệt"
     "WITHDRAWN" -> "Đã rút đăng ký"
     "IN_PROGRESS" -> "Đang thực hiện"
@@ -41,10 +43,10 @@ internal fun statusLabel(status: String) = when (status) {
 }
 
 @Composable
-internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit) {
+internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit, initialTab: Int = 0) {
     val labels = listOf("Tham gia", "Tiền", "Hiện vật")
     val paths = listOf("/api/volunteers/me/registrations", "/api/donations/me", "/api/donations/in-kind/me")
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var page by rememberSaveable { mutableIntStateOf(1) }
     var pending by rememberSaveable { mutableStateOf("") }
     val state = formState()
@@ -79,10 +81,14 @@ internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit) {
                             TextButton({ open("appointment|$id") }) { Text("Xem lịch giao") }
                         }
                         if (tab == 1 && status in listOf("PENDING", "OTP_PENDING"))
-                            TextButton({ open("payment|$id") }) { Text("Tiếp tục xác thực") }
-                        if (tab == 0 && status in listOf("PENDING", "WAITLIST", "APPROVED"))
+                            TextButton({ open("payment|$id") }) { Text("Xem mã QR thanh toán") }
+                        if (tab == 1 && status == "CONFIRMED")
+                            TextButton({ open("payment|$id") }) { Text("Xem biên nhận") }
+                        if (tab == 0 && status in listOf("PENDING", "SUBMITTED", "UNDER_REVIEW", "WAITLIST", "WAITLISTED", "APPROVED"))
                             TextButton({ pending = id }, enabled = !state.busy) { Text("Rút đăng ký") }
-                        if (tab == 0) row.rows("offers").filter { it.text("status") in listOf("OFFERED", "PENDING") }.forEach { offer ->
+                        if (tab == 0 && status == "APPROVED") row.rows("offers").filter {
+                            it.text("status") in listOf("ACTIVE", "OFFERED", "PENDING") && it.isNull("confirmedAt")
+                        }.forEach { offer ->
                             val offerId = offer.text("id")
                             Row {
                                 listOf(true, false).forEach { accept ->

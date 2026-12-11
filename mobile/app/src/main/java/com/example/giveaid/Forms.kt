@@ -21,7 +21,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
@@ -31,9 +30,11 @@ import java.util.TimeZone
 import java.util.UUID
 
 @Composable
-internal fun Field(label: String, value: String, change: (String) -> Unit, type: KeyboardType = KeyboardType.Text, multiline: Boolean = false) {
+internal fun Field(label: String, value: String, change: (String) -> Unit, type: KeyboardType = KeyboardType.Text,
+    multiline: Boolean = false, error: String = "") {
     OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = !multiline,
         shape = MaterialTheme.shapes.medium,
+        isError = error.isNotEmpty(), supportingText = if (error.isNotEmpty()) {{ Text(error) }} else null,
         keyboardOptions = KeyboardOptions(keyboardType = type),
         visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None)
 }
@@ -51,6 +52,7 @@ internal fun ChooseTarget(rows: List<JSONObject>, selected: JSONObject, select: 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MoneyScreen(gateway: Gateway, id: String, next: (String) -> Unit) {
     var selected by rememberSaveable { mutableStateOf("") }
@@ -59,65 +61,41 @@ internal fun MoneyScreen(gateway: Gateway, id: String, next: (String) -> Unit) {
     var request by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     val state = formState()
     Screen {
-        Section("Chọn khoản muốn hỗ trợ", "Đây là giao dịch mô phỏng. Không nhập thông tin ngân hàng thật.")
+        EditorialBanner("Chọn khoản muốn hỗ trợ", "")
         Load(id, fetch = { gateway.get("/api/donations/campaigns/$id/summary") as JSONObject }) { summary, _ ->
             val rows = summary.rows("targets").filter { it.amount("remainingAmount") > 0 && !it.optBoolean("isComplete") }
             val target = rows.find { it.text("budgetItemId") == selected } ?: rows.firstOrNull()
-            if (target == null || summary.text("moneyAvailability") != "OPEN") Text("Chiến dịch hiện không tiếp nhận quyên góp tiền.")
+            if (target == null || summary.text("moneyAvailability") != "OPEN" ||
+                summary.optBoolean("operationalWritesClosed") || summary.optBoolean("isClosed")) {
+                Text("Chiến dịch hiện không tiếp nhận quyên góp tiền.")
+            }
             else {
                 ChooseTarget(rows, target) { selected = it; request = UUID.randomUUID().toString() }
                 val remaining = target.amount("remainingAmount")
                 val value = amount.toLongOrNull()
                 Text(copy("Còn cần ") + currency(remaining))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(100_000L, 200_000L, 500_000L).filter { it <= remaining }.forEach { preset ->
+                        FilterChip(selected = value == preset, onClick = {
+                            amount = preset.toString()
+                            request = UUID.randomUUID().toString()
+                        }, enabled = !state.busy, label = { Text(currency(preset)) })
+                    }
+                }
                 Field("Số tiền (VNĐ)", amount, { amount = it.filter(Char::isDigit).take(16); request = UUID.randomUUID().toString() }, KeyboardType.Number)
                 Check("Công khai tên người quyên góp", publicName) { publicName = it; request = UUID.randomUUID().toString() }
                 Feedback(state)
-                Primary("Tiếp tục thanh toán mô phỏng", !state.busy && value != null && value > 0 && value <= remaining) {
+                Primary("Tiếp tục thanh toán", !state.busy && value != null &&
+                    value in 1..1_000_000_000_000_000L && value <= remaining) {
                     state.run {
                         val row = gateway.post("/api/donations", json("campaignId" to id, "budgetItemId" to target.text("budgetItemId"),
                             "amount" to value, "publishDonorName" to publicName, "requestId" to request)) as JSONObject
-                        next(row.getString("id"))
+                        val donationId = row.getString("id")
+                        request = UUID.randomUUID().toString()
+                        next(donationId)
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun PaymentScreen(gateway: Gateway, id: String) {
-    var payer by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
-    var testOtp by remember { mutableStateOf("") }
-    var issued by rememberSaveable { mutableStateOf(false) }
-    val state = formState()
-    Screen {
-        Load(id, fetch = { gateway.get("/api/donations/$id") as JSONObject }) { payment, reload ->
-            Section(payment.text("campaignTitle"), payment.text("targetName"))
-            Text(currency(payment.amount("amount")) + " · " + copy(statusLabel(payment.text("status"))))
-            Text(copy("Mã giao dịch: ") + payment.text("reference"))
-            if (payment.text("status") in listOf("PENDING", "OTP_PENDING")) {
-                Text("Chỉ dùng số tài khoản giả lập. Giao dịch này không chuyển tiền thật.")
-                Field("Số tài khoản mô phỏng", payer, { payer = it.filter(Char::isDigit).take(20) }, KeyboardType.Number)
-                OutlinedButton({
-                    state.run("Đã tạo mã xác thực.") {
-                        val row = gateway.post("/api/donations/$id/sandbox/otp", json("payerAccountNumber" to payer)) as JSONObject
-                        testOtp = row.text("testOtp")
-                        issued = true
-                    }
-                }, enabled = !state.busy && payer.length >= 6) { Text(if (issued) "Tạo lại mã OTP" else "Tạo mã OTP") }
-                if (issued || payment.text("status") == "OTP_PENDING") {
-                    if (testOtp.isNotEmpty()) Text(copy("Mã thử nghiệm: {0}", testOtp))
-                    Field("Mã OTP", otp, { otp = it.filter(Char::isDigit).take(6) }, KeyboardType.Number)
-                    Primary("Xác nhận quyên góp mô phỏng", !state.busy && otp.length == 6) {
-                        state.run("Đã xác nhận khoản quyên góp.") {
-                            gateway.post("/api/donations/$id/sandbox/confirm", json("otp" to otp))
-                            payer = ""; otp = ""; testOtp = ""; reload()
-                        }
-                    }
-                }
-            }
-            Feedback(state)
         }
     }
 }
@@ -156,7 +134,9 @@ internal fun InKindScreen(gateway: Gateway, id: String, open: (String) -> Unit) 
                 Text(point.text("receivingHours"))
                 if (point.text("contact").isNotBlank()) Text(point.text("contact"))
                 ChooseTarget(rows, target) { selected = it }
-                Text(copy("Có thể đăng ký tối đa ") + target.text("availableToSchedule") + " " + copy(target.text("unit")))
+                val availableQuantity = target.text("availableToSchedule").toBigDecimalOrNull()
+                    ?.stripTrailingZeros()?.toPlainString() ?: target.text("availableToSchedule")
+                Text(copy("Có thể đăng ký tối đa ") + availableQuantity + " " + copy(target.text("unit")))
                 Field("Số lượng", quantity, { quantity = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) }, KeyboardType.Decimal)
                 OutlinedButton({
                     val now = Calendar.getInstance()
@@ -182,69 +162,6 @@ internal fun InKindScreen(gateway: Gateway, id: String, open: (String) -> Unit) 
                             "budgetItemId" to target.text("budgetItemId"), "pointId" to point.text("id"),
                             "scheduledAt" to output.format(scheduled), "quantity" to value)) as JSONObject
                         receipt = row.getString("id")
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val phonePattern = Regex("""^\+?[0-9 ()-]{8,30}$""")
-
-@Composable
-internal fun VolunteerScreen(gateway: Gateway, id: String, user: JSONObject) {
-    var phone by rememberSaveable { mutableStateOf("") }
-    var skills by rememberSaveable { mutableStateOf("") }
-    var motivation by rememberSaveable { mutableStateOf("") }
-    var contact by rememberSaveable { mutableStateOf("") }
-    var contactPhone by rememberSaveable { mutableStateOf("") }
-    var occupation by rememberSaveable { mutableStateOf("") }
-    var experience by rememberSaveable { mutableStateOf("") }
-    var health by rememberSaveable { mutableStateOf("") }
-    var allDays by rememberSaveable { mutableStateOf(true) }
-    var days by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    var agreed by rememberSaveable { mutableStateOf(false) }
-    var submitted by rememberSaveable { mutableStateOf("") }
-    val state = formState()
-    Screen {
-        if (submitted.isNotEmpty()) Section("Đã gửi đăng ký", "Theo dõi phản hồi trong mục Hoạt động.")
-        else Load(id, fetch = {
-            (gateway.get("/api/campaigns/$id/volunteer-openings") as JSONObject) to
-                (gateway.get("/api/volunteers/campaigns/$id/availability") as JSONObject)
-        }) { (opening, availability), _ ->
-            Section(publicCopy(opening.text("campaignTitle")))
-            if (!opening.optBoolean("registrationOpen") || opening.optBoolean("operationalWritesClosed") ||
-                availability.rows("groups").none { it.optBoolean("canRegister") }) Text("Chiến dịch hiện không còn suất đăng ký.")
-            else {
-                val availableDays = opening.rows("days").map { it.text("date") }.filter(String::isNotBlank).distinct().sorted()
-                Text(user.text("fullName") + " · " + user.text("email"))
-                Field("Số điện thoại", phone, { phone = it.take(30) }, KeyboardType.Phone)
-                Field("Nghề nghiệp (không bắt buộc)", occupation, { occupation = it.take(200) })
-                Field("Kỹ năng", skills, { skills = it.take(2000) }, multiline = true)
-                Field("Kinh nghiệm (không bắt buộc)", experience, { experience = it.take(3000) }, multiline = true)
-                Field("Lưu ý sức khỏe (không bắt buộc)", health, { health = it.take(1000) }, multiline = true)
-                Field("Lý do tham gia", motivation, { motivation = it.take(3000) }, multiline = true)
-                Field("Người liên hệ khẩn cấp", contact, { contact = it.take(200) })
-                Field("Số điện thoại liên hệ khẩn cấp", contactPhone, { contactPhone = it.take(30) }, KeyboardType.Phone)
-                if (availableDays.isNotEmpty()) {
-                    Check("Tôi có thể tham gia tất cả các ngày", allDays) { allDays = it }
-                    if (!allDays) availableDays.forEach { date -> Check(date, date in days) { selected ->
-                        days = ArrayList(if (selected) days + date else days - date)
-                    } }
-                }
-                Check("Tôi đồng ý cho ban tổ chức sử dụng thông tin trên để xét đăng ký và liên hệ về hoạt động.", agreed) { agreed = it }
-                Feedback(state)
-                Primary("Gửi đăng ký", !state.busy && agreed && phonePattern.matches(phone) &&
-                    (contactPhone.isEmpty() || phonePattern.matches(contactPhone)) && (allDays || availableDays.isEmpty() || days.isNotEmpty())) {
-                    state.run {
-                        val row = gateway.post("/api/volunteers/registrations", json("campaignId" to id, "autoAssign" to true,
-                            "groupIds" to JSONArray(), "availableDates" to days.takeIf { !allDays && it.isNotEmpty() }?.let { JSONArray(it) },
-                            "fullName" to user.text("fullName"), "email" to user.text("email"),
-                            "phoneNumber" to phone, "skills" to skills, "motivation" to motivation,
-                            "occupation" to occupation, "experience" to experience, "healthNote" to health,
-                            "emergencyContactName" to contact.takeIf(String::isNotBlank),
-                            "emergencyContactPhone" to contactPhone.takeIf(String::isNotBlank), "agreedToTerms" to agreed)) as JSONObject
-                        submitted = row.getString("id")
                     }
                 }
             }

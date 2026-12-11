@@ -60,6 +60,7 @@ android {
 dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     implementation(libs.zxing)
+    implementation(libs.zxing.scanner)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

@@ -1586,6 +1586,8 @@
   "Mã QR lịch giao hiện vật": "In-kind drop-off appointment QR code",
   "Mã lịch giao": "Appointment code",
   "Mã lịch giao không hợp lệ.": "The appointment code is invalid.",
+  "Ngày giờ giao": "Drop-off date and time",
+  "Múi giờ điểm tiếp nhận": "Collection point time zone",
   "Ngày giờ giao không hợp lệ.": "The drop-off date and time are invalid.",
   "Ngày giờ giao theo giờ điểm nhận (": "Drop-off date and time at the receiving point (",
   "Quét mã lịch giao": "Scan appointment QR code",

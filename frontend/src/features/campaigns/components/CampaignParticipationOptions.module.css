@@ -102,6 +102,7 @@
 
 .dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .dialog[data-mode="donation"] { width: min(calc(100% - 2rem), 64rem); }
+.dialog[data-mode="in-kind"] { width: min(calc(100% - 1rem), 49rem); height: fit-content; }
 
 .scrollArea {
   min-height: 0;
@@ -148,6 +149,10 @@
 }
 
 .dialog .close:hover { background: var(--ga-green-soft); }
+
+@media (min-width: 601px) {
+  .options[data-in-kind="true"] .optionCopy strong { min-block-size: 2.7em; }
+}
 
 @media (max-width: 600px) {
   .options, .options[data-in-kind="true"] { grid-template-columns: minmax(0, 1fr); }

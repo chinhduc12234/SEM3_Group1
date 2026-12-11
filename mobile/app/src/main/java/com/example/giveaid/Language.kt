@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -229,9 +230,10 @@ internal fun copy(source: String, vararg args: Any): String {
 @Composable
 internal fun localizedContext(): Context {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val locale = LocalLanguage.current.locale
-    return remember(context, locale) {
-        context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+    return remember(context, configuration, locale) {
+        context.createConfigurationContext(Configuration(configuration).apply {
             setLocale(Locale.forLanguageTag(locale))
         })
     }

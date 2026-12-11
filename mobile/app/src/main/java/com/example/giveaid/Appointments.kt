@@ -19,6 +19,14 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
+internal fun qrImage(payload: String): androidx.compose.ui.graphics.ImageBitmap {
+    val grid = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320)
+    val colors = IntArray(grid.width * grid.height) { index ->
+        if (grid[index % grid.width, index / grid.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    return Bitmap.createBitmap(colors, grid.width, grid.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
 @Composable
 internal fun AppointmentScreen(gateway: Gateway, id: String) {
     val state = formState()
@@ -47,13 +55,7 @@ internal fun AppointmentScreen(gateway: Gateway, id: String) {
                 listOf("address", "receivingHours", "contact").map(data::text).filter(String::isNotBlank).forEach { Text(it) }
             }
             if (open) {
-                val qr = remember(id) {
-                    val grid = QRCodeWriter().encode(id, BarcodeFormat.QR_CODE, 320, 320)
-                    val colors = IntArray(grid.width * grid.height) { index ->
-                        if (grid[index % grid.width, index / grid.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                    }
-                    Bitmap.createBitmap(colors, grid.width, grid.height, Bitmap.Config.ARGB_8888).asImageBitmap()
-                }
+                val qr = remember(id) { qrImage(id) }
                 Image(qr, "Mã QR lịch giao hiện vật", Modifier.size(180.dp))
                 Text(copy("Mã lịch giao {0}", id))
                 OutlinedButton({ edit = !edit }, enabled = !state.busy) { Text(if (edit) "Đóng chọn lịch" else "Đổi lịch") }

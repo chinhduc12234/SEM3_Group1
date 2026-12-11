@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -210,7 +211,8 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
         "password" -> "Đổi mật khẩu"
         "history" -> "Hoạt động"
         "inbox" -> "Thông báo"
-        "payment" -> "Thanh toán mô phỏng"
+        "payment" -> "Thanh Toán"
+        "payment-scan" -> "Quét mã thanh toán"
         "appointment" -> "Lịch giao hiện vật"
         else -> if (tab == Destination.HOME) "Give-AID" else tab.label
     }
@@ -278,8 +280,15 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
             key(current ?: "welcome") {
                 AuthScreen(model, welcome, close = { if (welcome) guest = true else back() }, notice = notice) {
                     guest = false
-                    tab = Destination.HOME
-                    routes = arrayListOf()
+                    val destination = current?.substringAfter('|').orEmpty()
+                    if (destination.substringBefore('|') in setOf("volunteer", "money", "payment")) {
+                        current?.let(holder::removeState)
+                        val previous = routes.dropLast(1)
+                        routes = ArrayList(if (previous.lastOrNull() == destination) previous else previous + destination)
+                    } else {
+                        tab = Destination.HOME
+                        routes = arrayListOf()
+                    }
                 }
             }
         } else {
@@ -313,14 +322,20 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                         val id = current?.substringAfter('|').orEmpty()
                         val user = account
                         when (current?.substringBefore('|')) {
-                            "history" -> RequireUser(user, { open("login|") }) { HistoryScreen(gateway, open) }
+                            "history" -> RequireUser(user, { open("login|") }) {
+                                HistoryScreen(gateway, open, initialTab = if (id == "money") 1 else 0)
+                            }
                             "inbox" -> RequireUser(user, { open("login|") }) { InboxScreen(gateway, open) }
                             "campaign" -> CampaignDetail(gateway, id, user != null, protected, open)
                             "money" -> RequireUser(user, { open("login|$current") }) { MoneyScreen(gateway, id) { open("payment|$it") } }
-                            "payment" -> RequireUser(user, { open("login|$current") }) { PaymentScreen(gateway, id) }
+                            "payment" -> RequireUser(user, { open("login|$current") }) { PaymentScreen(gateway, id) { open("history|money") } }
+                            "payment-scan" -> SandboxQrScannerScreen(gateway)
                             "appointment" -> RequireUser(user, { open("login|$current") }) { AppointmentScreen(gateway, id) }
                             "kind" -> RequireUser(user, { open("login|$current") }) { InKindScreen(gateway, id) { open("appointment|$it") } }
-                            "volunteer" -> RequireUser(user, { open("login|$current") }) { VolunteerScreen(gateway, id, it) }
+                            "volunteer" -> key(user?.text("id")) {
+                                VolunteerScreen(gateway, id, user, login = { open("login|volunteer|$id") },
+                                    history = { open("history|") })
+                            }
                             "team" -> RequireUser(user, { open("login|$current") }) { TeamScreen(gateway, it) { open("execution|$it") } }
                             "execution" -> RequireUser(user, { open("login|$current") }) { ExecutionScreen(gateway, id) }
                             "profile" -> RequireUser(user, { open("login|$current") }) { EditProfile(model) }
@@ -333,7 +348,10 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                                 }, { open("campaign|$it") }, { tab = Destination.DISCOVER })
                                 Destination.DISCOVER -> ExploreScreen(gateway)
                                 Destination.SUPPORT -> key(supportEntry) {
-                                    CampaignFeed(gateway, supportCause, support = true) { open("campaign|$it") }
+                                    CampaignFeed(gateway, supportCause, support = true,
+                                        scanPayment = { open("payment-scan|") }) {
+                                        open("campaign|$it")
+                                    }
                                 }
                                 Destination.ACCOUNT -> if (user == null) GuestAccount { open("login|") }
                                 else ProfileScreen(model, user, open)
@@ -375,8 +393,8 @@ internal fun TabIcon(index: Int) {
 }
 
 @Composable
-internal fun Screen(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+internal fun Screen(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
         .padding(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
 }
 

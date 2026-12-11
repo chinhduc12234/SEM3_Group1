@@ -55,7 +55,8 @@ internal val campaignCauses = mapOf("CHILDREN" to "Trẻ em", "EDUCATION" to "Gi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boolean = false, open: (String) -> Unit) {
+internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boolean = false,
+    scanPayment: (() -> Unit)? = null, open: (String) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var cause by rememberSaveable(initialCause) { mutableStateOf(initialCause) }
@@ -96,6 +97,9 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
         Screen {
             if (support) EditorialBanner("Góp sức cho cộng đồng", "Xem chiến dịch và chọn cách ủng hộ phù hợp.", warm = true)
             else EditorialBanner("Tìm chiến dịch phù hợp", "Tìm theo tên hoặc lọc theo chủ đề bạn quan tâm.")
+            if (scanPayment != null) OutlinedButton(scanPayment, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Quét mã thanh toán")
+            }
             Field("Tìm chiến dịch", search, { search = it.take(200) })
             if (support) FilterChip(onlyAccepting, { onlyAccepting = !onlyAccepting; page = 1 },
                 label = { Text("Đang nhận ủng hộ") })
@@ -241,20 +245,23 @@ internal fun CampaignDetail(gateway: Gateway, id: String, signedIn: Boolean, pro
                             OutlinedButton({ protected("kind|$id") }, Modifier.fillMaxWidth()) { Text("Quyên góp hiện vật") }
                     }
                 }
+                if (campaign.optInt("volunteerTarget") > 0) {
+                    CampaignVolunteerCard(gateway, id, detail.revision, signedIn, outcome != null) {
+                        open("volunteer|$id")
+                    }
+                }
                 val description = publicPlan?.text("summary").orEmpty().ifBlank { campaign.text("description") }
                 if (description.isNotBlank()) Section("Về chiến dịch", publicCopy(description))
                 if (campaign.text("beneficiaryDescription").isNotEmpty()) Section("Đối tượng hỗ trợ", publicCopy(campaign.text("beneficiaryDescription")))
                 val publicDays = publicPlan?.rows("days").orEmpty()
                 if (publicDays.isNotEmpty()) CampaignSchedule(publicDays)
                 if (outcome != null) CampaignOutcome(outcome)
-                if (outcome == null && campaign.optInt("volunteerTarget") > 0) Load(id, detail.revision, live = true, fetch = {
+                if (outcome == null && publicDays.isEmpty() && campaign.optInt("volunteerTarget") > 0) Load(id, detail.revision, live = true, fetch = {
                     gateway.optional("/api/campaigns/$id/volunteer-openings")
                 }) { openings, _ ->
                     if (openings != null) {
                         val days = openings.rows("days")
-                        if (publicDays.isEmpty() && days.isNotEmpty()) CampaignSchedule(days)
-                        if (openings.optBoolean("registrationOpen") && !openings.optBoolean("operationalWritesClosed"))
-                            Primary("Đăng ký tình nguyện") { protected("volunteer|$id") }
+                        if (days.isNotEmpty()) CampaignSchedule(days)
                     }
                 }
                 if (signedIn) Load(id, fetch = {
@@ -275,17 +282,26 @@ internal fun CampaignDetail(gateway: Gateway, id: String, signedIn: Boolean, pro
 
 @Composable
 private fun CampaignSchedule(days: List<JSONObject>) {
-    Section("Lịch hoạt động")
-    days.forEach { day ->
-        val title = listOf(day.text("date"), publicCopy(day.text("title")), publicCopy(day.text("location")))
-            .filter(String::isNotBlank).joinToString(" · ")
-        Text(title, fontWeight = FontWeight.SemiBold)
-        day.rows("activities").forEach { activity ->
-            val time = listOf(activity.text("start"), activity.text("end"))
-                .filter(String::isNotBlank).joinToString(" – ") { it.take(5) }
-            val cancelled = if (activity.optBoolean("cancelled")) copy("Đã hủy") else ""
-            Text(listOf(time, publicCopy(activity.text("title")), cancelled)
-                .filter(String::isNotBlank).joinToString(" · "))
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Lịch hoạt động", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "Thu gọn lịch" else "Xem lịch hoạt động")
+            }
+        }
+        if (expanded) days.forEach { day ->
+            val title = listOf(day.text("date"), publicCopy(day.text("title")), publicCopy(day.text("location")))
+                .filter(String::isNotBlank).joinToString(" · ")
+            Text(title, fontWeight = FontWeight.SemiBold)
+            day.rows("activities").forEach { activity ->
+                val time = listOf(activity.text("start"), activity.text("end"))
+                    .filter(String::isNotBlank).joinToString(" – ") { it.take(5) }
+                val cancelled = if (activity.optBoolean("cancelled")) copy("Đã hủy") else ""
+                Text(listOf(time, publicCopy(activity.text("title")), cancelled)
+                    .filter(String::isNotBlank).joinToString(" · "))
+            }
         }
     }
 }

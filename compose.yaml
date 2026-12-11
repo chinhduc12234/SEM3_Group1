@@ -267,6 +267,7 @@ services:
       InternalApi__CampaignUrl: http://campaign:8080/
       InternalApi__NotificationUrl: http://notification:8080/
       PaymentSandbox__Enabled: "true"
+      PaymentSandbox__CheckoutBaseUrl: ${LOCAL_NETWORK_URL:-}
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
     depends_on:
@@ -350,7 +351,8 @@ services:
 
   gateway:
     image: nginx:1.28-alpine
-    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    # Local development only: allow a phone on the same LAN to open Sandbox QR links.
+    ports: ["${WEB_PORT:-8080}:80"]
     volumes:
       - ./infra/gateway.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on: [identity, organization, notification, campaign, campaign-launch, donation, volunteer, content, web]
