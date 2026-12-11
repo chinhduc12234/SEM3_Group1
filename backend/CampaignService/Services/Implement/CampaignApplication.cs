@@ -217,7 +217,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         LegacyDetails = c.ConceptDetails is null ? c.AdditionalDetails : null,
         Media = c.Media.Select(m => new { m.Id, m.Kind, m.FileName, m.ContentType })
     }, SnapshotJson);
-    public async Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null, string? stage = null)
+    public async Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null, string? stage = null, Guid? publicOrganization = null)
     {
         var query = repository.Query.AsNoTracking();
         Guid? membershipId = null;
@@ -240,7 +240,11 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
                 a.UserId == actor && a.MembershipId == membershipId && a.RevokedAt == null && roles.Contains(a.Role) &&
                 (assignedRole == null || a.Role == assignedRole)));
         }
-        else query = query.Where(x => x.Status == "PUBLISHED");
+        else
+        {
+            query = query.Where(x => x.Status == "PUBLISHED");
+            if (publicOrganization.HasValue) query = query.Where(x => x.OrganizationId == publicOrganization.Value);
+        }
         if (!string.IsNullOrWhiteSpace(search))
             query = org.HasValue
                 ? query.Where(x => x.Title.Contains(search) || x.Description.Contains(search) || x.Location.Contains(search))
@@ -255,6 +259,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         }).Select(row => new
         {
             row.Campaign,
+            row.Closeout,
             Stage = !org.HasValue ? null
                 : row.Campaign.Status == "PENDING_REVIEW" ? "PENDING_CONCEPT_APPROVAL"
                 : row.Campaign.Status != "PUBLISHED" ? row.Campaign.Status
@@ -269,11 +274,13 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100); var count = await staged.CountAsync(ct);
         var rows = await staged.OrderByDescending(row => row.Campaign.CreatedAt).ThenBy(row => row.Campaign.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(row => new { x = row.Campaign, row.Stage })
+            .Select(row => new { x = row.Campaign, row.Stage, row.Closeout })
             .Select(row => new { row.x.Id, row.x.OrganizationId, row.x.Title, row.x.Description, row.x.CampaignType, row.x.Cause,
                 row.x.GoalAmount, volunteerTarget = PublishedVolunteerTarget(row.x.VolunteerTarget,
                     row.x.Status == "PUBLISHED" ? row.x.OperationsPlan : null),
                 row.x.StartDate, row.x.EndDate, row.x.Location, row.x.Status, managementStage = row.Stage,
+                publicStage = publicOrganization == null ? null : row.Closeout == CloseoutApproved ? "CLOSED"
+                    : row.x.StartedAt != null ? "RUNNING" : "PUBLISHED",
                 createdBy = org.HasValue ? (Guid?)row.x.CreatedBy : null,
                 operationsConfirmedAt = org.HasValue ? row.x.OperationsConfirmedAt : null,
                 budgetConfirmedAt = org.HasValue ? row.x.BudgetConfirmedAt : null,

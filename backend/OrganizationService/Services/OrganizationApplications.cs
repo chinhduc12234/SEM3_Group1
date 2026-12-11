@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -16,25 +17,25 @@ public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionP
     public async Task<object> Mine(OrganizationActor actor) => await db.Organizations.AsNoTracking().Where(x => x.ApplicantUserId == actor.UserId)
         .OrderByDescending(x => x.CreatedAt).Select(x => new { x.Id, x.Profile.LegalName, x.Status, x.CreatedAt, x.UpdatedAt }).ToListAsync();
 
+    private sealed record PublicOrganizationProfile(Guid Id, string Name, string Type, string Province, string Mission, string Status);
+    private static readonly Expression<Func<Organization, PublicOrganizationProfile>> PublicProfile = x =>
+        new PublicOrganizationProfile(x.Id, x.Profile.LegalName, x.Profile.OrganizationType, x.Profile.Province,
+            x.Profile.Mission, x.Status == "ACTIVE" ? "ACTIVE" : "PAST");
+
+    private IQueryable<Organization> PublicOrganizations() => db.Organizations.AsNoTracking()
+        .Where(x => x.Status == "ACTIVE" || x.Reviews.Any(r => r.Action == "APPROVE"));
+
     public async Task<object> PublicDirectory()
     {
-        var query = db.Organizations.AsNoTracking()
-            .Where(x => x.Status == "ACTIVE" || x.Reviews.Any(r => r.Action == "APPROVE"));
-        var items = await query
-            .OrderByDescending(x => x.Status == "ACTIVE")
-            .ThenByDescending(x => x.CreatedAt)
-            .Take(6)
-            .Select(x => new
-            {
-                x.Id,
-                name = x.Profile.LegalName,
-                type = x.Profile.OrganizationType,
-                province = x.Profile.Province,
-                mission = x.Profile.Mission,
-                status = x.Status == "ACTIVE" ? "ACTIVE" : "PAST"
-            }).ToListAsync();
+        var query = PublicOrganizations();
+        var items = await query.OrderByDescending(x => x.Status == "ACTIVE").ThenByDescending(x => x.CreatedAt)
+            .Take(6).Select(PublicProfile).ToListAsync();
         return new { totalCount = await query.CountAsync(), items };
     }
+
+    public async Task<object> PublicDetail(Guid id, CancellationToken ct) =>
+        await PublicOrganizations().Where(x => x.Id == id).Select(PublicProfile).SingleOrDefaultAsync(ct)
+        ?? throw new ApiException(404, "Không tìm thấy tổ chức công khai.");
 
     public async Task<object> List(int page,
         string search, string status)

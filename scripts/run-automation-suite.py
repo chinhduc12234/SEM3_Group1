@@ -85,6 +85,12 @@ def smoke_suite() -> list[dict]:
                    json_body={"email": "automation-invalid@example.test", "password": "Wrong1!Password"},
                    headers={"X-Requested-With": "GiveAid"}),
     ])
+    for service in ("identity", "organization", "notification", "campaign",
+                    "campaign-launch", "donation", "volunteer"):
+        cases.append(http_check(f"TC-READY-{service}", f"Service readiness {service}", "GET",
+                                f"/health/ready/{service}", 200))
+    cases.append(http_check("TC-SMOKE-14", "Public campaign directory can query the database",
+                            "GET", "/api/campaigns?page=1", 200))
     return cases
 
 

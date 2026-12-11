@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Shared;
 using CampaignService.Data;
 using CampaignService.Services;
@@ -25,6 +26,12 @@ builder.Services.AddHttpClient("notifications", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<AssignmentNotificationWorker>();
 builder.Services.AddHostedService<CampaignOperationalReminderWorker>();
+builder.Services.AddHostedService<SavedRecruitmentWorker>();
+builder.Services.AddHttpClient("volunteer-availability", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["InternalApi:VolunteerUrl"] ?? "http://volunteer:8080/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient("launch-volunteer", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["InternalApi:VolunteerUrl"] ?? "http://volunteer:8080/");
@@ -51,5 +58,6 @@ app.UseApi();
 
 // The liveness endpoint reports process health independently of downstream dependencies.
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "campaigns" }));
-app.MapGet("/health/ready", async (CampaignDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (CampaignDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();

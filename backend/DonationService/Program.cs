@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Shared;
 using DonationService.Data;
 using DonationService.Services;
@@ -53,7 +54,8 @@ app.UseApi();
 
 // The liveness endpoint reports process health independently of downstream dependencies.
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "donations" }));
-app.MapGet("/health/ready", async (DonationDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (DonationDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();
 
 static RateLimitPartition<string> Limit(HttpContext context, string action, int limit) =>

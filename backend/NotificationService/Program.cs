@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -70,7 +71,8 @@ app.Use(async (context, next) =>
 app.UseApi();
 app.MapHub<NotificationHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true).RequireRateLimiting("organization");
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy", service = "notifications" }));
-app.MapGet("/health/ready", async (NotificationDb db) => await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
+app.MapGet("/health/ready", (NotificationDb db, IDistributedCache cache, CancellationToken ct) =>
+    DependencyReadiness.Check(cache, db.Database.CanConnectAsync, ct));
 app.Run();
 
 public sealed class InternalOptions { public string Key { get; set; } = ""; }

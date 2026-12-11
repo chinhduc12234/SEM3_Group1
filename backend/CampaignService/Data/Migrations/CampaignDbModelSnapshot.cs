@@ -645,6 +645,43 @@ namespace CampaignService.Data.Migrations
                     b.ToTable("Reviews");
                 });
 
+            modelBuilder.Entity("CampaignService.Data.SavedCampaign", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId", "CampaignId");
+
+                    b.HasIndex("CampaignId");
+
+                    b.HasIndex("UserId", "SavedAt");
+
+                    b.ToTable("SavedCampaigns");
+                });
+
+            modelBuilder.Entity("CampaignService.Data.SavedRecruitmentCheck", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OpenGroupIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("CampaignId");
+
+                    b.ToTable("SavedRecruitmentChecks");
+                });
+
             modelBuilder.Entity("CampaignService.Data.Campaign", b =>
                 {
                     b.HasOne("CampaignService.Data.Campaign", "ParentCampaign")
@@ -679,6 +716,26 @@ namespace CampaignService.Data.Migrations
                         .WithMany("Reviews")
                         .HasForeignKey("CampaignId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CampaignService.Data.SavedCampaign", b =>
+                {
+                    b.HasOne("CampaignService.Data.Campaign", "Campaign")
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Campaign");
+                });
+
+            modelBuilder.Entity("CampaignService.Data.SavedRecruitmentCheck", b =>
+                {
+                    b.HasOne("CampaignService.Data.Campaign", null)
+                        .WithOne()
+                        .HasForeignKey("CampaignService.Data.SavedRecruitmentCheck", "CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

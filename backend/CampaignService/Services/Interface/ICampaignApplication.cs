@@ -64,7 +64,12 @@ public interface ICampaignApplication
     Task<BudgetView> SaveActualExpense(Guid id, Guid expenseId, SaveActualExpenseRequest request, Guid actor, CancellationToken ct);
     Task<BudgetView> AddUnplannedExpense(Guid id, RecordUnplannedExpense request, Guid actor, CancellationToken ct);
     Task<object> RelatedCampaigns(Guid id, Guid actor, CancellationToken ct);
-    Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null, string? stage = null);
+    Task<object> Saved(Guid actor, int page, CancellationToken ct);
+    Task<bool> IsSaved(Guid actor, Guid id, CancellationToken ct);
+    Task SaveCampaign(Guid actor, Guid id, CancellationToken ct);
+    Task RemoveSavedCampaign(Guid actor, Guid id, CancellationToken ct);
+    Task<object> Nearby(int[] provinces, bool online, int page, CancellationToken ct);
+    Task<object> List(Guid? org, Guid? actor, int page, string? search, string? cause, CancellationToken ct, int pageSize = 20, string? status = null, bool assigned = false, string? assignedRole = null, string? campaignType = null, string? stage = null, Guid? publicOrganization = null);
     Task<object> ParentOptions(Guid organizationId, Guid actor, CancellationToken ct);
     Task<CampaignView> Detail(Guid id, Guid? actor, bool management, CancellationToken ct);
     Task<CampaignView> Upload(Guid id, string version, string kind, IFormFile file, Guid actor, CancellationToken ct, Guid? replaceId = null);

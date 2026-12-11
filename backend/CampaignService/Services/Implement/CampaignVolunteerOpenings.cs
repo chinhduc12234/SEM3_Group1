@@ -60,7 +60,11 @@ public sealed partial class CampaignApplication
         if (groups.Length == 0)
             throw new ApiException(404, "Chiến dịch chưa có nhóm tình nguyện đang tuyển.");
 
+        var timezone = TimeZoneInfo.FindSystemTimeZoneById(concept?.Timezone ?? "Asia/Ho_Chi_Minh");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timezone).DateTime);
+        var scheduled = !campaign.StartedAt.HasValue && plan.RecruitmentOpensOn > today ? plan.RecruitmentOpensOn : null;
         return new CampaignVolunteerOpenings(campaign.Id, campaign.Title, campaign.StartDate, campaign.EndDate,
-            campaign.Location, days, groups, concept?.Timezone, !campaign.StartedAt.HasValue, OperationalWritesClosed(campaign), online);
+            campaign.Location, days, groups, concept?.Timezone, !campaign.StartedAt.HasValue && scheduled is null,
+            OperationalWritesClosed(campaign), online, scheduled);
     }
 }

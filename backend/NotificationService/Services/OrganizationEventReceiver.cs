@@ -23,11 +23,12 @@ public sealed class OrganizationEventReceiver(NotificationDb db, IHttpClientFact
     {
         var variants = (item.ScheduleChanged ? 1 : 0) + (item.CampaignStarted ? 1 : 0) +
             (item.ActivityReportId.HasValue ? 1 : 0) + (item.CampaignReady ? 1 : 0) +
-            (item.ActivityChanged is null ? 0 : 1) + (item.OperationalNotice is null ? 0 : 1);
+            (item.ActivityChanged is null ? 0 : 1) + (item.OperationalNotice is null ? 0 : 1) +
+            (item.SavedRecruitmentObservedAt.HasValue ? 1 : 0);
         if (item.EventId == Guid.Empty || item.OrganizationId == Guid.Empty || item.CampaignId == Guid.Empty ||
             item.UserId == Guid.Empty || string.IsNullOrWhiteSpace(item.CampaignTitle) || item.CampaignTitle.Length > 200 ||
             item.Roles is null || item.Roles.Length > 3 ||
-            ((item.ScheduleChanged || item.CampaignReady || item.ActivityChanged is not null || item.OperationalNotice is not null)
+            ((item.ScheduleChanged || item.CampaignReady || item.ActivityChanged is not null || item.OperationalNotice is not null || item.SavedRecruitmentObservedAt.HasValue)
                 ? item.Roles.Length != 0 : item.Roles.Length == 0) ||
             (item.ActivityChanged is { } change && (change.ActivityId == Guid.Empty || string.IsNullOrWhiteSpace(change.ActivityTitle) || change.ActivityTitle.Length > 200)) ||
             variants > 1 ||
@@ -37,6 +38,16 @@ public sealed class OrganizationEventReceiver(NotificationDb db, IHttpClientFact
         {
             var operational = OperationalNotifications.Create(item);
             return Store(item.EventId, item, () => Task.FromResult(new[] { operational }), ct);
+        }
+        if (item.SavedRecruitmentObservedAt.HasValue)
+        {
+            var recruitment = new Notification
+            {
+                EventId = item.EventId, OrganizationId = item.OrganizationId, UserId = item.UserId,
+                Kind = "CAMPAIGN_SAVED_RECRUITMENT", Title = "Chương trình đã lưu đang có suất tình nguyện",
+                Message = item.CampaignTitle, Url = $"/chien-dich/{item.CampaignId}#tham-gia"
+            };
+            return Store(item.EventId, item, () => Task.FromResult(new[] { recruitment }), ct);
         }
         var roles = item.Roles.Select(role => role switch
         {

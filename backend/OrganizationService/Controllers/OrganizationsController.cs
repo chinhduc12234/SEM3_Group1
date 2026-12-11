@@ -16,6 +16,9 @@ public sealed class OrganizationsController(OrganizationApplications organizatio
     public async Task<IActionResult> PublicDirectory() =>
         Ok(await organizationApplications.PublicDirectory());
 
+    [AllowAnonymous, HttpGet("public/{id:guid}")]
+    public Task<object> PublicDetail(Guid id, CancellationToken ct) => organizationApplications.PublicDetail(id, ct);
+
     [HttpGet("mine")]
     public async Task<IActionResult> Mine() =>
         Ok(await organizationApplications.Mine(CurrentActor));

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { api } from "@/shared/api/api";
+import { api, ApiError } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { Legend, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import TeamEvidence from "./TeamEvidence";
@@ -27,7 +27,7 @@ type Team = { id: string; name: string; description: string; canOperate: boolean
   attendance: Attendance; days: Day[] };
 type View = { organizationId: string; title: string; timezone: string; version: string; startedAt: string | null;
   status: string; teams: Team[]; canViewSummary?: boolean; teamExecutionEnabled?: boolean };
-type Send = (path: string, method: "POST" | "PUT", body: object | FormData, confirmation: string) => Promise<boolean>;
+type Send = (path: string, method: "POST" | "PUT", body: object, confirmation: string, evidenceUploaded?: boolean) => Promise<boolean>;
 
 const states: Record<State, { label: string; tone: "neutral" | "info" | "warning" | "positive" | "danger" }> = {
   PENDING: { label: "Chưa bắt đầu", tone: "neutral" },
@@ -65,7 +65,9 @@ function TeamProgressRing({ closed, total }: { closed: number; total: number }) 
   </section>;
 }
 
-function FirstAttendance({ team, send, busy, dateLabel }: { team: Team; send: Send; busy: boolean; dateLabel: string }) {
+function FirstAttendance({ team, send, busy, dateLabel, onEdit }: {
+  team: Team; send: Send; busy: boolean; dateLabel: string; onEdit: () => void;
+}) {
   const { t } = useLocale();
   const { attendance } = team;
   const [editing, setEditing] = useState(false);
@@ -78,7 +80,11 @@ function FirstAttendance({ team, send, busy, dateLabel }: { team: Team; send: Se
     <div className={styles.line}>
       <div><h3>{t("Điểm danh ngày đầu")}</h3><p>{dateLabel}</p></div>
       {changeable && <button type="button" className={marked === attendance.entries.length ? "secondary" : "primary"}
-        aria-expanded={editing} onClick={() => { setEditing(!editing); setPicks({}); }}>{t(editing ? "Đóng biểu mẫu" : "Ghi điểm danh")}</button>}
+        aria-expanded={editing} onClick={() => {
+          if (!editing) onEdit();
+          setEditing(!editing);
+          setPicks({});
+        }}>{t(editing ? "Đóng biểu mẫu" : "Ghi điểm danh")}</button>}
     </div>
     {attendance.entries.length > 0 ? <div className={styles.progress}>
       <p><strong>{present}/{attendance.entries.length}</strong> {t("tình nguyện viên có mặt")} · {marked}/{attendance.entries.length} {t("đã ghi điểm danh")}</p>
@@ -152,9 +158,9 @@ function TeamActivity({ work, team, campaignId, busy, started, send, reload, exp
       const evidenceId = panel !== "REJECT_EXCEPTION" ? await upload(form) : undefined;
       const saved = panel === "RESCHEDULE"
         ? await send("../execution/changes", "POST", { activityId: work.id, teamId: team.id, evidenceId, kind: "RESCHEDULE", reason: note,
-          start: String(fields.get("start")) + ":00", end: String(fields.get("end")) + ":00", location: fields.get("location") }, "Đã gửi đề xuất thay đổi.")
+          start: String(fields.get("start")) + ":00", end: String(fields.get("end")) + ":00", location: fields.get("location") }, "Đã gửi đề xuất thay đổi.", !!evidenceId)
         : await send(base, "POST", { action: panel, note, evidenceId, openTaskReason },
-          panel === "COMPLETE" ? "Đã lưu kết quả của đội." : "Đã lưu báo cáo thay đổi.");
+          panel === "COMPLETE" ? "Đã lưu kết quả của đội." : "Đã lưu báo cáo thay đổi.", !!evidenceId);
       if (saved) { setPanel(undefined); attempt.current = undefined; }
     } catch (failure) { setError((failure as Error).message); }
     finally { setUploading(false); }
@@ -245,6 +251,7 @@ export default function CampaignTeamExecutionScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [conflict, setConflict] = useState(false);
   const reload = () => { setLoading(true); setRevision((value) => value + 1); };
   const team = view?.teams.find((item) => item.id === teamId) ?? view?.teams[0];
   const legacyExecution = !!view?.startedAt && view.teamExecutionEnabled === false;
@@ -289,26 +296,30 @@ export default function CampaignTeamExecutionScreen() {
       if (controller.signal.aborted) return;
       if (data.organizationId !== id) throw new Error("Hồ sơ không thuộc tổ chức này.");
       setView(data);
+      setConflict(false);
     }).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [id, route, revision]);
 
-  const send: Send = async (path, method, body, confirmation) => {
-    if (!view || busy) return false;
+  const send: Send = async (path, method, body, confirmation, evidenceUploaded) => {
+    if (!view || busy || conflict) return false;
     setBusy(true);
     setError("");
     try {
       // Uploading evidence creates a new campaign revision. Read that revision before the related transition.
-      const latest = await api<View>(route);
+      const version = evidenceUploaded ? (await api<View>(route)).version : view.version;
       const target = path.startsWith("../") ? `/api/campaigns/${campaignId}/` + path.slice(3) : route + "/" + path;
-      await api(target, { method, body: JSON.stringify({ ...body, version: latest.version }) });
+      await api(target, { method, body: JSON.stringify({ ...body, version }) });
       toast.success(t(confirmation));
+      reload();
       return true;
     } catch (failure) {
       setError((failure as Error).message);
+      if (failure instanceof ApiError && failure.status === 409) setConflict(true);
+      else if (evidenceUploaded) reload();
       return false;
-    } finally { setBusy(false); reload(); }
+    } finally { setBusy(false); }
   };
 
   function selectStep(key: string) {
@@ -407,7 +418,7 @@ export default function CampaignTeamExecutionScreen() {
             {currentDay?.location && <div className={styles.headerMeta}><WorkspaceIcon name="pin" />{currentDay.location}</div>}
           </header>
           <div className={styles.panelBody}>
-            {step === "attendance" && <FirstAttendance team={team} send={send} busy={busy || loading} dateLabel={dateLabel(team.attendance.date)} />}
+            {step === "attendance" && <FirstAttendance team={team} send={send} busy={busy || loading || conflict} dateLabel={dateLabel(team.attendance.date)} onEdit={() => selectStep("attendance")} />}
             {currentDay && <>
               <div className={styles.dayProgress}><CompletionTrack activities={currentDay.activities} title={t("Tiến độ trong ngày")} /></div>
               {currentDay.description && <p>{currentDay.description}</p>}
@@ -416,7 +427,7 @@ export default function CampaignTeamExecutionScreen() {
                 const key = `team-work-${team.id}-${work.id}`;
                 return <TeamActivity key={work.id} work={work} team={team} campaignId={campaignId}
                   expanded={activeActivity === key} onToggle={() => setOpenActivity(activeActivity === key ? "" : key)}
-                  busy={busy || loading} started={!!view.startedAt} send={send} reload={reload} />;
+                  busy={busy || loading || conflict} started={!!view.startedAt} send={send} reload={reload} />;
               })}</div>
             </>}
             {step === "result" && <>

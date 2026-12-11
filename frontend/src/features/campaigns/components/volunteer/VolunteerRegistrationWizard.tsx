@@ -19,6 +19,7 @@ type Openings = {
   days: { id: string; date: string | null; title: string; location: string;
     activities: { id: string; title: string; start: string | null; end: string | null; location: string }[] }[];
   groups: OpeningGroup[];
+  registrationOpensOn?: string | null;
 };
 type Availability = { submittedCount: number; groups: { groupId: string; assigned: number; confirmed: number; canRegister: boolean }[] };
 type VolunteerForm = {
@@ -300,7 +301,9 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
             </section>
           )}
           {availability && !canRegister && step === 1 && (
-            <p role="status" className={styles.feedback}>Các nhóm tình nguyện đã đủ chỗ hoặc đã đóng đăng ký.</p>
+            <p role="status" className={styles.feedback}>{openings?.registrationOpensOn
+              ? `Mở tuyển tình nguyện từ ${formatCampaignDate(openings.registrationOpensOn)}`
+              : "Các nhóm tình nguyện đã đủ chỗ hoặc đã đóng đăng ký."}</p>
           )}
 
           {openings && canRegister && step === 1 && (

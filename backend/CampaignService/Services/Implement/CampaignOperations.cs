@@ -88,6 +88,9 @@ public sealed partial class CampaignApplication
                 throw new ApiException(400, "Hãy điền địa chỉ cụ thể cho từng ngày triển khai.");
             ValidateConfirmation(plan);
             ValidateVolunteerCapacity(plan);
+            if (plan.RecruitmentOpensOn is { } opens && plan.Days.Any(day => day.Date < opens &&
+                day.Activities.Any(activity => plan.VolunteerGroups!.Any(group => group.CoversActivity(day.Id, activity.Id)))))
+                throw new ApiException(400, "Ngày mở tuyển phải trước hoặc trùng ngày hoạt động tình nguyện đầu tiên.");
         }
         var payload = JsonSerializer.Serialize(plan, SnapshotJson);
         if (payload.Length > 1_000_000) throw new ApiException(400, "Kế hoạch vượt giới hạn dung lượng.");

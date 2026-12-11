@@ -3,7 +3,9 @@ import { api } from "@/shared/api/api";
 type WorkspaceMembership = { id: string; roles?: string[] };
 
 export function isPublicReturnPath(path: string) {
-  return /^\/chien-dich\/[a-f0-9-]{36}\?tham-gia=(ung-ho(&donation=[a-f0-9-]{36})?|hien-vat)$/i.test(path) ||
+  return /^\/chien-dich\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(path) ||
+    path === "/account/saved" ||
+    /^\/chien-dich\/[a-f0-9-]{36}\?tham-gia=(ung-ho(&donation=[a-f0-9-]{36})?|hien-vat)$/i.test(path) ||
     /^\/notifications\/open\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(path) ||
     /^\/account\/(history(\?(registration|removal)=[a-f0-9-]{36})?|payments(\?(payment|pledge)=[a-f0-9-]{36})?)$/i.test(path);
 }

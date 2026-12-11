@@ -9,6 +9,8 @@ import type { PageResult } from "@/shared/api/pagination";
 import CampaignLocalizedTree from "@/features/campaigns/components/CampaignLocalizedTree";
 import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses";
 
+import NearbyCampaigns from "../components/NearbyCampaigns";
+
 export default function CampaignDirectoryScreen() {
   const catalog = useCampaignCauses();
   const causeOptions = catalog.loading || catalog.failed
@@ -69,8 +71,8 @@ export default function CampaignDirectoryScreen() {
                 nhau hành động. Hãy dành một chút thời gian tìm hiểu hành trình mà bạn muốn đồng
                 hành.
               </p>
-              <a href="#kham-pha">
-                Khám phá các chiến dịch <span aria-hidden="true">↓</span>
+              <a href="#gan-ban">
+                Tìm chương trình gần bạn <span aria-hidden="true">↓</span>
               </a>
             </div>
           </div>
@@ -79,6 +81,7 @@ export default function CampaignDirectoryScreen() {
             <span>CÙNG NHAU TẠO NÊN THAY ĐỔI</span>
           </div>
         </header>
+        <NearbyCampaigns />
         <section className={`${campaignStyles.container} ${campaignStyles.explore}`} id="kham-pha">
           <div className={campaignStyles.sectionHeading}>
             <div>

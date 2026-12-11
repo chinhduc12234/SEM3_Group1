@@ -14,6 +14,7 @@ export function inboxDestination(item: InboxItem) {
       /^\/account\/participation\/[0-9a-f-]{36}#schedule-\d{4}-\d{2}-\d{2}$/.test(url)) return url;
   if (kind === "CAMPAIGN_OPERATIONAL_COMPLETED" &&
       /^\/organizations\/[0-9a-f-]{36}\/manage\/(?:budget\/[0-9a-f-]{36}|campaigns\/[0-9a-f-]{36}\/(?:execution\/summary|team-execution))$/.test(url)) return url;
+  if (kind === "CAMPAIGN_SAVED_RECRUITMENT" && /^\/chien-dich\/[0-9a-f-]{36}#tham-gia$/.test(url)) return url;
   if (kind === "CAMPAIGN_SCHEDULE_CHANGED" && /^\/chien-dich\/[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "CAMPAIGN_ACTIVITY_CHANGED" && /^\/chien-dich\/[0-9a-f-]{36}#activity-[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "VOLUNTEER_REGISTRATION_REMOVED" && /^\/account\/history\?removal=[0-9a-f-]{36}$/.test(url)) return url;

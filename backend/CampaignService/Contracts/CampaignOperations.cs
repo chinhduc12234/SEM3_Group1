@@ -7,7 +7,7 @@ public sealed record OperationsPlan(
     [Required, MaxLength(OperationsPlan.MaximumDays)] OperationsDay[] Days,
     [Required, MaxLength(50)] OperationsTeam[] Teams,
     [Required, MaxLength(300)] OperationsResource[] Resources,
-    [MaxLength(300)] VolunteerGroup[]? VolunteerGroups = null)
+    [MaxLength(300)] VolunteerGroup[]? VolunteerGroups = null, DateOnly? RecruitmentOpensOn = null)
 {
     public const int MaximumDays = 366;
 }
