@@ -129,7 +129,7 @@ export default function CampaignRouteMap({
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
   const editable = !!onPick;
-  const canPlot = editable || stops.some((stop) => stop.pin || (stop.ward && (stop.province || province)));
+  const canPlot = editable || stops.length > 0;
   const stopKey = JSON.stringify({ stops, province, editable, isPublic });
   const label = (stop: RouteStop) => stop.title
     ? `Ngày ${stop.day} · ${stop.title}`
@@ -258,7 +258,7 @@ export default function CampaignRouteMap({
       }
       setStatus(
         missing.length
-          ? `Không tìm được vị trí cho ${missing.length} địa điểm. Hãy xem địa chỉ trong danh sách.`
+          ? "Không tìm được một số vị trí. Hãy xem địa chỉ trong danh sách."
           : points.length ? "Đã hiển thị các địa điểm trên bản đồ." : "",
       );
     } catch {
@@ -273,8 +273,9 @@ export default function CampaignRouteMap({
       <div className={isPublic ? routeMapStyles.publicRoute : undefined}>
         {editable && <p className="muted">Bấm vào bản đồ để đặt ghim tại điểm triển khai.</p>}
         {stops.some((stop) => !stop.pin && stop.ward) && <p className="muted">Các điểm chưa đặt ghim được ước lượng theo xã/phường.</p>}
+        {!editable && stops.some((stop) => !stop.pin && !(stop.ward && (stop.province || province))) &&
+          <p className="notice">Một số địa điểm chưa có tọa độ chính xác. Bản đồ hiển thị khu vực Việt Nam; xem địa chỉ chi tiết trong danh sách.</p>}
         {!editable && stops.length === 0 && <p className="notice">Chưa có địa điểm để hiển thị.</p>}
-        {!canPlot && stops.length > 0 && <p className="notice">Chưa có ghim xác nhận. Xem địa chỉ trong danh sách.</p>}
         {!editable && <ol className={routeMapStyles.routeStops}>
           {stops.map((stop, i) => (
             <li key={i}>

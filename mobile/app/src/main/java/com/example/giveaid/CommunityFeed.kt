@@ -181,6 +181,12 @@ private fun FeedTimeline(gateway: Gateway, userId: String?, following: Boolean, 
     LaunchedEffect(gateway) {
         if (following && userId == null) page = 1 else load(1)
     }
+    LaunchedEffect(gateway, following, userId, composing) {
+        while (true) {
+            delay(30_000)
+            if (!composing && (!following || userId != null)) load(1)
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
@@ -503,7 +509,13 @@ private fun FeedComments(gateway: Gateway, post: JSONObject, signedIn: Boolean, 
         }
     }
 
-    LaunchedEffect(path) { load(1) }
+    LaunchedEffect(path) {
+        load(1)
+        while (true) {
+            delay(30_000)
+            load(1)
+        }
+    }
     ModalBottomSheet(onDismissRequest = { if (!sending) close() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -568,7 +580,23 @@ private fun FeedCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val organization = post.text("organizationName")
-    val body = post.text("body").trim()
+    val source = post.text("body").trim()
+    val shouldTranslate = LocalLanguage.current.locale == "en" && source.isNotEmpty()
+    var translation by remember(source) { mutableStateOf<String?>(null) }
+    var translationFailed by remember(source, shouldTranslate) { mutableStateOf(false) }
+    var translationAttempt by remember(source) { mutableIntStateOf(0) }
+    LaunchedEffect(gateway, source, shouldTranslate, translationAttempt) {
+        if (!shouldTranslate || translation != null) return@LaunchedEffect
+        translationFailed = false
+        try {
+            translation = gateway.translateFeedPost(source)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            translationFailed = true
+        }
+    }
+    val body = if (shouldTranslate) translation ?: source else source
     val imageCount = post.feedImageCount()
     val liked = post.optBoolean("liked")
     val following = post.optBoolean("following")
@@ -634,6 +662,13 @@ private fun FeedCard(
                 ) {
                     Text(if (expanded) "Thu gọn" else "Xem thêm",
                         color = colors.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                }
+                if (shouldTranslate && translation == null) {
+                    if (translationFailed) {
+                        TextButton(onClick = { translationAttempt++ }) { Text("Thử dịch lại") }
+                    } else {
+                        Text("Đang dịch bài viết…", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
 

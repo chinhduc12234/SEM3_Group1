@@ -71,6 +71,11 @@ internal class Gateway(context: Context, private val onSessionExpired: () -> Uni
 
     suspend fun homeContent(): JSONObject = send("/giveaid-home.json", "GET").check().value() as JSONObject
 
+    suspend fun translateFeedPost(source: String): String {
+        val response = send("/feed-translation", "POST", json("text" to source)).check().value() as JSONObject
+        return response.getString("text").also { check(it.isNotBlank()) }
+    }
+
     suspend fun translate(texts: List<String>, locale: String, retry: Boolean): List<String?> {
         val body = json("texts" to JSONArray(texts), "locale" to locale, "retry" to retry)
         val response = send("/campaign-translation", "POST", body).check().value() as JSONObject
@@ -178,14 +183,14 @@ internal class Gateway(context: Context, private val onSessionExpired: () -> Uni
         path: String, method: String, body: JSONObject? = null, bearer: String? = null, cookie: String? = null,
         payload: ByteArray? = null, contentType: String? = null
     ): Response = withContext(Dispatchers.IO) {
-        require((path.startsWith("/api/") || path in setOf("/giveaid-home.json", "/campaign-translation") ||
+        require((path.startsWith("/api/") || path in setOf("/giveaid-home.json", "/campaign-translation", "/feed-translation") ||
             homeImagePath.matches(path)) && !path.contains('\\'))
         val connection = URL(BuildConfig.API_ROOT.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             connection.useCaches = false
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000
-            connection.readTimeout = if (path == "/campaign-translation") 25_000 else 20_000
+            connection.readTimeout = if (path.endsWith("-translation")) 25_000 else 20_000
             connection.requestMethod = method
             connection.setRequestProperty("X-Requested-With", "GiveAid")
             bearer?.let { connection.setRequestProperty("Authorization", "Bearer $it") }

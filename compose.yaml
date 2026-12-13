@@ -338,6 +338,10 @@ services:
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
 
+  feed-translator:
+    build: ./infra/feed-translator
+    restart: unless-stopped
+
   web:
     build:
       context: .
@@ -347,6 +351,9 @@ services:
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_TRANSLATION_MODEL: ${OPENAI_TRANSLATION_MODEL:-gpt-6-luna}
+      FEED_TRANSLATOR_URL: http://feed-translator:8090/translate
+    depends_on:
+      - feed-translator
     restart: unless-stopped
 
   gateway:

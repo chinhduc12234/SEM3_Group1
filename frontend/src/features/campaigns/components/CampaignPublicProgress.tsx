@@ -6,6 +6,7 @@ import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { ProgressTrack, Stat, StatGrid } from "@/shared/ui/StatusVisuals";
 import type { Campaign } from "../types/campaigns";
 import type { DonationSummary } from "./donation/donationTypes";
+import styles from "./CampaignPublicProgress.module.css";
 
 type VolunteerTotals = { submittedCount: number; confirmedVolunteerCount: number };
 
@@ -31,7 +32,7 @@ export default function CampaignPublicProgress({ campaign, revision }: { campaig
   const cash = new Intl.NumberFormat(locale, { style: "currency", currency: "VND" });
   const count = new Intl.NumberFormat(locale);
   return <section aria-label={t("Tiến độ tham gia")}>
-    <StatGrid label={t("Tiến độ tham gia")}>
+    <StatGrid label={t("Tiến độ tham gia")} className={styles.stats}>
       {goalAmount > 0 && <Stat label={t("Tiền ủng hộ đã xác nhận")}
         value={money ? cash.format(money.donatedAmount) : "—"}
         detail={<>

@@ -1,0 +1,7 @@
+.stats {
+  gap: 1.25rem;
+}
+
+@media (max-width: 600px) {
+  .stats { gap: 1rem; }
+}

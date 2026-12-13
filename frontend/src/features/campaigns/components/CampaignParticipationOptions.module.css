@@ -1,9 +1,9 @@
-.participation { margin-bottom: 2rem; }
+.participation { margin: 1.25rem 0 2rem; }
 
 .options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .875rem;
+  gap: 1.25rem;
 }
 
 .options[data-in-kind="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -155,7 +155,7 @@
 }
 
 @media (max-width: 600px) {
-  .options, .options[data-in-kind="true"] { grid-template-columns: minmax(0, 1fr); }
+  .options, .options[data-in-kind="true"] { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .options .option { min-height: 4.375rem; }
   .dialog {
     max-height: calc(100vh - 1rem);
