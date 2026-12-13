@@ -14,6 +14,9 @@ public sealed record CreateDonationRequest(Guid CampaignId, Guid BudgetItemId,
     [Range(1, 1_000_000_000_000_000)] decimal Amount, Guid? RequestId = null, bool PublishDonorName = false);
 public sealed record SandboxOtpRequest([Required, RegularExpression("^\\d{6,20}$")] string PayerAccountNumber);
 public sealed record ConfirmSandboxOtpRequest([Required, RegularExpression("^\\d{6}$")] string Otp);
+public sealed record SandboxQrRequest([Required, MaxLength(128)] string Token);
+public sealed record SandboxQrCheckout(string CheckoutPath, long ValidForSeconds, string PaymentCode);
+public sealed record SandboxQrDetails(string Reference, decimal Amount, bool Confirmed);
 public sealed record SandboxOtpIssued(Guid DonationId, string Reference, string PayerAccountLast4,
     DateTimeOffset ExpiresAt, string? TestOtp);
 public sealed record DonationCreated(Guid Id, Guid CampaignId, Guid BudgetItemId, string CampaignTitle,

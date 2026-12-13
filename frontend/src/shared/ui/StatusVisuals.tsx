@@ -8,8 +8,8 @@ export function StatusPill({ children, tone = "neutral" }: { children: ReactNode
   return <span className={styles.pill} data-tone={tone}>{children}</span>;
 }
 
-export function StatGrid({ children, label }: { children: ReactNode; label: string }) {
-  return <dl className={styles.stats} aria-label={label}>{children}</dl>;
+export function StatGrid({ children, label, className }: { children: ReactNode; label: string; className?: string }) {
+  return <dl className={[styles.stats, className].filter(Boolean).join(" ")} aria-label={label}>{children}</dl>;
 }
 
 export function Stat({ label, value, detail, icon, tone = "neutral" }: {

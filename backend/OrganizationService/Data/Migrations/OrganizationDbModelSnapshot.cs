@@ -22,6 +22,118 @@ namespace OrganizationService.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("OrganizationService.Data.CommunityComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId", "CreatedAt", "Id");
+
+                    b.ToTable("CommunityComments");
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityFollow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId", "OrganizationId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("CommunityFollows");
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityLike", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PostId", "UserId");
+
+                    b.ToTable("CommunityLikes");
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityPost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<byte[]>("Image")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ImageType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("PublishedAt", "Id");
+
+                    b.ToTable("CommunityPosts");
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityPostImage", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("PostId", "Position");
+
+                    b.ToTable("CommunityPostImages");
+                });
+
             modelBuilder.Entity("OrganizationService.Data.EmailNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -584,6 +696,53 @@ namespace OrganizationService.Data.Migrations
                     b.ToTable("Workspaces");
                 });
 
+            modelBuilder.Entity("OrganizationService.Data.CommunityComment", b =>
+                {
+                    b.HasOne("OrganizationService.Data.CommunityPost", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityFollow", b =>
+                {
+                    b.HasOne("OrganizationService.Data.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityLike", b =>
+                {
+                    b.HasOne("OrganizationService.Data.CommunityPost", null)
+                        .WithMany("Likes")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityPost", b =>
+                {
+                    b.HasOne("OrganizationService.Data.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityPostImage", b =>
+                {
+                    b.HasOne("OrganizationService.Data.CommunityPost", null)
+                        .WithMany("AdditionalImages")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OrganizationService.Data.EmailNotification", b =>
                 {
                     b.HasOne("OrganizationService.Data.Organization", null)
@@ -793,6 +952,15 @@ namespace OrganizationService.Data.Migrations
                         .HasForeignKey("OrganizationService.Data.OrganizationWorkspace", "OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OrganizationService.Data.CommunityPost", b =>
+                {
+                    b.Navigation("AdditionalImages");
+
+                    b.Navigation("Comments");
+
+                    b.Navigation("Likes");
                 });
 
             modelBuilder.Entity("OrganizationService.Data.Organization", b =>

@@ -34,6 +34,9 @@ export function Header() {
       <Link href="/chien-dich" onClick={scrollIfCurrent("/chien-dich")} aria-current={pathname.startsWith("/chien-dich") ? "page" : undefined}>
         {t("Chiến dịch")}
       </Link>
+      <Link href="/bang-tin" onClick={scrollIfCurrent("/bang-tin")} aria-current={pathname === "/bang-tin" ? "page" : undefined}>
+        {t("Bảng tin")}
+      </Link>
       {!loading && !user && (
         <Link href="/cach-tham-gia" onClick={scrollIfCurrent("/cach-tham-gia")} aria-current={pathname === "/cach-tham-gia" ? "page" : undefined}>
           {t("Cách tham gia")}
@@ -161,6 +164,7 @@ export function Footer() {
           <div>
             <strong>{t("Khám phá")}</strong>
             <Link href="/chien-dich">{t("Chiến dịch")}</Link>
+            <Link href="/bang-tin">{t("Bảng tin")}</Link>
             <Link href="/cach-tham-gia">{t("Cách tham gia")}</Link>
             <Link href="/organizations">{t("Tổ chức")}</Link>
             <Link href="/ve-chung-toi">{t("Về chúng tôi")}</Link>

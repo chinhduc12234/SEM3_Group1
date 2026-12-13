@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using DonationService.Contracts;
@@ -114,7 +115,69 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
             environment.IsDevelopment() ? code : null);
     }
 
-    public async Task<DonationCreated> Confirm(Guid donationId, Guid userId, string code, CancellationToken ct)
+    public Task<DonationCreated> Confirm(Guid donationId, Guid userId, string code, CancellationToken ct) =>
+        ConfirmPayment(donationId, userId, code, null, ct);
+
+    public async Task<SandboxQrCheckout> IssueQr(Guid id, Guid userId, CancellationToken ct)
+    {
+        EnsureSandboxEnabled();
+        var donation = await FindDonation(id, userId, ct);
+        var now = DateTimeOffset.UtcNow;
+        RequireActive(donation, now);
+        var holdEnds = donation.CreatedAt.AddMinutes(HoldMinutes);
+        var qrEnds = now.Add(OtpLifetime);
+        var expiry = (holdEnds < qrEnds ? holdEnds : qrEnds).ToUnixTimeSeconds();
+        var payload = FormattableString.Invariant($"{id:N}.{expiry}");
+        var token = $"{payload}.{Sign($"sandbox-qr:{payload}")}";
+        var checkoutPath = $"/api/donations/sandbox/qr/checkout#{token}";
+        var checkoutBaseUrl = configuration["PaymentSandbox:CheckoutBaseUrl"]?.TrimEnd('/');
+        if (!string.IsNullOrWhiteSpace(checkoutBaseUrl))
+        {
+            if (!Uri.TryCreate(checkoutBaseUrl, UriKind.Absolute, out var baseUri) ||
+                baseUri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(baseUri.UserInfo) ||
+                baseUri.AbsolutePath != "/" || !string.IsNullOrEmpty(baseUri.Query) || !string.IsNullOrEmpty(baseUri.Fragment))
+                throw new ApiException(503, "PaymentSandbox:CheckoutBaseUrl phải là địa chỉ gốc http(s) hợp lệ.");
+            checkoutPath = $"{checkoutBaseUrl}{checkoutPath}";
+        }
+        return new(checkoutPath, Math.Max(0, expiry - now.ToUnixTimeSeconds()), checkoutPath);
+    }
+
+    public async Task<SandboxQrDetails> QrDetails(string token, CancellationToken ct)
+    {
+        var (donation, _) = await ResolveQr(token, ct);
+        return new(donation.Reference, donation.Amount, donation.Status == "CONFIRMED");
+    }
+
+    public async Task<SandboxQrDetails> CompleteQr(string token, CancellationToken ct)
+    {
+        var (donation, expiry) = await ResolveQr(token, ct);
+        var confirmed = await ConfirmPayment(donation.Id, donation.DonorUserId, null, expiry, ct);
+        return new(confirmed.Reference, confirmed.Amount, confirmed.Status == "CONFIRMED");
+    }
+
+    private async Task<(DonationRecord Donation, long Expiry)> ResolveQr(string token, CancellationToken ct)
+    {
+        EnsureSandboxEnabled();
+        var parts = token.Split('.');
+        if (parts.Length != 3 || !Guid.TryParseExact(parts[0], "N", out var id) ||
+            !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var expiry))
+            throw new ApiException(400, "Mã QR Sandbox không hợp lệ.");
+        var signature = Sign($"sandbox-qr:{parts[0]}.{parts[1]}");
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(parts[2]), Encoding.ASCII.GetBytes(signature)))
+            throw new ApiException(400, "Mã QR Sandbox không hợp lệ.");
+        RequireQrActive(expiry, DateTimeOffset.UtcNow);
+        var donation = await db.Donations.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct)
+            ?? throw new ApiException(404, "Không tìm thấy khoản ủng hộ.");
+        if (donation.Status != "CONFIRMED") RequireActive(donation, DateTimeOffset.UtcNow);
+        return (donation, expiry);
+    }
+
+    private static void RequireQrActive(long expiry, DateTimeOffset now)
+    {
+        if (expiry <= now.ToUnixTimeSeconds()) throw new ApiException(410, "Mã QR đã hết hạn. Hãy tạo mã mới trong app.");
+    }
+
+    private async Task<DonationCreated> ConfirmPayment(Guid donationId, Guid userId, string? code, long? qrExpiry, CancellationToken ct)
     {
         EnsureSandboxEnabled();
         var existing = await db.Donations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == donationId && x.DonorUserId == userId, ct)
@@ -123,10 +186,42 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         await using var gate = await Lock(existing.CampaignId, ct);
         var donation = await FindDonation(donationId, userId, ct);
         var now = DateTimeOffset.UtcNow;
+        if (qrExpiry is long expiry) RequireQrActive(expiry, now);
         if (donation.Status == "CONFIRMED") return View(donation, now);
         var context = await campaigns.Get(existing.CampaignId, ct);
         await readiness.EnsureEditable(context, ct);
         RequireActive(donation, now);
+        SandboxOtpChallenge? challenge = null;
+        if (code is not null) challenge = await ValidateOtp(donation, code, now, ct);
+
+        var summary = await progress.Summary(context, ct);
+        var target = OpenTarget(context, summary, donation.BudgetItemId, now);
+        var otherPending = await PendingAmount(context.CampaignId, target.BudgetItemId, donation.Id, now, ct);
+        if (donation.Amount + otherPending > target.RemainingAmount)
+            throw new ApiException(409, "Mục tiêu đã đủ hoặc không còn đủ số dư cho giao dịch này. Tạo khoản mới với số tiền nhỏ hơn nếu còn mục tiêu khác.");
+        var confirmedAt = DateTimeOffset.UtcNow;
+        if (qrExpiry is long deadline) RequireQrActive(deadline, confirmedAt);
+        var eventItem = new DonationConfirmedNotificationEvent(donation.Id, donation.Id, donation.CampaignId,
+            context.OrganizationId, donation.DonorUserId, donation.DonorName, donation.Amount, target.Name,
+            context.CampaignTitle, context.ManagerUserIds, confirmedAt);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (challenge is not null) challenge.UsedAt = confirmedAt;
+        donation.Status = "CONFIRMED";
+        donation.ConfirmedAt = confirmedAt;
+        db.NotificationOutbox.Add(new DonationNotificationOutbox
+        {
+            Id = donation.Id,
+            Payload = JsonSerializer.Serialize(eventItem, Json),
+            NextAttemptAt = confirmedAt
+        });
+        await db.SaveChangesAsync(ct);
+        await progress.CloseIfComplete(context, ct);
+        await transaction.CommitAsync(ct);
+        return View(donation, confirmedAt);
+    }
+
+    private async Task<SandboxOtpChallenge> ValidateOtp(DonationRecord donation, string code, DateTimeOffset now, CancellationToken ct)
+    {
         if (donation.Status != "OTP_PENDING") throw new ApiException(409, "Hãy nhập số tài khoản sandbox để nhận OTP trước.");
         var challenge = await db.SandboxOtpChallenges.SingleOrDefaultAsync(x => x.DonationId == donation.Id, ct)
             ?? throw new ApiException(409, "Chưa tạo mã OTP sandbox cho giao dịch này.");
@@ -144,29 +239,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
                 challenge.FailedAttempts >= MaxAttempts ? "Đã nhập sai OTP quá số lần cho phép. Hãy gửi mã sandbox mới." : "OTP sandbox không đúng.");
         }
 
-        var summary = await progress.Summary(context, ct);
-        var target = OpenTarget(context, summary, donation.BudgetItemId, now);
-        var otherPending = await PendingAmount(context.CampaignId, target.BudgetItemId, donation.Id, now, ct);
-        if (donation.Amount + otherPending > target.RemainingAmount)
-            throw new ApiException(409, "Mục tiêu đã đủ hoặc không còn đủ số dư cho giao dịch này. Tạo khoản mới với số tiền nhỏ hơn nếu còn mục tiêu khác.");
-        var confirmedAt = DateTimeOffset.UtcNow;
-        var eventItem = new DonationConfirmedNotificationEvent(donation.Id, donation.Id, donation.CampaignId,
-            context.OrganizationId, donation.DonorUserId, donation.DonorName, donation.Amount, target.Name,
-            context.CampaignTitle, context.ManagerUserIds, confirmedAt);
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        challenge.UsedAt = confirmedAt;
-        donation.Status = "CONFIRMED";
-        donation.ConfirmedAt = confirmedAt;
-        db.NotificationOutbox.Add(new DonationNotificationOutbox
-        {
-            Id = donation.Id,
-            Payload = JsonSerializer.Serialize(eventItem, Json),
-            NextAttemptAt = confirmedAt
-        });
-        await db.SaveChangesAsync(ct);
-        await progress.CloseIfComplete(context, ct);
-        await transaction.CommitAsync(ct);
-        return View(donation, confirmedAt);
+        return challenge;
     }
 
     public async Task<DonationCreated> Resume(Guid id, Guid userId, CancellationToken ct) =>
@@ -225,7 +298,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timezone).DateTime);
     }
 
-    private bool SandboxEnabled => environment.IsDevelopment() && configuration.GetValue<bool>("PaymentSandbox:Enabled");
+    internal bool SandboxEnabled => environment.IsDevelopment() && configuration.GetValue<bool>("PaymentSandbox:Enabled");
 
     private void EnsureSandboxEnabled()
     {
@@ -233,11 +306,13 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
             throw new ApiException(404, "Thanh toán sandbox chỉ được bật trong môi trường phát triển.");
     }
 
-    private string HashCode(Guid challengeId, string code)
+    private string HashCode(Guid challengeId, string code) => Sign($"{challengeId:N}:{code}");
+
+    private string Sign(string value)
     {
         var pepper = configuration["InternalApi:Key"];
         if (string.IsNullOrWhiteSpace(pepper)) throw new ApiException(503, "Chưa cấu hình sandbox payment.");
-        var payload = Encoding.UTF8.GetBytes($"{challengeId:N}:{code}");
+        var payload = Encoding.UTF8.GetBytes(value);
         return Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(pepper), payload));
     }
 

@@ -40,6 +40,10 @@ powershell -NoProfile -File scripts/init-dev.ps1
 docker compose up --build
 ```
 
+Khi người xem chọn EN trên bảng tin, web và Android dùng chung bộ dịch VI → EN trong container `feed-translator`. Docker tải mô hình OPUS-MT khi build lần đầu. Sau đó bộ dịch chạy cục bộ, không cần khóa API hay gửi nội dung bài viết ra ngoài hệ thống. Có thể kiểm tra qua gateway bằng `node scripts/check-feed-translation.mjs`.
+
+Để quét QR Sandbox bằng camera điện thoại, kết nối máy tính và điện thoại vào cùng Wi-Fi. Tạo lại QR sau khi cập nhật stack; QR là liên kết web `http://` tới máy local, nên trên điện thoại phải dùng địa chỉ LAN của máy tính. Nếu QR được tạo từ `localhost`, `10.0.2.2` hoặc địa chỉ không truy cập được trên điện thoại, thêm `LOCAL_NETWORK_URL=http://<địa-chỉ-LAN-máy-tính>:<WEB_PORT>` vào `.env` (ví dụ `http://192.168.1.20:8080`) rồi chạy lại `docker compose up -d`. Mở camera, quét QR và chạm liên kết để mở trang Sandbox; trang sẽ tự xác nhận giao dịch mô phỏng và app cập nhật trạng thái. Cổng web local được mở trên mạng LAN để hỗ trợ bước này.
+
 Một số lệnh quản lý:
 
 ```powershell

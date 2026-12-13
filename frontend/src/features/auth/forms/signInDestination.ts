@@ -2,6 +2,13 @@ import { api } from "@/shared/api/api";
 
 type WorkspaceMembership = { id: string; roles?: string[] };
 
+export function isPublicReturnPath(path: string) {
+  return path === "/bang-tin" ||
+    /^\/chien-dich\/[a-f0-9-]{36}\?tham-gia=(ung-ho(&donation=[a-f0-9-]{36})?|hien-vat)$/i.test(path) ||
+    /^\/notifications\/open\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(path) ||
+    /^\/account\/(history(\?(registration|removal)=[a-f0-9-]{36})?|payments(\?(payment|pledge)=[a-f0-9-]{36})?)$/i.test(path);
+}
+
 export function matchWorkspaceReturnPath(path: string | null) {
   return path?.match(
     /^\/organizations\/([a-f0-9-]{36})\/manage\/(campaigns\/[a-f0-9-]{36}\/readiness|field-work|work|volunteers(?:\/[a-f0-9-]{36})?)$/i,

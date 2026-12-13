@@ -1,0 +1,157 @@
+{
+  "slides": [
+    {
+      "src": "/images/slide-1.jpg",
+      "alt": "Trao nhu yếu phẩm hỗ trợ người dân sau mưa lũ",
+      "label": "Chung tay sẻ chia",
+      "title": "Một hành động nhỏ,",
+      "accent": "một hy vọng lớn."
+    },
+    {
+      "src": "/images/slide-2.webp",
+      "alt": "Những nụ cười trong buổi gặp gỡ và thăm hỏi người cao tuổi",
+      "label": "Kết nối yêu thương",
+      "title": "Trao đi quan tâm,",
+      "accent": "nhận về nụ cười."
+    },
+    {
+      "src": "/images/slide-3.jpg",
+      "alt": "Đôi bàn tay nâng niu một trái tim đỏ",
+      "label": "Mỗi tấm lòng đều đáng quý",
+      "title": "Sự tử tế bắt đầu",
+      "accent": "từ chính bạn."
+    },
+    {
+      "src": "/images/slide-4.jpg",
+      "alt": "Những người làm thiện nguyện đến thăm và trao quà cho một cụ bà",
+      "label": "Đồng hành cùng cộng đồng",
+      "title": "Đến gần hơn,",
+      "accent": "để hiểu và sẻ chia."
+    },
+    {
+      "src": "/images/slide-5.jpg",
+      "alt": "Những em nhỏ vui đùa bên nhau trước hiên nhà",
+      "label": "Vì những ngày mai tươi sáng",
+      "title": "Cùng vun đắp",
+      "accent": "những nụ cười nhỏ."
+    },
+    {
+      "src": "/images/slide-6.webp",
+      "alt": "Buổi thăm hỏi và tặng quà cho người cao tuổi",
+      "label": "Lan tỏa điều tốt đẹp",
+      "title": "Một lần chung tay,",
+      "accent": "thêm nhiều ấm áp."
+    }
+  ],
+  "causes": [
+    {
+      "name": "Trẻ em",
+      "image": "/images/causes/children-user.png",
+      "label": "Bảo vệ và chăm sóc trẻ em",
+      "href": "#tre-em",
+      "code": "CHILDREN"
+    },
+    {
+      "name": "Giáo dục",
+      "image": "/images/causes/education.jpg",
+      "label": "Cơ hội học tập cho mọi trẻ em",
+      "href": "#giao-duc",
+      "code": "EDUCATION"
+    },
+    {
+      "name": "Sức khỏe",
+      "image": "/images/causes/health-user.png",
+      "label": "Sức khỏe và chăm sóc cộng đồng",
+      "href": "#suc-khoe",
+      "code": "HEALTH"
+    },
+    {
+      "name": "Cộng đồng",
+      "image": "/images/causes/community.jpg",
+      "label": "Cùng nhau xây dựng cộng đồng",
+      "href": "#suc-khoe",
+      "code": "COMMUNITY"
+    },
+    {
+      "name": "Người lớn tuổi",
+      "image": "/images/causes/seniors-user.png",
+      "label": "Quan tâm và hỗ trợ người lớn tuổi",
+      "href": "#nguoi-lon-tuoi",
+      "code": "ELDERLY"
+    },
+    {
+      "name": "Thiên tai",
+      "image": "/images/causes/disaster-user.png",
+      "label": "Hỗ trợ người dân sau thiên tai",
+      "href": "#tre-em",
+      "code": "DISASTER_RELIEF"
+    }
+  ],
+  "stories": [
+    {
+      "category": "Giáo dục · Trẻ em",
+      "title": "Một cánh cửa mới đến tri thức",
+      "place": "Bảo Yên, Lào Cai",
+      "image": "https://www.unicef.org/vietnam/sites/unicef.org.vietnam/files/styles/hero_desktop/public/UNI765704.webp?itok=auS69Feq",
+      "alt": "Hai nữ sinh dân tộc Dao cùng khám phá bài học trên máy tính bảng",
+      "credit": "UNICEF/UNI765704/Vũ Lê Hoàng",
+      "summary": "Trong lớp học vùng cao, Thơ và Hương lần đầu học với máy tính bảng và màn hình tương tác. Công nghệ mở ra trải nghiệm mới, giúp các em tự tin khám phá bài học.",
+      "source": "https://www.unicef.org/vietnam/stories/new-window-learning",
+      "sourceLabel": "Đọc câu chuyện tại UNICEF",
+      "id": "giao-duc"
+    },
+    {
+      "category": "Thiên tai · Trẻ em",
+      "title": "Chiếc ba lô mới, hy vọng trở lại trường",
+      "place": "Bản Phố, Lào Cai",
+      "image": "https://www.unicef.org/vietnam/sites/unicef.org.vietnam/files/styles/media_large_image/public/DSC01833.webp?itok=d5exhP3F",
+      "alt": "Thào Seo Hà trong lớp học sau khi được hỗ trợ đồ dùng học tập",
+      "credit": "UNICEF/UNI656760/Lê Lijour",
+      "summary": "Sau bão Yagi và trận lở đất làm sập nhà, cậu bé 13 tuổi Thào Seo Hà mất sách vở và phải nghỉ học. Ba lô cùng dụng cụ học tập mới giúp em từng bước quay lại với lớp.",
+      "source": "https://www.unicef.org/vietnam/vi/mot-chiec-ba-lo-moi-mot-hy-vong-moi-cau-chuyen-phuc-hoi-cua-thao-seo-ha-sau-bao",
+      "sourceLabel": "Đọc câu chuyện tại UNICEF",
+      "id": "tre-em"
+    },
+    {
+      "category": "Sức khỏe · Cộng đồng",
+      "title": "Cùng gia đình vượt qua mùa lũ",
+      "place": "Tuyên Quang",
+      "image": "https://vietnam.un.org/sites/default/files/styles/large/public/2026-03/UNI887874_0.jpg?h=b8aa45f6&itok=8S4q_R1y",
+      "alt": "Nhân viên dinh dưỡng hướng dẫn gia đình chăm sóc sức khỏe cho trẻ sau lũ",
+      "credit": "UNICEF Việt Nam/Vũ Lê Hoàng",
+      "summary": "Nước lũ cô lập gia đình chị Mường nhiều ngày, trong khi các con cần được chăm sóc dinh dưỡng. Nhân viên y tế cộng đồng hướng dẫn sử dụng thực phẩm điều trị và kết nối gia đình với hỗ trợ thiết yếu.",
+      "source": "https://vietnam.un.org/vi/node/312084",
+      "sourceLabel": "Đọc câu chuyện tại Liên Hợp Quốc",
+      "id": "suc-khoe"
+    },
+    {
+      "category": "Người lớn tuổi · Thiên tai",
+      "title": "Từng bước dựng lại cuộc sống sau lũ",
+      "place": "Thái Nguyên",
+      "image": "https://civil-protection-humanitarian-aid.ec.europa.eu/sites/default/files/styles/embed_large/public/2026-06/rising_from_the_mud_recovery_from_floods_in_Vietnam_08.png?itok=jzYBryZx",
+      "alt": "Một người phụ nữ lớn tuổi được hỗ trợ khôi phục nguồn nước sạch sau lũ",
+      "credit": "Liên minh châu Âu / Mallika Panorat",
+      "summary": "Sau lũ, bà Nguyễn Thái Len và gia đình trở về căn nhà ngập bùn, giếng và nhà vệ sinh hư hỏng. Khoản hỗ trợ linh hoạt giúp gia đình làm giếng mới sâu hơn và khôi phục sinh kế.",
+      "source": "https://civil-protection-humanitarian-aid.ec.europa.eu/news-stories/stories/rising-mud-recovery-floods-vietnam_en?prefLang=uk",
+      "sourceLabel": "Đọc câu chuyện tại EU ECHO",
+      "id": "nguoi-lon-tuoi"
+    }
+  ],
+  "moments": [
+    {
+      "src": "/images/community.jpg",
+      "alt": "Cộng đồng cùng nhau sẻ chia",
+      "label": "Gắn kết cộng đồng"
+    },
+    {
+      "src": "/images/together.jpg",
+      "alt": "Những người cùng chung tay giúp đỡ",
+      "label": "Cùng nhau hành động"
+    },
+    {
+      "src": "/images/volunteers.jpg",
+      "alt": "Những bàn tay cùng chung sức",
+      "label": "Lan tỏa sự tử tế"
+    }
+  ]
+}
