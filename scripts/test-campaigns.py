@@ -3,14 +3,18 @@ Run after start-dev.ps1: python scripts/test-campaigns.py
 No user data is edited/deleted. Test accounts/organizations/campaigns remain for inspection.
 """
 import base64
+import io
 import json
 import os
 import pathlib
 import secrets
+import struct
 import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
+import zlib
 
 from automation_config import gateway_url, open_fixture_request
 
@@ -21,7 +25,7 @@ RUN = uuid.uuid4().hex[:10]
 PASSWORD = 'Test1!' + secrets.token_urlsafe(24)
 passed = []
 
-def request(method, path, token=None, body=None, expected=200, raw=None, content_type=None, label=None):
+def request(method, path, token=None, body=None, expected=200, raw=None, content_type=None, label=None, check_headers=None):
     headers = {'X-Requested-With': 'GiveAid'}
     if token: headers['Authorization'] = 'Bearer ' + token
     if raw is not None:
@@ -35,6 +39,8 @@ def request(method, path, token=None, body=None, expected=200, raw=None, content
         http_request = urllib.request.Request(base+path, data=data, headers=headers, method=method)
         with open_fixture_request(urllib.request.urlopen, http_request, expected) as response:
             status, result = response.status, response.read()
+            if check_headers is not None:
+                check_headers(response.headers)
     except urllib.error.HTTPError as error:
         status, result = error.code, error.read()
     assert status in ((expected,) if isinstance(expected, int) else expected), \
@@ -45,14 +51,68 @@ def request(method, path, token=None, body=None, expected=200, raw=None, content
     try: return json.loads(result)
     except (ValueError, UnicodeDecodeError): return result
 
-def upload(path, token, version, kind=None, name='fixture.pdf', content=b'%PDF-1.4\n% local test fixture\n%%EOF', replace_id=None):
+def upload(path, token, version, kind=None, name='fixture.pdf', content=b'%PDF-1.4\n% local test fixture\n%%EOF', replace_id=None, expected=200):
     boundary='test-'+uuid.uuid4().hex
     parts=[]
     for key,value in {'version':version, **({'kind':kind} if kind else {}), **({'replaceId':replace_id} if replace_id else {})}.items():
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
     parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+content+b'\r\n')
     parts.append(f'--{boundary}--\r\n'.encode())
-    return request('POST',path,token,raw=b''.join(parts),content_type='multipart/form-data; boundary='+boundary)
+    return request('POST',path,token,raw=b''.join(parts),content_type='multipart/form-data; boundary='+boundary, expected=expected)
+
+def word_document():
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w') as archive:
+        archive.writestr('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        archive.writestr('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        archive.writestr('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Give-AID test fixture</w:t></w:r></w:p></w:body></w:document>')
+    return data.getvalue()
+
+def png_with_location(image):
+    marker = b'GiveAidLocation\x00GPSLatitude=21.123456 GPSLongitude=105.654321'
+    chunk = b'tEXt' + marker
+    return image[:33] + struct.pack('!I', len(marker)) + chunk + struct.pack('!I', zlib.crc32(chunk)) + image[33:]
+
+def jpeg_with_location():
+    image = base64.b64decode(
+        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAx'
+        'NDQ0Hyc5PTgyPC4zNDL/wAALCAABAAIBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUF'
+        'BAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVF'
+        'VWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ'
+        '2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AEr/2Q==')
+    # TIFF IFD0 with EXIF orientation 6 and a GPS IFD containing synthetic latitude.
+    tiff = b'II' + struct.pack('<HI', 42, 8)
+    tiff += struct.pack('<H', 2) + struct.pack('<HHII', 0x0112, 3, 1, 6)
+    tiff += struct.pack('<HHII', 0x8825, 4, 1, 38) + struct.pack('<I', 0)
+    tiff += struct.pack('<H', 2) + struct.pack('<HHI4s', 1, 2, 2, b'N\x00\x00\x00')
+    tiff += struct.pack('<HHII', 2, 5, 3, 68) + struct.pack('<I6I', 0, 21, 1, 12, 1, 0, 1)
+    exif = b'Exif\x00\x00' + tiff
+    return image[:2] + b'\xff\xe1' + struct.pack('!H', len(exif) + 2) + exif + image[2:]
+
+def assert_public_png(image):
+    assert image.startswith(b'\x89PNG\r\n\x1a\n') and image[12:16] == b'IHDR'
+    assert struct.unpack('!II', image[16:24]) == (1, 1)
+    assert b'GiveAidLocation' not in image and b'GPSLatitude' not in image
+    offset = 8
+    while offset < len(image):
+        length, chunk = struct.unpack_from('!I4s', image, offset)
+        assert chunk in {b'IHDR', b'PLTE', b'tRNS', b'IDAT', b'IEND'}, chunk
+        offset += length + 12
+    assert offset == len(image)
+
+def check_avatar(owner, other, image):
+    path = '/api/auth/profile/avatar'
+    boundary = 'avatar-' + uuid.uuid4().hex
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="avatar"; filename="fixture.png"\r\n'
+            'Content-Type: image/png\r\n\r\n').encode() + image + f'\r\n--{boundary}--\r\n'.encode()
+    request('PUT', path, owner, raw=body, content_type='multipart/form-data; boundary=' + boundary, expected=204)
+    request('GET', path, expected=401)
+    request('GET', path, other, expected=404)
+    def private_avatar_headers(headers):
+        assert {'private', 'no-store'} <= {value.strip() for value in headers['Cache-Control'].split(',')}
+        assert headers.get_content_type() == 'image/png'
+    assert request('GET', path, owner, check_headers=private_avatar_headers,
+                   label='Avatar is served only to its account and is not cached') == image
 
 def account(name):
     email=f'campaign-test-{RUN}-{name}@example.com'
@@ -145,14 +205,31 @@ def main():
     idea['plannedAddress'] = legacy_address
     campaign = request('PUT', url, mt, {**ready, 'version': campaign['version']}, label='Resume and complete the same draft')
     assert campaign['concept']['primaryGoal'] == idea['primaryGoal'] and campaign['goalAmount'] == 0
-    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
-    campaign = upload(url + '/media', mt, campaign['version'], 'COVER', 'cover.png', png)
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=')
+    campaign = upload(url + '/media', mt, campaign['version'], 'COVER', 'cover.png', png_with_location(png))
     campaign = upload(url + '/media', mt, campaign['version'], 'DOCUMENT')
     assert {m['kind'] for m in campaign['media']} == {'COVER', 'DOCUMENT'}
     document_id = next(m['id'] for m in campaign['media'] if m['kind'] == 'DOCUMENT')
     for media in campaign['media']:
         request('GET', url + '/media/' + media['id'], expected=401)
         request('GET', url + '/media/' + media['id'], ot)
+    def private_document_headers(headers):
+        assert {'private', 'no-store'} <= {value.strip() for value in headers['Cache-Control'].split(',')}
+        assert headers.get_content_type() == 'application/pdf'
+        assert headers.get_filename() == 'fixture.pdf'
+        assert headers.get_content_disposition() == 'attachment'
+        assert headers['X-Content-Type-Options'] == 'nosniff'
+
+    assert request('GET', url + '/media/' + document_id, ot, check_headers=private_document_headers,
+                   label='Private document downloads as a named attachment without caching') == b'%PDF-1.4\n% local test fixture\n%%EOF'
+    check_avatar(ot, mt, png)
+    campaign = upload(url + '/media', mt, campaign['version'], 'GALLERY', 'portrait.jpg', jpeg_with_location())
+    upload(url + '/media', mt, campaign['version'], 'DOCUMENT', 'mismatched.pdf', png, expected=400)
+    upload(url + '/media', mt, campaign['version'], 'DOCUMENT', 'not-word.docx', b'ordinary file fixture', expected=400)
+    docx = word_document()
+    campaign = upload(url + '/media', mt, campaign['version'], 'DOCUMENT', 'fixture.docx', docx)
+    word_id = next(m['id'] for m in campaign['media'] if m['fileName'] == 'fixture.docx')
+    assert request('GET', url + '/media/' + word_id, ot, label='Word document round trips through private storage') == docx
 
     stale = campaign['version']
     campaign = request('POST', url + '/submit', mt, {'version': stale}, label='Manager submits the idea without dates or budget')
@@ -261,6 +338,18 @@ def main():
             label='A team or member cannot cover overlapping activities')
     saved = request('PUT', operations_url, ops, {'version': view['version'], 'plan': plan, 'confirm': False},
                     label='Operator saves calendar, activities, teams and linked volunteer groups')
+    report_id = str(uuid.uuid4())
+    boundary = 'report-' + uuid.uuid4().hex
+    report_body = (f'--{boundary}\r\nContent-Disposition: form-data; name="reportId"\r\n\r\n{report_id}\r\n'
+                   f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="report.png"\r\n'
+                   'Content-Type: image/png\r\n\r\n').encode() + png + f'\r\n--{boundary}--\r\n'.encode()
+    request('POST', operations_url + f'/activities/{activity_id}/photo-reports', ops, raw=report_body,
+            content_type='multipart/form-data; boundary=' + boundary)
+    report_url = url + '/media/' + report_id
+    request('GET', report_url, expected=401)
+    request('GET', report_url, outsider['token'], expected=403)
+    assert request('GET', report_url, ot, label='Private activity photo is readable by the owner') == png
+    saved = request('GET', operations_url, ops)
     assert len(saved['plan']['days']) == 3 and saved['plan']['days'][0]['activitiesDone']
     assert saved['plan']['days'][0]['location'].startswith('School hall, ')
     assert saved['plan']['days'][1]['address'] == second_address
@@ -464,7 +553,7 @@ def main():
     assert public_receiving['bank'] == receiving['bank']
     assert public_receiving['goods']['address'] == receiving['goods']['address']
     assert public_receiving['goods'].get('receiverUserIds') is None
-    assert request('GET', url + '/media/' + qr_id) == png
+    assert_public_png(request('GET', url + '/media/' + qr_id))
     request('GET', url + '/media/' + document_id, expected=401, label='Internal document remains private after publication')
     request('GET', url + '/manage', unassigned['token'], expected=403,
             label='An unassigned manager cannot open a modern published record internally')
@@ -473,8 +562,16 @@ def main():
     request('GET', url + '/media/' + document_id, unassigned['token'], expected=403,
             label='An unassigned manager cannot retrieve the internal document')
     assert campaign['id'] not in {item['id'] for item in request('GET', f'{path}/organization/{org}', unassigned['token'])['items']}
-    assert request('GET', url + '/media/' + qr_id, fin) == png
-    assert request('GET', url + '/media/' + public_view['media'][0]['id']) == png
+    assert_public_png(request('GET', url + '/media/' + qr_id, fin))
+    cover = next(media for media in public_view['media'] if media['kind'] == 'COVER')
+    assert_public_png(request('GET', url + '/media/' + cover['id'],
+                              label='Public cover is served without embedded location metadata'))
+    portrait = next(media for media in public_view['media'] if media['kind'] == 'GALLERY')
+    jpeg = request('GET', url + '/media/' + portrait['id'])
+    assert jpeg.startswith(b'\xff\xd8') and b'Exif\x00\x00' not in jpeg
+    frame = jpeg.index(b'\xff\xc0')
+    assert struct.unpack_from('!HH', jpeg, frame + 5) == (2, 1)
+    print('PASS Public JPEG retains its upright orientation without the original EXIF profile')
     paid = request('PUT', actual_path, fin, dict(version=published['version'], actualAmount=11_600_000),
                    label='Finance can continue recording actual expenses after publication')
     assert paid['canRecordActuals'] and not paid['canEdit']

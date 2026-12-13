@@ -35,24 +35,24 @@ public sealed partial class CampaignApplication
         await using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
         var bytes = stream.ToArray();
+        await scanner.EnsureClean(bytes, ct);
         var mediaType = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ? "image/png"
             : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ? "image/jpeg"
             : throw new ApiException(400, "Ảnh báo cáo chỉ nhận JPG hoặc PNG.");
         var member = (await access.Members(campaign.OrganizationId, ct)).FirstOrDefault(row => row.UserId == actor);
         var now = DateTimeOffset.UtcNow;
         var evidence = new TeamExecutionEvidence(reportId, note, now, member?.FullName ?? "Nhân sự vận hành");
-        var storage = $"{Guid.NewGuid():N}.bin";
-        Directory.CreateDirectory(UploadRoot());
+        var media = new CampaignMedia { Id = reportId, CampaignId = id, Kind = TeamEvidenceMedia,
+            ContentType = mediaType, FileName = mediaType == "image/png" ? "minh-chung.png" : "minh-chung.jpg" };
+        media.StoragePath = await mediaStorage.Write(media, bytes, ct);
         try
         {
-            await File.WriteAllBytesAsync(Path.Combine(UploadRoot(), storage), bytes, ct);
-            campaign.Media.Add(new CampaignMedia { Id = reportId, CampaignId = id, Kind = TeamEvidenceMedia,
-                ContentType = mediaType, FileName = mediaType == "image/png" ? "minh-chung.png" : "minh-chung.jpg", StoragePath = storage });
+            campaign.Media.Add(media);
             campaign.UpdatedAt = now;
             Audit(campaign, actor, TeamEvidenceAudit, snapshot: JsonSerializer.Serialize(new TeamEvidenceRow(teamId, activityId, actor, evidence), SnapshotJson));
             await repository.Save(ct);
         }
-        catch { RemoveUpload(storage); throw; }
+        catch { mediaStorage.Remove(media.StoragePath); throw; }
         return evidence;
     }
 
@@ -67,12 +67,7 @@ public sealed partial class CampaignApplication
         if (!TeamHasEvidence(campaign, teamId, activityId, reportId)) throw new ApiException(404, "Không tìm thấy tệp.");
         var media = campaign.Media.SingleOrDefault(row => row.Id == reportId && row.Kind == TeamEvidenceMedia)
             ?? throw new ApiException(404, "Không tìm thấy tệp.");
-        if (media.StoragePath is not string storage || Path.GetFileName(storage) != storage)
-            throw new ApiException(404, "Không tìm thấy tệp.");
-        var path = Path.Combine(UploadRoot(), storage);
-        if (!File.Exists(path)) throw new ApiException(404, "Không tìm thấy tệp.");
-        media.Content = await File.ReadAllBytesAsync(path, ct);
-        return media;
+        return await mediaStorage.Read(media, campaign.OrganizationId, ct);
     }
 
     private static TeamEvidenceRow[] ReadTeamEvidence(Campaign campaign) => TeamRows<TeamEvidenceRow>(campaign, TeamEvidenceAudit).ToArray();

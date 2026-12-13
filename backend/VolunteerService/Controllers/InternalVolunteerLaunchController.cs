@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Shared;
 using VolunteerService.Data;
+using VolunteerService.Services;
 
 namespace VolunteerService.Controllers;
 
@@ -107,6 +108,22 @@ public sealed class InternalVolunteerLaunchController(VolunteerDb db, IConfigura
                 groupIds.Contains(item.GroupId) && item.Status == "ACTIVE" && item.Registration.Status == "APPROVED" &&
                 (item.ConfirmedAt != null || !confirmedOnly && (item.ConfirmBy == null || item.ConfirmBy > now)))
             .Select(item => item.Registration.UserId).Distinct().ToArrayAsync(ct);
+    }
+
+    [HttpPost("{campaignId:guid}/refresh-waitlist")]
+    public async Task<IActionResult> RefreshWaitlist(Guid campaignId, [FromServices] IVolunteerRegistrationService service, CancellationToken ct)
+    {
+        RequireInternal();
+        await service.RefreshWaitlist(campaignId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("{campaignId:guid}/lifecycle-recipients")]
+    public Task<Guid[]> LifecycleRecipients(Guid campaignId, CancellationToken ct)
+    {
+        RequireInternal();
+        return db.Registrations.AsNoTracking().Where(row => row.CampaignId == campaignId &&
+            row.Status != "WITHDRAWN" && row.Status != "REJECTED").Select(row => row.UserId).Distinct().ToArrayAsync(ct);
     }
 
     [HttpPost("{campaignId:guid}/confirmed-recipients")]

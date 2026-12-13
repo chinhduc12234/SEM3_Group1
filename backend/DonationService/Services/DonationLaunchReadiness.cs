@@ -69,8 +69,21 @@ public sealed class DonationLaunchReadiness(DonationDb db, CampaignDonationClien
     }
 
     // Mutations pass the authoritative context fetched after acquiring the fundraising lock.
-    public async Task EnsureEditable(CampaignDonationContext context, CancellationToken ct)
+    public async Task HoldLifecycle(Guid campaignId, Guid token, CancellationToken ct)
     {
+        if (token == Guid.Empty) throw new ApiException(400, "Mã giữ dữ liệu không hợp lệ.");
+        await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Fundraising.{campaignId:N}");
+        if (!await gate.Acquire(ct)) throw new ApiException(409, "Dữ liệu quyên góp đang được cập nhật.");
+        var active = await db.LaunchGoodsHolds.FindAsync([campaignId], ct);
+        if (active is not null && active.Token != token && active.ExpiresAt > DateTimeOffset.UtcNow)
+            throw new ApiException(409, "Dữ liệu quyên góp đang được chốt.");
+        await SaveHold(campaignId, active, token, ct);
+    }
+
+    public async Task EnsureEditable(CampaignDonationContext context, CancellationToken ct, bool allowLifecycleHold = false)
+    {
+        if (!allowLifecycleHold && context.LifecycleStatus is not null)
+            throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         if (context.OperationalWritesClosed)
             throw new ApiException(409, "Chương trình đang chờ duyệt tổng kết hoặc đã kết thúc.");
         var now = DateTimeOffset.UtcNow;
@@ -87,9 +100,13 @@ public sealed class DonationLaunchReadiness(DonationDb db, CampaignDonationClien
             (row.Status == "PENDING" || row.Status == "OTP_PENDING") && row.CreatedAt > cutoff, ct);
         var confirmed = await db.Donations.Where(row => row.CampaignId == campaignId &&
             row.Status == "CONFIRMED").SumAsync(row => row.Amount, ct);
+        var (opens, closesBefore, changedAt) = InKindIntakeService.ReceivingWindow(context);
         var openAppointments = await db.InKindPledges.CountAsync(row => row.CampaignId == campaignId &&
             (row.Status == "PENDING" || row.Status == "APPROVED" && row.ReceivedQuantity < row.Quantity &&
-                (row.ExpiresAt == null || row.ExpiresAt > now)), ct);
+                (row.ExpiresAt == null || row.ExpiresAt > now) &&
+                (row.ScheduledAt == null || opens == null || row.ScheduledAt >= opens) &&
+                (row.ScheduledAt == null || closesBefore == null || row.ScheduledAt < closesBefore) &&
+                (row.ScheduledAt == null || changedAt == null || (row.ReviewedAt ?? row.CreatedAt) >= changedAt)), ct);
         var summary = await progress.Summary(context, ct);
         var handedOver = await InKindInventoryService.HandedOverByTarget(db, campaignId, ct);
         var items = summary.InKindTargets.OrderBy(row => row.BudgetItemId).Select(row =>

@@ -20,6 +20,19 @@ x-backend: &backend
       condition: service_healthy
 
 services:
+  clamav:
+    image: clamav/clamav:1.4
+    environment:
+      FRESHCLAM_CHECKS: "4"
+      CLAMD_CONF_StreamMaxLength: 80M
+      CLAMD_CONF_MaxFileSize: 80M
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncrypted: "yes"
+    networks: [file-scan]
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    restart: unless-stopped
+
   # One SQL Server instance keeps the local stack small; each service still owns its own database.
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -82,8 +95,10 @@ services:
       ConnectionStrings__Database: Server=sqlserver;Database=GiveAid_Identity;User Id=sa;Password=${SQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True
       Bootstrap__AdminEmail: ${ADMIN_EMAIL:?Run scripts/init-dev.ps1 first}
       Bootstrap__AdminPassword: ${ADMIN_PASSWORD:?Run scripts/init-dev.ps1 first}
+      Protection__KeyDirectory: /app/keys
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
+      - identity-keys:/app/keys
     depends_on:
       sql-provision: { condition: service_completed_successfully }
 
@@ -105,6 +120,7 @@ services:
 
   identity:
     <<: *backend
+    networks: [default, file-scan]
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -113,16 +129,20 @@ services:
       <<: *service-environment
       ConnectionStrings__Database: Server=sqlserver;Database=GiveAid_Identity;User Id=giveaid_identity;Password=${IDENTITY_DB_PASSWORD};Encrypt=True;TrustServerCertificate=True
       Jwt__PrivateKeyPath: /run/secrets/jwt_private.pem
+      Protection__KeyDirectory: /app/keys
       InternalApi__Key: ${INTERNAL_API_KEY:-}
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
       - ./.secrets/jwt_private.pem:/run/secrets/jwt_private.pem:ro
+      - identity-keys:/app/keys
     depends_on:
       identity-migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      clamav: { condition: service_started }
 
   organization:
     <<: *backend
+    networks: [default, file-scan]
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -148,6 +168,7 @@ services:
       - organization-keys:/app/keys
     depends_on:
       organization-migrate: { condition: service_completed_successfully }
+      clamav: { condition: service_started }
       redis: { condition: service_healthy }
 
   notification-migrate:
@@ -217,6 +238,7 @@ services:
 
   campaign:
     <<: *backend
+    networks: [default, file-scan]
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -228,14 +250,17 @@ services:
       InternalApi__LaunchKey: ${LAUNCH_INTERNAL_API_KEY:-}
       InternalApi__OrganizationUrl: http://organization:8080/
       CampaignUploads__Directory: /app/uploads/campaigns
+      Protection__KeyDirectory: /app/keys
       SavedRecruitment__PollSeconds: ${SAVED_RECRUITMENT_POLL_SECONDS:-30}
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
       - ${CAMPAIGN_UPLOAD_DIR:-./uploads/campaigns}:/app/uploads/campaigns
+      - campaign-keys:/app/keys
     depends_on:
       campaign-migrate: { condition: service_completed_successfully }
       organization: { condition: service_started }
       redis: { condition: service_healthy }
+      clamav: { condition: service_started }
 
   volunteer-migrate:
     <<: *backend
@@ -358,7 +383,13 @@ services:
     restart: unless-stopped
 
 volumes:
+  clamav-signatures:
+  campaign-keys:
+  identity-keys:
   organization-keys:
   notification-keys:
   sqlserver-data:
   redis-data:
+
+networks:
+  file-scan:

@@ -38,7 +38,7 @@ public sealed class SavedRecruitmentWorker(IServiceScopeFactory scopes, IHttpCli
             var earliest = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
             var candidates = db.Database.SqlQuery<Guid>($"""
                 SELECT c.Id AS [Value] FROM Campaigns c
-                WHERE c.Status = 'PUBLISHED' AND c.StartedAt IS NULL AND c.VolunteerTarget > 0
+                WHERE c.Status = 'PUBLISHED' AND c.StartedAt IS NULL AND c.LifecycleStatus IS NULL AND c.VolunteerTarget > 0
                   AND EXISTS (SELECT 1 FROM SavedCampaigns saved WHERE saved.CampaignId = c.Id)
                   AND EXISTS (
                     SELECT 1 FROM OPENJSON(c.OperationsPlan, '$.days')
@@ -71,7 +71,7 @@ public sealed class SavedRecruitmentWorker(IServiceScopeFactory scopes, IHttpCli
             var db = scope.ServiceProvider.GetRequiredService<CampaignDb>();
             await using var gate = new SqlSessionLock(db.Database.GetDbConnection(), $"GiveAid.Campaign.SavedRecruitment.{id:N}");
             if (!await gate.Acquire(ct)) return;
-            var campaign = await db.Campaigns.AsNoTracking().Where(c => c.Id == id && c.Status == "PUBLISHED" && c.StartedAt == null)
+            var campaign = await db.Campaigns.AsNoTracking().Where(c => c.Id == id && c.Status == "PUBLISHED" && c.StartedAt == null && c.LifecycleStatus == null)
                 .Select(c => new { c.OrganizationId, c.Title }).SingleOrDefaultAsync(ct);
             if (campaign is null) return;
             var state = await db.SavedRecruitmentChecks.FindAsync([id], ct);

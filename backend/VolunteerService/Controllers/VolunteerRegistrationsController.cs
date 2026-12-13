@@ -16,8 +16,9 @@ public sealed class VolunteerRegistrationsController(IVolunteerRegistrationServi
     public Task<VolunteerAvailability> Availability(Guid campaignId, CancellationToken ct) => service.Availability(campaignId, ct);
 
     [HttpGet("me/registrations")]
-    public Task<VolunteerRegistrationMine[]> Mine([Range(1, 10000)] int page = 1, Guid? campaignId = null, CancellationToken ct = default) =>
-        service.Mine(Actor, page, campaignId, ct);
+    public Task<VolunteerRegistrationMine[]> Mine([Range(1, 10000)] int page = 1, Guid? campaignId = null,
+        [RegularExpression("^(WAITING|APPROVED|REJECTED)$")] string? stage = null, CancellationToken ct = default) =>
+        service.Mine(Actor, page, campaignId, stage, ct);
 
     [HttpGet("me/registrations/{id:guid}")]
     public Task<VolunteerRegistrationMine> Mine(Guid id, CancellationToken ct) => service.Mine(Actor, id, ct);

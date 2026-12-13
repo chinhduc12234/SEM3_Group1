@@ -214,6 +214,19 @@ def main():
     assert summary["status"] == "SUMMARIZING"
     print("PASS The legacy closeout can begin only after the team schedule is terminal")
 
+    closeout = program + "/execution/summary"
+    summary = request("POST", closeout + "/submit", manager["token"], {
+        **prelaunch.version(summary), "publicNote": "Team work completed and results verified.",
+        "inventoryNote": "Any remaining supplies will be retained for the next program.",
+    })
+    assert request("GET", f"/api/campaigns/participation-summaries?id={campaign}")[0]["status"] == "ACTIVE"
+    closed = request("POST", closeout + "/decision", owner["token"], {
+        **prelaunch.version(summary), "submissionId": summary["submission"]["id"], "approve": True,
+    })
+    assert closed["status"] == "CLOSED"
+    assert request("GET", f"/api/campaigns/participation-summaries?id={campaign}")[0]["status"] == "CLOSED"
+    print("PASS Approved team closeout is reflected on personal participation tracking")
+
     if path := os.environ.get("TEAM_EXECUTION_PREVIEW"):
         save_preview(path)
     if os.environ.get("CHECK_TEAM_ONE_DAY_EVENT") == "1":

@@ -19,21 +19,43 @@ public sealed class OrganizationEventReceiver(NotificationDb db, IHttpClientFact
         await Store(item.EventId, item, () => OrganizationNotifications(item, ct), ct);
     }
 
+    public Task ReceiveFileIncident(FileIncidentNotice item, CancellationToken ct) =>
+        Store(item.EventId, item, () => Task.FromResult(new[] { new Notification
+        {
+            EventId = item.EventId, UserId = item.UserId, OrganizationId = item.OrganizationId,
+            Kind = "FILE_BLOCKED", Title = "Có tệp cần thay thế",
+            Message = "Một tệp trong hồ sơ của bạn đã bị chặn sau khi kiểm tra an toàn.",
+            Url = "/account/file-incidents"
+        } }), ct);
+
     public Task ReceiveAssignment(CampaignAssignmentEvent item, CancellationToken ct)
     {
         var variants = (item.ScheduleChanged ? 1 : 0) + (item.CampaignStarted ? 1 : 0) +
             (item.ActivityReportId.HasValue ? 1 : 0) + (item.CampaignReady ? 1 : 0) +
             (item.ActivityChanged is null ? 0 : 1) + (item.OperationalNotice is null ? 0 : 1) +
-            (item.SavedRecruitmentObservedAt.HasValue ? 1 : 0);
+            (item.SavedRecruitmentObservedAt.HasValue ? 1 : 0) + (item.LifecycleAction is null ? 0 : 1);
         if (item.EventId == Guid.Empty || item.OrganizationId == Guid.Empty || item.CampaignId == Guid.Empty ||
             item.UserId == Guid.Empty || string.IsNullOrWhiteSpace(item.CampaignTitle) || item.CampaignTitle.Length > 200 ||
             item.Roles is null || item.Roles.Length > 3 ||
-            ((item.ScheduleChanged || item.CampaignReady || item.ActivityChanged is not null || item.OperationalNotice is not null || item.SavedRecruitmentObservedAt.HasValue)
+            ((item.ScheduleChanged || item.CampaignReady || item.ActivityChanged is not null || item.OperationalNotice is not null || item.SavedRecruitmentObservedAt.HasValue || item.LifecycleAction is not null)
                 ? item.Roles.Length != 0 : item.Roles.Length == 0) ||
             (item.ActivityChanged is { } change && (change.ActivityId == Guid.Empty || string.IsNullOrWhiteSpace(change.ActivityTitle) || change.ActivityTitle.Length > 200)) ||
-            variants > 1 ||
+            variants > 1 || item.LifecycleAction is not (null or "POSTPONED" or "CANCELLED" or "ACTIVE") ||
             item.Roles.Any(role => role is not ("CAMPAIGN_MANAGER" or "VOLUNTEER_COORDINATOR" or "FINANCE_MANAGER")))
             throw new ApiException(400, "Sự kiện phân công không hợp lệ.");
+        if (item.LifecycleAction is { } lifecycle)
+        {
+            var notice = new Notification
+            {
+                EventId = item.EventId, OrganizationId = item.OrganizationId, UserId = item.UserId,
+                Kind = "CAMPAIGN_LIFECYCLE_" + lifecycle,
+                Title = lifecycle == "POSTPONED" ? "Chiến dịch tạm hoãn" :
+                    lifecycle == "CANCELLED" ? "Chiến dịch đã hủy" : "Chiến dịch đã mở lại",
+                Message = item.CampaignTitle,
+                Url = $"/chien-dich/{item.CampaignId}"
+            };
+            return Store(item.EventId, item, () => Task.FromResult(new[] { notice }), ct);
+        }
         if (item.OperationalNotice is not null)
         {
             var operational = OperationalNotifications.Create(item);

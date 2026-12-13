@@ -30,8 +30,8 @@ public sealed partial class VolunteerRegistrationService
         !group.RequiresReview && group.CategoryId != "SAFETY" &&
         row.DateOfBirth is DateOnly birthDate && group.Date is DateOnly date && birthDate.AddYears(18) <= date;
 
-    public async Task<VolunteerRegistrationMine[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct) =>
-        (await repository.Mine(userId, page, campaignId, ct)).Select(MineView).ToArray();
+    public async Task<VolunteerRegistrationMine[]> Mine(Guid userId, int page, Guid? campaignId, string? stage, CancellationToken ct) =>
+        (await repository.Mine(userId, page, campaignId, stage, ct)).Select(MineView).ToArray();
 
     public async Task<VolunteerRegistrationMine> Mine(Guid userId, Guid id, CancellationToken ct)
     {
@@ -61,6 +61,7 @@ public sealed partial class VolunteerRegistrationService
         var now = DateTimeOffset.UtcNow;
         if (accept)
         {
+            if (openings?.LifecycleStatus is not null) throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
             if (row.Status != "APPROVED" || offer.Status != "ACTIVE") throw new ApiException(409, "Ca này không còn được giữ cho bạn.");
             if (offer.ConfirmedAt.HasValue) return MineView(row);
             if (offer.ConfirmBy <= now) throw new ApiException(410, "Đã hết hạn xác nhận ca.");
@@ -106,7 +107,7 @@ public sealed partial class VolunteerRegistrationService
     {
         await using var gate = await repository.LockCampaign(campaignId, ct);
         var openings = await campaignOpenings.Get(campaignId, ct);
-        if (openings?.OperationalWritesClosed == true) return;
+        if (openings?.OperationalWritesClosed == true || openings?.LifecycleStatus is not null) return;
         var now = DateTimeOffset.UtcNow;
         var rows = await repository.UnconfirmedAssignments(campaignId, ct);
         foreach (var row in rows)
@@ -119,6 +120,15 @@ public sealed partial class VolunteerRegistrationService
             row.UpdatedAt = now;
         }
         if (rows.Length > 0 || openings is not null) await SaveAndPromote(openings, now, ct);
+    }
+
+    public async Task RefreshWaitlist(Guid campaignId, CancellationToken ct)
+    {
+        await using var gate = await repository.LockCampaign(campaignId, ct);
+        var openings = await campaignOpenings.Get(campaignId, ct);
+        if (openings is null || openings.LifecycleStatus is not null || openings.OperationalWritesClosed ||
+            !openings.RegistrationOpen && openings.RegistrationOpensOn is null) return;
+        await Promote(openings, DateTimeOffset.UtcNow, ct);
     }
 
     private async Task SaveAndPromote(CampaignVolunteerOpenings? openings, DateTimeOffset now, CancellationToken ct)
@@ -134,13 +144,22 @@ public sealed partial class VolunteerRegistrationService
         await transaction.CommitAsync(ct);
     }
 
-    private async Task Promote(CampaignVolunteerOpenings openings, DateTimeOffset now, CancellationToken ct)
+    private async Task Promote(CampaignVolunteerOpenings openings, DateTimeOffset now, CancellationToken ct,
+        Dictionary<Guid, int>? counts = null)
     {
-        var counts = await repository.CountActiveAssignments(openings.CampaignId, openings.Groups.Select(group => group.Id).ToArray(), ct);
-        if (!openings.Groups.Any(group => counts.GetValueOrDefault(group.Id) < group.Target)) return;
-        var waiting = await repository.Waitlist(openings.CampaignId, ct);
-        foreach (var row in waiting) PlaceAutomatic(row, openings, counts, now);
-        if (waiting.Length > 0) await repository.Save(ct);
+        if (openings.LifecycleStatus is not null) return;
+        counts ??= await repository.CountActiveAssignments(openings.CampaignId, openings.Groups.Select(group => group.Id).ToArray(), ct);
+        const int batchSize = 200;
+        var inspected = 0;
+        // The campaign lock keeps the queue stable and changes are saved after reading all needed batches.
+        while (openings.Groups.Any(group => HasOpenSpot(group, openings, counts, now)))
+        {
+            var waiting = await repository.Waitlist(openings.CampaignId, inspected, batchSize, ct);
+            foreach (var row in waiting) PlaceAutomatic(row, openings, counts, now);
+            inspected += waiting.Length;
+            if (waiting.Length < batchSize) break;
+        }
+        if (inspected > 0) await repository.Save(ct);
     }
 
     private void PlaceAutomatic(VolunteerRegistration row, CampaignVolunteerOpenings openings, Dictionary<Guid, int> counts, DateTimeOffset now)

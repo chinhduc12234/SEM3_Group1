@@ -133,6 +133,12 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
         var ops = $"{root}/operations/{id}?tab=volunteers";
         var finance = $"{root}/budget/{id}?tab=donations";
         var checks = new List<ReadinessCheck>();
+        if (context.LifecycleStatus is not null)
+        {
+            checks.Add(new("LIFECYCLE", "BLOCK", context.LifecycleStatus == "CANCELLED"
+                ? "Chương trình đã hủy." : "Chương trình đang tạm hoãn.", "CAMPAIGN", campaign));
+            return Build(context, checks, "", "", false);
+        }
         if (context.SubmissionId is null)
         {
             checks.Add(new("PUBLICATION", "BLOCK", "Kế hoạch cuối chưa được duyệt và công bố.", "CAMPAIGN", campaign));
@@ -218,6 +224,8 @@ public sealed class LaunchReadinessService(IHttpClientFactory clients, ILogger<L
 
     private static void EnsureFresh(Evaluation result, ReadinessRequest request)
     {
+        if (result.Context.LifecycleStatus is not null)
+            throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         if (result.Context.SubmissionId is null) throw new ApiException(409, "Chương trình chưa có bản công bố để chốt.");
         if (!result.Available) throw new ApiException(503, "Dữ liệu bộ phận chưa sẵn sàng. Vui lòng thử lại.");
         if (request.Version != result.View.Version || request.ReadinessStamp != result.View.ReadinessStamp)

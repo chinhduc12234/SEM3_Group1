@@ -2,7 +2,8 @@ namespace CampaignService.Contracts;
 
 public sealed record CampaignVolunteerOpenings(Guid CampaignId, string CampaignTitle, DateOnly? StartDate,
     DateOnly? EndDate, string Location, CampaignVolunteerOpeningDay[] Days, CampaignVolunteerOpeningGroup[] Groups,
-    string? Timezone = null, bool RegistrationOpen = true, bool OperationalWritesClosed = false, bool Online = false, DateOnly? RegistrationOpensOn = null);
+    string? Timezone = null, bool RegistrationOpen = true, bool OperationalWritesClosed = false, bool Online = false,
+    DateOnly? RegistrationOpensOn = null, string? LifecycleStatus = null);
 
 public sealed record CampaignVolunteerOpeningDay(Guid Id, DateOnly? Date, string Title, string Location,
     CampaignVolunteerOpeningActivity[] Activities, string Objective = "", OperationsMapPin? MapPin = null,

@@ -70,7 +70,7 @@ public sealed record CampaignInKindTarget(Guid Id, string Name, string Category,
 public sealed record CampaignDonationContext(Guid CampaignId, Guid OrganizationId, string CampaignTitle,
     CampaignDonationTarget[] Targets, CampaignInKindTarget[] InKindTargets, Guid[] ManagerUserIds,
     DateOnly? OpensOn = null, DateOnly? ClosesOn = null, string? Timezone = null, InKindReceivingPoint? ReceivingPoint = null,
-    bool OperationalWritesClosed = false);
+    bool OperationalWritesClosed = false, string? LifecycleStatus = null, DateTimeOffset? ScheduleChangedAt = null);
 public sealed record InKindReceivingPoint(Guid Id, string Address, string ReceivingHours, string Contact,
     TimeOnly? OpensAt, TimeOnly? ClosesAt, int? AppointmentsPerHour, Guid[] ReceiverUserIds);
 public sealed record AccountDonationRecipient(string Email, string FullName);

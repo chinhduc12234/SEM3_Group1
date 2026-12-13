@@ -26,11 +26,15 @@ public sealed class FundraisingProgressService(DonationDb db)
                 Math.Max(0m, target.Amount - donated), donated >= target.Amount, false);
         }).ToArray();
         var now = DateTimeOffset.UtcNow;
+        var (opens, closesBefore, changedAt) = InKindIntakeService.ReceivingWindow(context);
         var pledges = await db.InKindPledges.AsNoTracking()
             .Where(x => x.CampaignId == context.CampaignId)
             .GroupBy(x => x.BudgetItemId)
             .Select(group => new { Id = group.Key, Received = group.Sum(x => x.ReceivedQuantity),
-                Reserved = group.Sum(x => x.Status == "APPROVED" && (x.ExpiresAt == null || x.ExpiresAt > now)
+                Reserved = group.Sum(x => x.Status == "APPROVED" && (x.ExpiresAt == null || x.ExpiresAt > now) &&
+                    (x.ScheduledAt == null || opens == null || x.ScheduledAt >= opens) &&
+                    (x.ScheduledAt == null || closesBefore == null || x.ScheduledAt < closesBefore) &&
+                    (x.ScheduledAt == null || changedAt == null || (x.ReviewedAt ?? x.CreatedAt) >= changedAt)
                     ? x.Quantity - x.ReceivedQuantity : 0) })
             .ToDictionaryAsync(x => x.Id, ct);
         var walkIns = await db.InKindReceiptLines.AsNoTracking()

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api/api";
+import type { ParticipationCampaignStatus } from "./participationTracking";
 
 export const registrationEndpoint = "/api/volunteers/me/registrations";
 export const participationPath = "/account/participation";
@@ -41,4 +42,39 @@ export function useActivityCampaigns(rows: readonly { campaignId: string }[]) {
     return () => controller.abort();
   }, [rows]);
   return campaigns;
+}
+
+
+type ParticipationCampaign = { id: string; title: string; status: ParticipationCampaignStatus };
+
+export function useParticipationCampaigns(rows: readonly { campaignId: string }[]) {
+  const ids = [...new Set(rows.map(row => row.campaignId))].sort();
+  const query = new URLSearchParams(ids.map(id => ["id", id])).toString();
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{
+    query: string; revision: number; campaigns: Record<string, ParticipationCampaign>; error: boolean;
+  }>();
+
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api<ParticipationCampaign[]>(`/api/campaigns/participation-summaries?${query}`, { signal })
+      .then(rows => {
+        if (signal.aborted) return;
+        setResult({ query, revision, campaigns: Object.fromEntries(rows.map(row => [row.id, row])), error: false });
+      })
+      .catch(() => {
+        if (!signal.aborted) setResult({ query, revision, campaigns: {}, error: true });
+      });
+    return () => controller.abort();
+  }, [query, revision]);
+
+  const current = result?.query === query && result.revision === revision ? result : undefined;
+  return {
+    campaigns: current?.campaigns ?? {},
+    error: current?.error ?? false,
+    loading: Boolean(query && !current),
+    reload: () => setRevision(value => value + 1),
+  };
 }

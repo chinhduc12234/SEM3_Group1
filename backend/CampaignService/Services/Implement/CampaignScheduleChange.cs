@@ -49,6 +49,8 @@ public sealed partial class CampaignApplication
         var (submission, snapshot) = PublicScheduleSnapshot(row);
         var view = ScheduleChangeDetails(row, snapshot, permission, actor);
         if (!view.CanDecide) throw new ApiException(409, "Chương trình đã bắt đầu hoặc người gửi đang dùng cùng tài khoản.");
+        if (request.Approve && !view.CanApprove)
+            throw new ApiException(409, "Đang tạm hoãn hoặc đã hủy. Chưa thể duyệt địa điểm mới.");
         Match(row, request.Version);
         if (view.Pending is not { } proposal || proposal.Id != request.ChangeId || proposal.SubmissionId != submission.Id)
             throw new ApiException(409, "Đề xuất đang chờ duyệt đã thay đổi.");
@@ -118,8 +120,9 @@ public sealed partial class CampaignApplication
             snapshot.Operations.Days.Where(day => day.Date.HasValue).SelectMany(day => day.Activities.Select(activity =>
                 new ScheduleChangeSlot(day.Id, activity.Id, day.Date!.Value, activity.Title, activity.Location))).ToArray();
         return new(Convert.ToBase64String(row.Version),
-            slots.Length > 0 && HasAssignment(row, actor, permission, "CAMPAIGN_MANAGER"),
-            slots.Length > 0 && permission.Roles.Contains("OWNER") && pending?.RequestedBy != actor, slots, pending);
+            slots.Length > 0 && !ParticipationOnHold(row) && HasAssignment(row, actor, permission, "CAMPAIGN_MANAGER"),
+            slots.Length > 0 && row.LifecycleStatus != "CANCELLED" && permission.Roles.Contains("OWNER") &&
+                pending is not null && pending.RequestedBy != actor, slots, pending, !ParticipationOnHold(row));
     }
 
     private static ScheduleChangeProposal? PendingScheduleChange(Campaign row)

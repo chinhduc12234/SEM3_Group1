@@ -2,6 +2,8 @@ import type { InboxItem } from "../types";
 
 export function inboxDestination(item: InboxItem) {
   const { url, kind } = item;
+  if (kind === "FILE_BLOCKED" && url === "/account/file-incidents") return url;
+  if (kind.startsWith("CAMPAIGN_LIFECYCLE_") && /^\/chien-dich\/[0-9a-f-]{36}$/.test(url)) return url;
   if (/^\/(?:admin\/)?organizations\/[0-9a-f-]+(?:\/manage)?$/.test(url)) return url;
   if (kind === "CAMPAIGN_ASSIGNED" && /^\/organizations\/[0-9a-f-]{36}\/manage\/campaigns\?campaign=[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "ACTIVITY_PHOTO_REPORT" && /^\/organizations\/[0-9a-f-]{36}\/manage\/campaigns\/[0-9a-f-]{36}\?tab=operations#activity-reports$/.test(url)) return url;

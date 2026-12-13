@@ -1,13 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using DonationService.Services;
+using DonationService.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Shared;
 
 namespace DonationService.Controllers;
 
 [ApiController, Route("internal/launch/campaigns/{campaignId:guid}")]
-public sealed class InternalDonationLaunchController(DonationLaunchReadiness readiness, IConfiguration config) : ControllerBase
+public sealed class InternalDonationLaunchController(DonationLaunchReadiness readiness, DonationDb db, IConfiguration config) : ControllerBase
 {
     [HttpGet("goods")]
     public Task<LaunchGoodsSnapshot> Snapshot(Guid campaignId, CancellationToken ct)
@@ -39,6 +41,16 @@ public sealed class InternalDonationLaunchController(DonationLaunchReadiness rea
         return readiness.CloseoutSnapshot(campaignId, ct);
     }
 
+    [HttpGet("lifecycle-recipients")]
+    public Task<Guid[]> LifecycleRecipients(Guid campaignId, CancellationToken ct)
+    {
+        RequireInternal();
+        return db.InKindPledges.Where(row => row.CampaignId == campaignId && row.Status != "CANCELLED" && row.Status != "REJECTED")
+            .Select(row => row.DonorUserId)
+            .Union(db.Donations.Where(row => row.CampaignId == campaignId && (row.Status == "CONFIRMED" || row.Status == "PENDING" ||
+                row.Status == "OTP_PENDING")).Select(row => row.DonorUserId)).ToArrayAsync(ct);
+    }
+
     [HttpPost("closeout/hold")]
     public Task<DonationCloseoutSnapshot> HoldCloseout(Guid campaignId, DonationCloseoutHoldRequest request, CancellationToken ct)
     {
@@ -52,6 +64,14 @@ public sealed class InternalDonationLaunchController(DonationLaunchReadiness rea
         RequireInternal();
         if (request.Token == Guid.Empty) throw new ApiException(400, "Mã giữ bản chốt không hợp lệ.");
         await readiness.Release(campaignId, request.Token, ct);
+        return NoContent();
+    }
+
+    [HttpPost("closeout/lifecycle-hold")]
+    public async Task<IActionResult> HoldLifecycle(Guid campaignId, DonationCloseoutHoldRequest request, CancellationToken ct)
+    {
+        RequireInternal();
+        await readiness.HoldLifecycle(campaignId, request.Token, ct);
         return NoContent();
     }
 

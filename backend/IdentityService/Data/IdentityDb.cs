@@ -17,6 +17,7 @@ public sealed class AccountAvatar
     public Account User { get; set; } = null!;
     public byte[] Content { get; set; } = [];
     public string ContentType { get; set; } = "";
+    public bool IsProtected { get; set; }
 }
 public sealed class RefreshSession
 {

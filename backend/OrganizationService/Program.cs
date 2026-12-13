@@ -24,6 +24,11 @@ builder.Services.AddScoped<OrganizationApplications>();
 builder.Services.AddScoped<OrganizationWorkspaceService>();
 builder.Services.AddScoped<OrganizationMembers>();
 builder.Services.AddScoped<PersonnelProfiles>();
+builder.Services.AddSingleton<UploadMalwareScanner>();
+builder.Services.AddSingleton<StoredFileScreening>();
+builder.Services.AddScoped<StoredFileScanRun>();
+builder.Services.AddScoped<OrganizationStoredFiles>();
+builder.Services.AddSingleton<OrganizationFiles>();
 builder.Services.AddScoped<OrganizationInvitations>();
 builder.Services.AddScoped<OrganizationLegalChanges>();
 builder.Services.AddScoped<OrganizationOversight>();
@@ -52,6 +57,12 @@ if (!args.Contains("--migrate"))
 builder.Services.AddDataProtection().SetApplicationName("GiveAid.Organization")
     .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Protection:KeyDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, ".keys")));
 var app = builder.Build();
+if (args.Contains("--scan-stored-files"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    Environment.ExitCode = await scope.ServiceProvider.GetRequiredService<OrganizationStoredFiles>().ScanExisting(app.Lifetime.ApplicationStopping);
+    return;
+}
 if (args.Contains("--migrate"))
 {
     await using var scope = app.Services.CreateAsyncScope();

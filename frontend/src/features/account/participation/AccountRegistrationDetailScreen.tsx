@@ -10,12 +10,16 @@ import { formatCampaignDate } from "@/features/campaigns/formatCampaignDate";
 import styles from "../Account.module.css";
 import view from "./VolunteerActivity.module.css";
 import { ActivityList, historyTime } from "../components/AccountActivity";
-import { participationPath, registrationEndpoint, statuses, statusTone, type Registration } from "./VolunteerActivityData";
+import { participationPath, registrationEndpoint, statuses, statusTone, useParticipationCampaigns, type Registration } from "./VolunteerActivityData";
+import { participationNextStep } from "./participationTracking";
 import VolunteerSchedule from "./VolunteerSchedule";
 import type { VolunteerScheduleOpenings } from "./volunteerScheduleData";
 
 const stages = ["Gửi hồ sơ", "Xếp nhóm"];
 const openStatuses = ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED", "APPROVED"];
+const offerLabels: Record<string, string> = {
+  CONFIRMED: "Đã xác nhận ca", OFFERED: "Đang cập nhật ca", EXPIRED: "Ca đã hết hạn", RELEASED: "Đã rời ca",
+};
 
 function Details({ fields }: { fields: readonly (readonly [string, string | null, boolean?])[] }) {
   const present = fields.filter(([, value]) => value?.trim());
@@ -38,6 +42,10 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
   const endpoint = `${registrationEndpoint}/${encodeURIComponent(registrationId)}`;
   const campaignId = registration?.campaignId;
   const profile = registration?.profile;
+  const campaignData = useParticipationCampaigns(registration ? [registration] : []);
+  const campaign = campaignId ? campaignData.campaigns[campaignId] : undefined;
+  const campaignStatus = campaign?.status ?? openings?.lifecycleStatus ?? undefined;
+  const step = registration ? participationNextStep(registration, campaignStatus) : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +62,6 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
     return () => controller.abort();
   }, [endpoint, revision]);
 
-  const [campaignTitle, setCampaignTitle] = useState("");
   useEffect(() => {
     if (!campaignId) return;
     const controller = new AbortController();
@@ -67,17 +74,15 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
         }
       })
       .catch(() => {
-        if (signal.aborted) return;
-        setScheduleError(true);
-        void api<{ title: string }>(`/api/campaigns/${encodeURIComponent(campaignId)}`, { signal })
-          .then(({ title }) => { if (!signal.aborted) setCampaignTitle(title); })
-          .catch(() => undefined);
+        if (!signal.aborted) setScheduleError(true);
       });
     return () => controller.abort();
   }, [campaignId, scheduleRevision]);
 
   const activeOffers = registration?.offers.filter((offer) => offer.status === "OFFERED" || offer.status === "CONFIRMED") ?? [];
   const assigned = registration?.status === "APPROVED" && activeOffers.length > 0;
+  const historicalSchedule = campaignStatus && campaignStatus !== "ACTIVE";
+  const campaignTitle = campaign?.title || openings?.campaignTitle;
   const note = registration?.note === "Hồ sơ được duyệt tự động. Bạn có thể xác nhận ca bên dưới."
     ? "Hồ sơ được duyệt tự động và đã được xếp vào nhóm." : registration?.note;
   const optionalFields = profile ? [
@@ -92,7 +97,7 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
     <header className={`${styles.accountPageHeading} ${styles.activityHero} ${view.detailHeader}`}>
       <h1>Chi tiết hồ sơ tình nguyện</h1>
       {registration && <div className={view.headerMeta}>
-        <strong data-public-translation={openings?.campaignTitle || campaignTitle ? "" : undefined}>{openings?.campaignTitle || campaignTitle || "Chiến dịch tình nguyện"}</strong>
+        <strong data-public-translation={campaignTitle ? "" : undefined}>{campaignTitle || "Chiến dịch tình nguyện"}</strong>
         <StatusPill tone={statusTone(registration.status)}>{statuses[registration.status] ?? registration.status}</StatusPill>
         <span>Gửi lúc {historyTime(registration.submittedAt)}</span>
         <Link href={`/chien-dich/${registration.campaignId}`}>Mở trang chiến dịch</Link>
@@ -109,8 +114,24 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
     {!registration && !unavailable && !loadError && <p role="status">Đang tải chi tiết hồ sơ…</p>}
 
     {registration && <>
-      <VolunteerSchedule status={registration.status} offers={registration.offers} openings={openings} error={scheduleError}
-        onRetry={() => { setScheduleError(false); setScheduleRevision((value) => value + 1); }} />
+      <ActivityList title="Việc cần làm tiếp theo">
+        {campaignData.loading && !campaignStatus ? <p role="status">Đang kiểm tra trạng thái chiến dịch…</p> : step && <>
+          <p><StatusPill tone={step.tone}>{step.label}</StatusPill></p>
+          <p>{step.description}</p>
+          {step.key === "CONFIRMED" && <p><a href="#my-schedule">Xem lịch nhóm</a></p>}
+          {historicalSchedule && <p><Link href={`/chien-dich/${registration.campaignId}${step.key === "CLOSED" ? "#ket-qua" : ""}`}>
+            {step.key === "CLOSED" ? "Xem kết quả chiến dịch" : "Xem cập nhật chiến dịch"}
+          </Link></p>}
+          {(campaignData.error || step.key === "OFFERED" || step.key === "CAMPAIGN_UNAVAILABLE") &&
+            <p><button type="button" onClick={() => {
+              campaignData.reload();
+              setRevision(value => value + 1);
+              setScheduleRevision(value => value + 1);
+            }}>Tải lại thông tin</button></p>}
+        </>}
+      </ActivityList>
+      {campaignStatus === "ACTIVE" && <VolunteerSchedule status={registration.status} offers={registration.offers} openings={openings} error={scheduleError}
+        onRetry={() => { setScheduleError(false); setScheduleRevision((value) => value + 1); }} />}
       {openStatuses.includes(registration.status) && <ActivityList title="Tiến độ hồ sơ">
         <ProcessSteps labels={stages} current={1} finished={assigned} />
         {note && <p>{note}</p>}
@@ -129,18 +150,21 @@ function RegistrationDetail({ registrationId }: { registrationId: string }) {
       )}
       {optionalFields.some(([, value]) => value?.trim()) &&
         <ActivityList title="Thông tin bổ sung"><Details fields={optionalFields} /></ActivityList>}
-      <ActivityList title="Lịch hoạt động của nhóm">
+      <ActivityList title={historicalSchedule ? "Lịch nhóm đã ghi nhận" : "Thông tin xếp nhóm"}
+        id={historicalSchedule ? "my-schedule" : undefined}>
+        {historicalSchedule && <p>Lịch nhóm được lưu để tra cứu.</p>}
         {!registration.offers.length && <p>Hồ sơ chưa được xếp vào nhóm.</p>}
         {registration.offers.map((offer) => {
           const group = openings?.groups.find((item) => item.id === offer.groupId);
           const schedule = (openings?.days ?? []).filter((day) => group?.activityIds
             ? day.activities.some((activity) => group.activityIds?.includes(activity.id))
             : day.id === group?.dayId);
-          const active = offer.status === "OFFERED" || offer.status === "CONFIRMED";
           return <div key={offer.id}><strong>{group?.name || "Ca tình nguyện"}</strong>
             {group?.teamName && <span>{group.teamName}</span>}
             {group?.teamLeaderName && <span>Phụ trách: <span translate="no">{group.teamLeaderName}</span></span>}
-            <StatusPill tone={active ? "positive" : "neutral"}>{active ? "Đã xếp vào nhóm" : "Ca đã kết thúc"}</StatusPill>
+            <StatusPill tone={offer.status === "CONFIRMED" && !historicalSchedule ? "positive" : "neutral"}>
+              {offerLabels[offer.status] ?? offer.status}
+            </StatusPill>
             {schedule.length > 0 && <ul>
               {schedule.map((day) => {
                 const activities = day.activities.filter((activity) => group?.activityIds

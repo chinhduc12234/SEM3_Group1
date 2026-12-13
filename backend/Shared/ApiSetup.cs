@@ -21,6 +21,7 @@ public static class ApiSetup
         services.AddControllers();
         services.AddProblemDetails();
         services.AddSingleton<SessionStore>();
+        services.AddSingleton<FileIncidents>();
         services.AddExceptionHandler<ApiExceptionHandler>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {

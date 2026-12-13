@@ -25,7 +25,7 @@ fixture.BASE = fixture.CAMPAIGN_BASE = os.environ.get('GIVEAID_TEST_BASE', fixtu
 request = fixture.request
 
 VN = dt.timezone(dt.timedelta(hours=7))
-PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=')
 
 
 def identifier():
@@ -46,7 +46,7 @@ def new_walk_in(point, item):
 
 def create_program(org, manager, owner, ops, finance, receiver, today, first_day, *, minimum_roster=1,
                    minimum_funds=500000, funded=True, event_second_lead=None, additional_team_leads=(),
-                   browser_handoff=False, published_address=None, event_format='IN_PERSON', recruitment_opens_on=None):
+                   browser_handoff=False, published_address=None, event_format='IN_PERSON', recruitment_opens_on=None, fundraising_qr=False):
     path = '/api/campaigns'
     mt, ot, opt, ft = (person['token'] for person in (manager, owner, ops, finance))
     is_event = event_second_lead is not None
@@ -68,6 +68,7 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
     }, 201)
     url = path + '/' + draft['id']
     request('GET', url, expected=404, label='Draft is hidden from public view')
+    assert request('GET', f"/api/campaigns/participation-summaries?id={draft['id']}") == []
     draft = fixture.upload(url + '/media', mt, draft['version'], 'COVER', 'cover.png', PNG)
     submitted = request('POST', url + '/submit', mt, version(draft))
     request('POST', url + '/review', mt, {**version(submitted), 'decision': 'APPROVE'}, 403,
@@ -139,6 +140,11 @@ def create_program(org, manager, owner, ops, finance, receiver, today, first_day
                                 'budgetItemIds': [item_id], 'receiverUserIds': [receiver['id']],
                                 'opensAt': '00:00:00', 'closesAt': '23:59:00', 'appointmentsPerHour': 1}},
     }
+    if fundraising_qr:
+        operations = fixture.upload(url + '/media', ft, operations['version'], 'FUNDRAISING_QR', 'qr.png', PNG)
+        qr = next(media['id'] for media in operations['media'] if media['kind'] == 'FUNDRAISING_QR')
+        budget['receiving']['bank'] = dict(bankName='Fixture Bank', accountHolder='Fixture Organization',
+                                          accountNumber='0001234567', qrMediaId=qr, transferNote='Fixture only')
     budget = request('PUT', url + '/budget', ft, {**version(operations), 'plan': budget, 'confirm': True})
     if browser_handoff:
         return draft["id"], group_id, item_id
@@ -667,6 +673,8 @@ def main():
             check_my_task('LOCKED')
             print('PASS Closed program preserves the personal task without actionable controls')
             public = request('GET', f'/api/campaigns/{campaign}')['publicOutcome']
+            participation = request('GET', f'/api/campaigns/participation-summaries?id={campaign}')
+            assert len(participation) == 1 and participation[0]['status'] == 'CLOSED'
             assert public['summary'] == public_note
             assert public['completedActivities'] == 2 - cancelled_count
             assert public['cancelledActivities'] == cancelled_count

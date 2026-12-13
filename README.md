@@ -54,6 +54,37 @@ Lần chạy đầu sinh ADMIN_EMAIL và ADMIN_PASSWORD trong .env; tài khoản
 
 Identity, Organization, Campaign và Notification có migration riêng. Compose cấp login SQL riêng cho mỗi API, chỉ có quyền dữ liệu trong database của service; container migration dùng tài khoản bootstrap để tạo schema. Hồ sơ pháp lý và số định danh được mã hóa bằng Data Protection, keyring nằm trong volume organization-keys. Token push dùng volume notification-keys riêng. Sao lưu cả database và keyring; mất keyring sẽ không đọc lại được dữ liệu đã mã hóa.
 
+Ảnh đại diện và tệp chiến dịch dùng hai keyring riêng `identity-keys` và `campaign-keys`. Khi nâng cấp một hệ thống đang có dữ liệu, sao lưu database, thư mục uploads và keyring. Thực hiện lần lượt các lệnh sau từ bản mới trong thời gian bảo trì. Chỉ tiếp tục sau khi lệnh trước thành công.
+
+```powershell
+docker compose build identity identity-migrate campaign campaign-migrate
+docker compose stop identity campaign
+docker compose run --rm --no-deps identity-migrate
+docker compose run --rm --no-deps campaign-migrate
+docker compose run --rm --no-deps campaign --protect-media
+docker compose up -d identity campaign
+```
+
+Migration của Identity mã hóa ảnh đại diện cũ. Với nhiều replica, dừng tất cả bản Identity và Campaign cũ trước khi chuyển. Lệnh `--protect-media` dùng cùng thư mục uploads và keyring với CampaignService. Có thể chạy lại nếu bị gián đoạn. Nếu gặp tệp nguồn bị thiếu, khôi phục tệp đó từ bản sao lưu rồi chạy lại. Nếu còn tệp `.bin` sau khi chuyển, đối chiếu với `Media.StoragePath` trước khi dọn tệp dư. Sao lưu bộ khóa mới sau khi chuyển dữ liệu và giữ các bản sao lưu cũ ở nơi được bảo vệ. Khi quay về bản ứng dụng cũ, cần dùng bản sao lưu tương ứng trước khi chuyển. Khi triển khai thực tế, giới hạn quyền truy cập từng keyring và bảo vệ bản sao khóa bằng cơ chế quản lý bí mật của môi trường triển khai.
+
+CampaignService dùng ImageMagick để giữ hướng ảnh và loại metadata như GPS/EXIF hoặc thông tin vị trí nhúng trong PNG khi công bố ảnh bìa, thư viện và QR. Ảnh tải lên mới được xử lý một lần trước khi lưu. Ảnh đã lưu từ phiên bản trước được xử lý khi trả qua route công khai. Bộ xử lý nhận tối đa 6.000 pixel mỗi cạnh và 16 megapixel. PNG động được hiển thị dưới dạng ảnh tĩnh. Tọa độ hoặc địa chỉ nằm trong chính nội dung nhìn thấy của ảnh vẫn giữ nguyên.
+
+ClamAV quét tệp mới của Campaign, Identity và Organization qua mạng Docker riêng, gồm cả ảnh nhân sự gửi dưới dạng base64. FreshClam cập nhật bộ nhận diện trong volume `clamav-signatures`. Tệp có tín hiệu nguy hiểm hoặc bị ClamAV đánh dấu vượt giới hạn kiểm tra trả HTTP 422 lúc tải lên. Nếu scanner chưa sẵn sàng hoặc quá thời gian, lượt tải lên trả HTTP 503 để người dùng thử lại. Khi chạy API ngoài Compose, cấu hình `FileScanning__Host` và `FileScanning__Port` trỏ tới clamd trong mạng tin cậy.
+
+Sau khi triển khai bản mới và ClamAV báo khỏe, chạy quét toàn bộ tệp đã lưu bằng các lệnh sau:
+
+```powershell
+docker compose run --rm --no-deps campaign --scan-stored-files
+docker compose run --rm --no-deps identity --scan-stored-files
+docker compose run --rm --no-deps organization --scan-stored-files
+```
+
+Mỗi lệnh báo số tệp sạch, bị chặn và không đọc được. Lệnh trả mã lỗi nếu còn tệp không đọc được hoặc scanner hay Redis mất kết nối. Có thể chạy lại. Danh sách chặn lưu theo SHA-256 trong Redis có bật AOF và dùng volume `redis-data`. Giữ volume này khi khởi động lại hay triển khai lại. Kết quả sạch được dùng lại tối đa 24 giờ. Sau khi kiểm quyền, API tự quét tệp chưa có kết quả, trả HTTP 403 với tệp bị chặn và HTTP 503 nếu chưa thể xác minh. Ảnh nhân sự bị chặn hoặc chưa thể xác minh được ẩn để danh sách vẫn mở được. Dữ liệu tệp bị chặn được giữ nguyên.
+
+Quản trị viên xem các bản ghi ở `/admin/file-incidents`. Khi xác định được người nhận từ hồ sơ gốc, hệ thống gửi thông báo trong ứng dụng, dẫn đến `/account/file-incidents`. Ảnh đại diện có thể thay trực tiếp từ trang này. Các loại khác tuân theo quyền và trạng thái hồ sơ gốc. Chạy lại đợt quét để ghi nhận vào màn hình quản trị các lượt chặn từ trước khi có trung tâm.
+
+Owner quản lý tạm hoãn, mở lại hoặc hủy ở mục chuẩn bị triển khai của chiến dịch đã công bố và chưa bắt đầu. Hệ thống giữ trang công khai và lịch sử, dừng thao tác tham gia mới và gửi thông báo trong ứng dụng cho người đăng ký, người ủng hộ và nhân sự có liên quan. Ngày mới ở thông báo hoãn là ngày dự kiến. Owner có thể mở lại lịch gốc nếu còn hiệu lực, hoặc áp dụng lịch mới nếu chương trình chưa có đăng ký hay ủng hộ cần xử lý. Người ủng hộ vẫn có thể hủy lịch giao còn mở. Hủy chiến dịch là thao tác cuối, giữ nguyên chứng từ và khoản đã nhận để đối soát.
+
 ## Cấu trúc và quyền sở hữu dữ liệu
 
 ```text

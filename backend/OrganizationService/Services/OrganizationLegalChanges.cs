@@ -8,10 +8,11 @@ using Shared;
 
 namespace OrganizationService.Services;
 
-public sealed class OrganizationLegalChanges(OrganizationDb db, WorkspaceAccess access, IDataProtectionProvider protection)
+public sealed class OrganizationLegalChanges(OrganizationDb db, WorkspaceAccess access, IDataProtectionProvider protection,
+    OrganizationFiles files, OrganizationStoredFiles storedFiles)
 {
-    private readonly IDataProtector requests = protection.CreateProtector("GiveAid.Organization.LegalChange.v1");
-    private readonly IDataProtector documents = protection.CreateProtector("GiveAid.Organization.PrivateDocuments.v1");
+    private readonly IDataProtector requests = protection.CreateProtector(OrganizationStoredFiles.LegalChangePurpose);
+    private readonly IDataProtector documents = protection.CreateProtector(OrganizationStoredFiles.DocumentPurpose);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<object> List(OrganizationActor actor, Guid id, int page)
@@ -57,7 +58,7 @@ public sealed class OrganizationLegalChanges(OrganizationDb db, WorkspaceAccess 
         var change = new OrganizationLegalChange { OrganizationId = id, RequestedBy = actor.UserId, Reason = reason.Trim(), ProtectedRequest = requests.Protect(JsonSerializer.Serialize(request, Json)) };
         foreach (var (kind, file) in new[] { ("REGISTRATION", registration), ("REPRESENTATIVE_ID", representativeId), ("AUTHORIZATION", authorization) })
         {
-            var upload = await OrganizationFiles.Read(file, false, 5 * 1024 * 1024, cancellationToken);
+            var upload = await files.Read(file, false, 5 * 1024 * 1024, cancellationToken);
             change.Documents.Add(new LegalChangeDocument { Kind = kind, FileName = kind.ToLowerInvariant() + upload.Extension,
                 ContentType = upload.ContentType, ProtectedContent = documents.Protect(upload.Bytes) });
         }
@@ -67,12 +68,13 @@ public sealed class OrganizationLegalChanges(OrganizationDb db, WorkspaceAccess 
         return (change.Id, new { change.Id, change.State });
     }
 
-    public async Task<(byte[] Content, string ContentType, string FileName)> Download(OrganizationActor actor, Guid id, Guid changeId, Guid documentId)
+    public async Task<(byte[] Content, string ContentType, string FileName)> Download(OrganizationActor actor, Guid id, Guid changeId, Guid documentId, CancellationToken ct)
     {
         await access.Require(id, actor, true, "OWNER");
         var change = await Find(id, changeId);
         var document = change.Documents.SingleOrDefault(x => x.Id == documentId) ?? throw new ApiException(404, "Không tìm thấy giấy tờ.");
-        return (documents.Unprotect(document.ProtectedContent), document.ContentType, document.FileName);
+        var source = OrganizationStoredFiles.LegalChangeSource(id, document.Id, change.RequestedBy);
+        return (await storedFiles.Document(document.ProtectedContent, source, ct), document.ContentType, document.FileName);
     }
 
     public async Task<object> Review(OrganizationActor actor, Guid id, Guid changeId, LegalChangeReviewRequest request, CancellationToken cancellationToken)
@@ -101,10 +103,12 @@ public sealed class OrganizationLegalChanges(OrganizationDb db, WorkspaceAccess 
             // Preserve the previous encrypted dossier above; keep the proposed documents on this amendment.
             foreach (var source in change.Documents)
             {
+                var size = await storedFiles.VerifyForApproval(source.ProtectedContent,
+                    OrganizationStoredFiles.LegalChangeSource(id, source.Id, change.RequestedBy), cancellationToken);
                 var document = current.SingleOrDefault(x => x.Kind == source.Kind);
                 if (document is null) { document = new OrganizationDocument { OrganizationId = id, Kind = source.Kind }; db.Documents.Add(document); }
                 document.ProtectedContent = source.ProtectedContent; document.ContentType = source.ContentType;
-                document.FileName = source.FileName; document.Size = documents.Unprotect(source.ProtectedContent).Length; document.UploadedAt = DateTimeOffset.UtcNow;
+                document.FileName = source.FileName; document.Size = size; document.UploadedAt = DateTimeOffset.UtcNow;
             }
         }
         change.State = request.Decision == "APPROVE" ? "APPROVED" : "REJECTED";

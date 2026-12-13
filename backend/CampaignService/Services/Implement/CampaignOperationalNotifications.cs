@@ -18,7 +18,7 @@ public sealed partial class CampaignApplication
     public async Task QueueOperationalReminder(Guid id, CancellationToken ct)
     {
         var campaign = await repository.Query.Include(row => row.Assignments).Include(row => row.Reviews).AsSplitQuery()
-            .SingleOrDefaultAsync(row => row.Id == id && row.Status == "PUBLISHED", ct);
+            .SingleOrDefaultAsync(row => row.Id == id && row.Status == "PUBLISHED" && row.LifecycleStatus == null, ct);
         if (campaign is null || !IsModernPublication(campaign) || OperationalWritesClosed(campaign)) return;
 
         var now = DateTimeOffset.UtcNow;

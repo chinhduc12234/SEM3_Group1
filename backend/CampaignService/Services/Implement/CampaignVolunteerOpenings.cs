@@ -64,7 +64,7 @@ public sealed partial class CampaignApplication
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timezone).DateTime);
         var scheduled = !campaign.StartedAt.HasValue && plan.RecruitmentOpensOn > today ? plan.RecruitmentOpensOn : null;
         return new CampaignVolunteerOpenings(campaign.Id, campaign.Title, campaign.StartDate, campaign.EndDate,
-            campaign.Location, days, groups, concept?.Timezone, !campaign.StartedAt.HasValue && scheduled is null,
-            OperationalWritesClosed(campaign), online, scheduled);
+            campaign.Location, days, groups, concept?.Timezone, !ParticipationOnHold(campaign) && !campaign.StartedAt.HasValue && scheduled is null,
+            OperationalWritesClosed(campaign), online, ParticipationOnHold(campaign) ? null : scheduled, campaign.LifecycleStatus);
     }
 }

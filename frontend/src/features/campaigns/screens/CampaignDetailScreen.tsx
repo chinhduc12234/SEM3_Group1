@@ -96,7 +96,8 @@ export default function CampaignDetailScreen() {
                   <div className={campaignStyles.detailMeta}>
                     <span>✳ &nbsp; GIVE-AID</span>
                     <span data-public-translation="">{campaign.location}</span>
-                    <span>{campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
+                    <span>{campaign.lifecycle?.status === "POSTPONED" ? "Tạm hoãn" : campaign.lifecycle?.status === "CANCELLED"
+                      ? "Đã hủy" : campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
                   </div>
                   <Link href={`/organizations/public/${campaign.organizationId}`}>Xem tổ chức thực hiện</Link>
                   <SaveCampaignButton campaignId={campaign.id} />
@@ -118,7 +119,24 @@ export default function CampaignDetailScreen() {
                 <article className={campaignStyles.story} data-cp-story="">
                   {campaign.status === "PUBLISHED" && <>
                     <CampaignPublicProgress key={`progress-${campaign.id}`} campaign={campaign} revision={progressRevision} />
-                    {!campaign.publicOutcome && <div id="tham-gia"><CampaignParticipationOptions key={campaign.id} campaign={campaign}
+                    {(campaign.lifecycle?.status === "POSTPONED" || campaign.lifecycle?.status === "CANCELLED") &&
+                      <section id="tham-gia" className={campaignStyles.detailSection}>
+                        <h2>{campaign.lifecycle.status === "POSTPONED" ? "Chiến dịch đang tạm hoãn" : "Chiến dịch đã hủy"}</h2>
+                        <p>{campaign.lifecycle.reason}</p>
+                        {campaign.lifecycle.status === "POSTPONED" && campaign.lifecycle.proposedStartDate &&
+                          <p>Ngày dự kiến {date(campaign.lifecycle.proposedStartDate)}</p>}
+                        <p>{campaign.lifecycle.status === "POSTPONED" ? "Các đăng ký và lịch giao hiện vật đang tạm dừng."
+                          : "Lịch giao hiện vật còn mở đã dừng. Bạn vẫn có thể xem lịch sử ủng hộ trong tài khoản."}</p>
+                      </section>}
+                    {!campaign.publicOutcome && campaign.lifecycle?.status === "ACTIVE" && campaign.lifecycle.scheduleMoved &&
+                      <section className={campaignStyles.detailSection}>
+                        <h2>Chiến dịch đã mở lại với lịch mới</h2>
+                        <p>{campaign.lifecycle.reason}</p>
+                        <p>Kiểm tra lịch nhóm trong <Link href={`/account/participation?campaignId=${campaign.id}`}>Hồ sơ tham gia</Link> hoặc
+                          giờ giao mới trong <Link href="/account/payments">Ủng hộ của tôi</Link>.</p>
+                      </section>}
+                    {!campaign.publicOutcome && (!campaign.lifecycle || campaign.lifecycle.status === "ACTIVE") &&
+                      <div id="tham-gia"><CampaignParticipationOptions key={campaign.id} campaign={campaign}
                       onProgressChanged={() => setProgressRevision((value) => value + 1)} /></div>}
                   </>}
                   {campaign.publicOutcome && <section className={`${campaignStyles.detailSection} ${campaignStyles.outcome}`} id="ket-qua" aria-labelledby="outcome-title">
@@ -189,7 +207,7 @@ export default function CampaignDetailScreen() {
                         </figure>)}
                       </div>
                     </section>}
-                  </> : <CampaignSupport
+                  </> : (!campaign.lifecycle || campaign.lifecycle.status === "ACTIVE") && <CampaignSupport
                     campaign={campaign}
                     details={details}
                     onDownloadError={setError}

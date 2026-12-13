@@ -58,7 +58,7 @@ public sealed class OrganizationsController(OrganizationApplications organizatio
     [HttpGet("{id:guid}/documents/{documentId:guid}")]
     public async Task<IActionResult> Download(Guid id, Guid documentId)
     {
-        var result = await organizationApplications.Download(CurrentActor, id, documentId);
+        var result = await organizationApplications.Download(CurrentActor, id, documentId, HttpContext.RequestAborted);
         return File(result.Content, result.ContentType, result.FileName);
     }
 

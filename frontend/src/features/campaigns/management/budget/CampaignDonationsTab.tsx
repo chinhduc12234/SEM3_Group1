@@ -13,7 +13,7 @@ type Donation = { id: string; donorName: string; donorEmail: string; targetName:
 type Pledge = { id: string; budgetItemId: string; donorName: string; donorEmail: string; targetName: string; quantity: number; receivedQuantity: number; unit: string; note: string | null; status: string; createdAt: string; reviewedAt: string | null; completedAt: string | null; scheduledAt?: string | null };
 type ManagerView = { summary: { targetAmount: number; donatedAmount: number; remainingAmount: number; confirmedDonationCount: number; targets: Target[]; inKindTargets: InKindTarget[]; isClosed: boolean }; pendingCount: number; donations: Donation[]; page: number; totalCount: number };
 const donationStatuses: Record<string, string> = { CONFIRMED: "Đã xác nhận OTP", OTP_PENDING: "Chờ OTP", PENDING: "Chờ thanh toán", EXPIRED: "Hết hạn" };
-const pledgeStatuses: Record<string, string> = { PENDING: "Chờ duyệt", APPROVED: "Chờ giao", RECEIVED: "Đã nhận đủ", REJECTED: "Từ chối", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn" };
+const pledgeStatuses: Record<string, string> = { RESCHEDULE_REQUIRED: "Cần chọn lịch mới", PENDING: "Chờ duyệt", APPROVED: "Chờ giao", RECEIVED: "Đã nhận đủ", REJECTED: "Từ chối", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn" };
 type InKindView = { targets: InKindTarget[]; pledges: Pledge[]; page: number; pageSize: number; totalCount: number };
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 const time = (value: string) => new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));

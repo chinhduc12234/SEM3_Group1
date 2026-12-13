@@ -11,4 +11,4 @@ public sealed record ScheduleChangeSlot(Guid DayId, Guid ActivityId, DateOnly Da
 public sealed record ScheduleChangeProposal(Guid Id, Guid SubmissionId, Guid RequestedBy, DateTimeOffset RequestedAt,
     ScheduleChangeSlot Before, string NewLocation, string Reason);
 public sealed record ScheduleChangeView(string Version, bool CanRequest, bool CanDecide,
-    ScheduleChangeSlot[] Slots, ScheduleChangeProposal? Pending);
+    ScheduleChangeSlot[] Slots, ScheduleChangeProposal? Pending, bool CanApprove = true);

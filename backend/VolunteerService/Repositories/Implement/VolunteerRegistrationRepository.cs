@@ -78,8 +78,11 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
         }
     }
 
-    public Task<VolunteerRegistration[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct) => db.Registrations.AsNoTracking()
+    public Task<VolunteerRegistration[]> Mine(Guid userId, int page, Guid? campaignId, string? stage, CancellationToken ct) => db.Registrations.AsNoTracking()
         .Where(row => row.UserId == userId && row.Status != "WITHDRAWN" && (campaignId == null || row.CampaignId == campaignId))
+        .Where(row => stage == null || (stage == "WAITING"
+            ? row.Status == "SUBMITTED" || row.Status == "UNDER_REVIEW" || row.Status == "WAITLISTED"
+            : row.Status == stage))
         .OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
         .Skip((page - 1) * 20).Take(20).Include(row => row.GroupAssignments).ToArrayAsync(ct);
 
@@ -126,11 +129,11 @@ public sealed class VolunteerRegistrationRepository(VolunteerDb db) : IVolunteer
         .GroupBy(row => row.CampaignId).OrderBy(group => group.Min(row => row.UpdatedAt))
         .Select(group => group.Key).Take(32).ToArrayAsync(ct);
 
-    public Task<VolunteerRegistration[]> Waitlist(Guid campaignId, CancellationToken ct) =>
+    public Task<VolunteerRegistration[]> Waitlist(Guid campaignId, int offset, int limit, CancellationToken ct) =>
         db.Registrations.Where(row => row.CampaignId == campaignId && row.AvailableDatesJson != null &&
             (row.Status == "WAITLISTED" || row.Status == "UNDER_REVIEW" &&
                 row.ReviewNote == "Thiếu ngày sinh để tự xét duyệt."))
-            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).Take(200)
+            .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).Skip(offset).Take(limit)
             .Include(row => row.GroupAssignments).Include(row => row.GroupPreferences).AsSplitQuery().ToArrayAsync(ct);
 
     public Task<int> CountPending(Guid campaignId, CancellationToken ct) =>

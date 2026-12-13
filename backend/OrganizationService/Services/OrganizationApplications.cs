@@ -10,9 +10,10 @@ using Shared;
 
 namespace OrganizationService.Services;
 
-public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionProvider protection, OrganizationEmailQueue emails, OrganizationNotificationQueue notifications)
+public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionProvider protection, OrganizationEmailQueue emails,
+    OrganizationNotificationQueue notifications, OrganizationFiles files, OrganizationStoredFiles storedFiles)
 {
-    private readonly IDataProtector protector = protection.CreateProtector("GiveAid.Organization.PrivateDocuments.v1");
+    private readonly IDataProtector protector = protection.CreateProtector(OrganizationStoredFiles.DocumentPurpose);
 
     public async Task<object> Mine(OrganizationActor actor) => await db.Organizations.AsNoTracking().Where(x => x.ApplicantUserId == actor.UserId)
         .OrderByDescending(x => x.CreatedAt).Select(x => new { x.Id, x.Profile.LegalName, x.Status, x.CreatedAt, x.UpdatedAt }).ToListAsync();
@@ -91,20 +92,7 @@ public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionP
         EnsureEditable(organization, actor.UserId);
         MatchVersion(organization, version);
         if (!RequiredDocuments.Contains(kind)) throw new ApiException(400, "Loại giấy tờ không hợp lệ.");
-        if (file.Length is <= 0 or > 5 * 1024 * 1024) throw new ApiException(400, "Mỗi tệp phải có dung lượng từ 1 byte đến 5 MB.");
-        using var stream = new MemoryStream();
-        using var content = file.OpenReadStream();
-        await content.CopyToAsync(stream, cancellationToken);
-        var bytes = stream.ToArray();
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        // Check magic bytes and extension, not the untrusted browser MIME header.
-        var type = extension switch
-        {
-            ".pdf" when bytes.AsSpan().StartsWith("%PDF-"u8) => "application/pdf",
-            ".jpg" or ".jpeg" when bytes.AsSpan().StartsWith(new byte[] { 0xff, 0xd8, 0xff }) => "image/jpeg",
-            ".png" when bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) => "image/png",
-            _ => throw new ApiException(400, "Chỉ chấp nhận PDF, JPG hoặc PNG có định dạng hợp lệ.")
-        };
+        var (bytes, type, extension) = await files.Read(file, false, 5 * 1024 * 1024, cancellationToken);
         var document = organization.Documents.SingleOrDefault(x => x.Kind == kind);
         if (document is null) { document = new OrganizationDocument { Kind = kind, OrganizationId = id }; organization.Documents.Add(document); db.Documents.Add(document); }
         // SQL stores encrypted bytes. No private document is served as a static/public file.
@@ -113,15 +101,18 @@ public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionP
         document.ContentType = type; document.Size = bytes.Length; document.UploadedAt = DateTimeOffset.UtcNow;
         Audit(organization, actor.UserId, "DOCUMENT_UPDATED", kind);
         await Save(cancellationToken);
+        await storedFiles.Resolve(OrganizationStoredFiles.ApplicationSource(id, document.Id));
         return View(organization);
     }
 
-    public async Task<(byte[] Content, string ContentType, string FileName)> Download(OrganizationActor actor, Guid id, Guid documentId)
+    public async Task<(byte[] Content, string ContentType, string FileName)> Download(OrganizationActor actor, Guid id, Guid documentId, CancellationToken ct)
     {
         var organization = await Find(id, actor);
         var document = await db.Documents.SingleOrDefaultAsync(x => x.OrganizationId == id && x.Id == documentId)
             ?? throw new ApiException(404, "Không tìm thấy tệp.");
-        return (protector.Unprotect(document.ProtectedContent), document.ContentType, document.FileName);
+        var source = OrganizationStoredFiles.ApplicationSource(id, document.Id,
+            organization.Status == "ACTIVE" ? null : organization.ApplicantUserId);
+        return (await storedFiles.Document(document.ProtectedContent, source, ct), document.ContentType, document.FileName);
     }
 
     public async Task<object> Submit(OrganizationActor actor, Guid id, VersionRequest request, CancellationToken cancellationToken)
@@ -140,13 +131,17 @@ public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionP
     {
         var organization = await Find(id, actor);
         MatchVersion(organization, request.Version);
-        organization.Status = ReviewStatus(organization, actor.UserId, request.Decision, request.Reason);
+        var status = ReviewStatus(organization, actor.UserId, request.Decision, request.Reason);
         if (request.Decision == "APPROVE")
         {
+            foreach (var document in organization.Documents)
+                await storedFiles.VerifyForApproval(document.ProtectedContent,
+                    OrganizationStoredFiles.ApplicationSource(id, document.Id, organization.ApplicantUserId), cancellationToken);
             db.Members.Add(new OrganizationMember { OrganizationId = id, UserId = organization.ApplicantUserId, Role = "OWNER",
                 Roles = [new OrganizationMemberRole { Role = "OWNER" }] });
             db.Workspaces.Add(WorkspaceAccess.Initial(organization));
         }
+        organization.Status = status;
         Audit(organization, actor.UserId, request.Decision, request.Reason?.Trim() ?? "");
         // Member creation, review history and state transition commit in one transaction.
         await Save(cancellationToken);

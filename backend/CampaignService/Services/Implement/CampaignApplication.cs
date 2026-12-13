@@ -3,12 +3,13 @@ using CampaignService.Data;
 using CampaignService.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Shared;
+using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace CampaignService.Services;
 
-public sealed partial class CampaignApplication(ICampaignRepository repository, IOrganizationAccess access, IConfiguration configuration,
+public sealed partial class CampaignApplication(ICampaignRepository repository, IOrganizationAccess access, CampaignMediaStorage mediaStorage, UploadMalwareScanner scanner,
     CampaignDb db, IHttpClientFactory clients) : ICampaignApplication
 {
     private static readonly string[] Managers = ["CAMPAIGN_MANAGER"];
@@ -22,14 +23,44 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         c.StartDate, c.EndDate, c.Location, c.ContactEmail, c.ContactPhone, c.Status, Convert.ToBase64String(c.Version),
         c.CreatedAt, c.SubmittedAt, c.PublishedAt,
         c.Media.Where(m => m.Kind != ActivityReportKind && (history || m.Kind is "COVER" or "GALLERY" ||
-            c.Status == "PUBLISHED" && m.Kind == "FUNDRAISING_QR")).Select(m => (object)new { m.Id, m.Kind, m.FileName, m.ContentType }).ToArray(),
+            c.Status == "PUBLISHED" && !ParticipationOnHold(c) && m.Kind == "FUNDRAISING_QR")).Select(m => (object)new { m.Id, m.Kind, m.FileName, m.ContentType }).ToArray(),
         history ? c.Reviews.OrderBy(x => x.CreatedAt).Select(r => (object)new { r.Id, r.Action, r.Note, r.ActorId, r.CreatedAt }).ToArray() : [],
-        !history && c.ConceptDetails is not null ? "{}" : c.AdditionalDetails,
+        VisibleAdditionalDetails(c, history),
         history ? ReadConcept(c) : null, history ? c.ParentCampaign?.Title : null,
         history ? c.Assignments.Where(a => a.RevokedAt == null).Select(a =>
             new CampaignAssignmentView(a.UserId, a.FullName, a.Role, a.IsPrimary)).ToArray() : [],
         history ? c.OperationsConfirmedAt : null, history ? c.BudgetConfirmedAt : null, history && c.BudgetNeedsReview,
-        history ? FinalSubmission(c)?.Id : null, ReadPublicPlan(c), PublicOutcome(c), history ? ManagementStage(c) : null);
+        history ? FinalSubmission(c)?.Id : null, VisiblePublicPlan(c, history), PublicOutcome(c), history ? ManagementStage(c) : null, Lifecycle(c));
+
+    public Task<CampaignParticipationSummary[]> ParticipationSummaries(Guid[] ids, CancellationToken ct) =>
+        repository.Query.AsNoTracking()
+            .Where(c => c.Status == "PUBLISHED" && ids.Contains(c.Id))
+            .Select(c => new CampaignParticipationSummary(c.Id, c.Title,
+                c.LifecycleStatus ?? (c.Reviews.Any(row => row.Action == CloseoutApproved) ? "CLOSED" : "ACTIVE")))
+            .ToArrayAsync(ct);
+
+    private static PublicCampaignPlan? VisiblePublicPlan(Campaign row, bool history)
+    {
+        var plan = ReadPublicPlan(row);
+        return plan is not null && !history && ParticipationOnHold(row) ? plan with { Receiving = null } : plan;
+    }
+
+    private static string VisibleAdditionalDetails(Campaign row, bool history)
+    {
+        if (history) return row.AdditionalDetails;
+        if (row.ConceptDetails is not null) return "{}";
+        if (!ParticipationOnHold(row)) return row.AdditionalDetails;
+        try
+        {
+            using var details = JsonDocument.Parse(row.AdditionalDetails);
+            if (details.RootElement.ValueKind != JsonValueKind.Object) return "{}";
+            var visible = new Dictionary<string, JsonElement>();
+            foreach (var name in new[] { "province", "schedules" })
+                if (details.RootElement.TryGetProperty(name, out var value)) visible.Add(name, value);
+            return JsonSerializer.Serialize(visible, SnapshotJson);
+        }
+        catch (JsonException) { return "{}"; }
+    }
 
     private static string ManagementStage(Campaign campaign) => campaign.Status switch
     {
@@ -174,7 +205,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         var paths = c.Media.Select(m => m.StoragePath).ToArray();
         repository.Remove(c);
         await repository.Save(ct);
-        foreach (var path in paths) RemoveUpload(path);
+        foreach (var path in paths) mediaStorage.Remove(path);
     }
     public async Task<CampaignView> Submit(Guid id, string version, Guid actor, CancellationToken ct)
     {
@@ -278,9 +309,9 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
             .Select(row => new { row.x.Id, row.x.OrganizationId, row.x.Title, row.x.Description, row.x.CampaignType, row.x.Cause,
                 row.x.GoalAmount, volunteerTarget = PublishedVolunteerTarget(row.x.VolunteerTarget,
                     row.x.Status == "PUBLISHED" ? row.x.OperationsPlan : null),
-                row.x.StartDate, row.x.EndDate, row.x.Location, row.x.Status, managementStage = row.Stage,
-                publicStage = publicOrganization == null ? null : row.Closeout == CloseoutApproved ? "CLOSED"
-                    : row.x.StartedAt != null ? "RUNNING" : "PUBLISHED",
+                row.x.StartDate, row.x.EndDate, row.x.Location, row.x.Status, row.x.LifecycleStatus, managementStage = row.Stage,
+                publicStage = publicOrganization == null ? null : row.x.LifecycleStatus ??
+                    (row.Closeout == CloseoutApproved ? "CLOSED" : row.x.StartedAt != null ? "RUNNING" : "PUBLISHED"),
                 createdBy = org.HasValue ? (Guid?)row.x.CreatedBy : null,
                 operationsConfirmedAt = org.HasValue ? row.x.OperationsConfirmedAt : null,
                 budgetConfirmedAt = org.HasValue ? row.x.BudgetConfirmedAt : null,
@@ -346,24 +377,26 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
             (!qr && target is null && c.Media.Count(m => m.Kind != ReceivingQrKind && m.Kind != ActivityReportKind) >= 13))
             throw new ApiException(400, "Loại tệp không hợp lệ, vượt 5 MB hoặc quá 12 tệp.");
         await using var stream = new MemoryStream(); await file.CopyToAsync(stream, ct); var bytes = stream.ToArray();
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var type = bytes.AsSpan().StartsWith(new byte[] {137,80,78,71,13,10,26,10}) ? "image/png"
-            : bytes.AsSpan().StartsWith(new byte[] {255,216,255}) ? "image/jpeg"
-            : bytes.AsSpan().StartsWith("%PDF-"u8) ? "application/pdf"
-            : extension == ".docx" && bytes.AsSpan().StartsWith(new byte[] {0x50,0x4b,0x03,0x04}) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "";
-        if (type == "" || (kind != "DOCUMENT" && type is "application/pdf" or "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            || (kind == "DOCUMENT" && type.StartsWith("image/", StringComparison.Ordinal))) throw new ApiException(400, "Ảnh chỉ nhận PNG/JPG; tài liệu chỉ nhận PDF/DOCX.");
-        var incomingName = Path.GetFileName(file.FileName);
+        await scanner.EnsureClean(bytes, ct);
+        var baseName = Path.GetFileName(file.FileName.Replace('\\', '/'));
+        var incomingName = string.Concat(baseName.Where(character => !char.IsControl(character))).Trim();
+        if (incomingName.Length is 0 or > 200) throw new ApiException(400, "Tên tệp phải dài từ 1 đến 200 ký tự.");
+        var type = Path.GetExtension(incomingName).ToLowerInvariant() switch
+        {
+            ".png" when kind != "DOCUMENT" && bytes.AsSpan().StartsWith(new byte[] {137,80,78,71,13,10,26,10}) => "image/png",
+            ".jpg" or ".jpeg" when kind != "DOCUMENT" && bytes.AsSpan().StartsWith(new byte[] {255,216,255}) => "image/jpeg",
+            ".pdf" when kind == "DOCUMENT" && bytes.AsSpan().StartsWith("%PDF-"u8) => "application/pdf",
+            ".docx" when kind == "DOCUMENT" && IsWordDocument(bytes) => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _ => throw new ApiException(400, "Ảnh chỉ nhận PNG/JPG; tài liệu chỉ nhận PDF/DOCX.")
+        };
         if (!qr && c.Media.Any(m => m.Kind != ReceivingQrKind && m.Kind != ActivityReportKind && m.Id != target?.Id && string.Equals(m.FileName, incomingName, StringComparison.OrdinalIgnoreCase)))
             throw new ApiException(409, "Tên tệp đã tồn tại trong chiến dịch.");
         var media = target ?? new CampaignMedia { CampaignId = id, Kind = kind };
-        media.FileName = Path.GetFileName(file.FileName)[..Math.Min(Path.GetFileName(file.FileName).Length, 200)];
-        var root = UploadRoot();
-        Directory.CreateDirectory(root);
-        var newPath = $"{Guid.NewGuid():N}.bin";
-        var fullPath = Path.Combine(root, newPath);
+        media.FileName = incomingName;
         var oldPath = media.StoragePath;
-        await File.WriteAllBytesAsync(fullPath, bytes, ct);
+        var publicImage = PublicCampaignImage.IsPublicKind(kind);
+        if (publicImage) bytes = await PublicCampaignImage.Strip(bytes, type, 400, ct);
+        var newPath = await mediaStorage.Write(media, bytes, ct, sanitizedPublicImage: publicImage);
         try
         {
             media.ContentType = type; media.Content = []; media.StoragePath = newPath;
@@ -373,38 +406,42 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
             Audit(c, actor, qr ? "UPDATE_RECEIVING_QR" : target is null ? "UPLOAD" : "IMAGE_REPLACED", kind);
             await repository.Save(ct);
         }
-        catch { File.Delete(fullPath); throw; }
-        RemoveUpload(oldPath);
+        catch { mediaStorage.Remove(newPath); throw; }
+        mediaStorage.Remove(oldPath);
+        if (target is not null) await mediaStorage.Resolve(media, c.OrganizationId);
         return View(c);
     }
+
+    private static bool IsWordDocument(byte[] content)
+    {
+        if (!content.AsSpan().StartsWith(new byte[] { 0x50, 0x4b, 0x03, 0x04 })) return false;
+        try
+        {
+            using var data = new MemoryStream(content, writable: false);
+            using var archive = new ZipArchive(data, ZipArchiveMode.Read);
+            return archive.GetEntry("[Content_Types].xml") is { Length: > 0 } &&
+                archive.GetEntry("word/document.xml") is { Length: > 0 };
+        }
+        catch (InvalidDataException) { return false; }
+    }
+
     public async Task<CampaignMedia> Download(Guid id, Guid mediaId, Guid? actor, CancellationToken ct)
     {
         var c = await Get(id, ct); var media = c.Media.SingleOrDefault(x => x.Id == mediaId) ?? throw new ApiException(404, "Không tìm thấy tệp.");
+        var publicImage = c.Status == "PUBLISHED" && PublicCampaignImage.IsPublicKind(media.Kind) &&
+            (media.Kind != "FUNDRAISING_QR" || !ParticipationOnHold(c));
         if (media.Kind is TeamExpenseMedia or TeamEvidenceMedia) throw new ApiException(404, "Không tìm thấy tệp.");
         if (media.Kind == ActivityReportKind)
             await RequireActivityPhotoAccess(c, ReadActivityPhotoReports(c).FirstOrDefault(report => report.Id == mediaId)?.ActivityId
                 ?? throw new ApiException(404, "Không tìm thấy báo cáo ảnh."), actor, false, ct);
-        else if (c.Status != "PUBLISHED" || media.Kind is not ("COVER" or "GALLERY" or "FUNDRAISING_QR"))
+        else if (!publicImage)
             await RequireRead(c, actor, ct);
-        if (media.StoragePath is not null)
-        {
-            if (Path.GetFileName(media.StoragePath) != media.StoragePath) throw new ApiException(404, "Không tìm thấy tệp.");
-            var path = Path.Combine(UploadRoot(), media.StoragePath);
-            if (!File.Exists(path)) throw new ApiException(404, "Không tìm thấy tệp.");
-            media.Content = await File.ReadAllBytesAsync(path, ct);
-        }
-        return media;
-    }
-
-    private string UploadRoot() => Path.GetFullPath(
-        configuration["CampaignUploads:Directory"] ?? Path.Combine(AppContext.BaseDirectory, "uploads", "campaigns"));
-
-    private void RemoveUpload(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || Path.GetFileName(path) != path) return;
-        try { File.Delete(Path.Combine(UploadRoot(), path)); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        var download = await mediaStorage.Read(media, c.OrganizationId, ct);
+        if (publicImage && download.StoragePath?.EndsWith(".public.dp", StringComparison.Ordinal) != true)
+            return new CampaignMedia { Id = download.Id, CampaignId = download.CampaignId, Kind = download.Kind,
+                FileName = download.FileName, ContentType = download.ContentType, StoragePath = download.StoragePath,
+                Content = await PublicCampaignImage.Strip(download.Content, download.ContentType, 404, ct) };
+        return download;
     }
     private async Task<OrganizationPermission> RequireRead(Campaign c, Guid? actor, CancellationToken ct)
     {

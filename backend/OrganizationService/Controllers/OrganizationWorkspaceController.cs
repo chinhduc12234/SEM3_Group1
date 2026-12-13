@@ -36,7 +36,7 @@ public sealed class OrganizationWorkspaceController(OrganizationWorkspaceService
     [HttpGet("{id:guid}/workspace/media/{kind}")]
     public async Task<IActionResult> Image(Guid id, string kind)
     {
-        var result = await organizationWorkspaceService.Image(CurrentActor, id, kind);
+        var result = await organizationWorkspaceService.Image(CurrentActor, id, kind, HttpContext.RequestAborted);
         return result is { } file ? File(file.Content, file.ContentType) : NotFound();
     }
 

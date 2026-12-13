@@ -20,7 +20,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
 
     public string Availability(CampaignDonationContext context, DonationSummary summary, DateTimeOffset now)
     {
-        if (context.OperationalWritesClosed) return "CLOSED";
+        if (context.OperationalWritesClosed || context.LifecycleStatus is not null) return "CLOSED";
         if (!SandboxEnabled) return "UNAVAILABLE";
         if (summary.IsClosed || summary.Targets.Length == 0 || summary.Targets.All(target => target.IsComplete)) return "CLOSED";
         var today = LocalDate(context, now);

@@ -84,3 +84,20 @@ a.action:hover { border-color: var(--ga-green); text-decoration: underline; }
 @media (max-width: 560px) {
   a.action, .registrationActions { margin-inline-start: 0; }
 }
+
+.registrationGuidance { flex-basis: 100%; color: var(--ga-ink-soft); }
+
+.registrationFilters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--ga-line-strong);
+  border-radius: 6px;
+  padding: .45rem .8rem;
+}
+
+.registrationFilters a[aria-current="page"] {
+  border-color: var(--ga-green);
+  background: var(--ga-green-soft);
+  font-weight: 700;
+}

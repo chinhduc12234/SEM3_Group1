@@ -11,8 +11,8 @@ import { organizationTypes, type PublicOrganization } from "../publicOrganizatio
 import styles from "../Organizations.module.css";
 
 type Program = { id: string; title: string; campaignType: string; location: string;
-  startDate: string | null; endDate: string | null; publicStage: "PUBLISHED" | "RUNNING" | "CLOSED" };
-const stages = { PUBLISHED: "Đã công bố", RUNNING: "Đang triển khai", CLOSED: "Đã kết thúc" };
+  startDate: string | null; endDate: string | null; publicStage: keyof typeof stages };
+const stages = { PUBLISHED: "Đã công bố", RUNNING: "Đang triển khai", CLOSED: "Đã kết thúc", POSTPONED: "Tạm hoãn", CANCELLED: "Đã hủy" };
 
 export default function PublicOrganizationScreen({ id }: { id: string }) {
   const [org, setOrg] = useState<PublicOrganization>();

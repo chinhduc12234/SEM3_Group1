@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
-import { getWorkspaceSignInDestination, isPublicReturnPath, matchWorkspaceReturnPath } from "./signInDestination";
+import { getWorkspaceSignInDestination, matchWorkspaceReturnPath } from "./signInDestination";
+import { isPublicReturnPath } from "./signInReturnPath";
 export default function AuthForm({ register = false }: { register?: boolean }) {
   const { t } = useLocale();
   const { login, user, loading, sessionUnavailable, retrySession } = useAuth();
@@ -24,7 +25,8 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
     if (register || loading || sessionUnavailable || !user) return;
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
     if (returnTo && isPublicReturnPath(returnTo)) {
-      router.replace(returnTo);
+      if (returnTo.includes("#")) window.location.replace(returnTo);
+      else router.replace(returnTo);
       return;
     }
     const isAdmin = user.roles.includes("ADMIN");

@@ -36,6 +36,7 @@ public sealed partial class VolunteerRegistrationService(
         var openings = await campaignOpenings.Get(request.CampaignId, ct)
             ?? throw new ApiException(404, "Chiến dịch chưa mở đăng ký tình nguyện viên.");
         VolunteerOperationalWrites.EnsureOpen(openings.OperationalWritesClosed);
+        if (openings.LifecycleStatus is not null) throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         if (!openings.RegistrationOpen)
             throw new ApiException(409, openings.RegistrationOpensOn.HasValue
                 ? "Chương trình chưa đến ngày mở đăng ký tình nguyện."
@@ -85,6 +86,7 @@ public sealed partial class VolunteerRegistrationService(
         };
 
         var counts = await repository.CountActiveAssignments(openings.CampaignId, availableGroupIds.ToArray(), ct);
+        await Promote(openings, now, ct, counts);
         // CampaignService returns the groups in the order configured in the operations plan.
         var openGroups = openings.Groups.Where(group => HasOpenSpot(group, openings, counts, now)).ToArray();
         if (openGroups.Length == 0 && (!automatic || request.AutoAssign && availableDates is null))
@@ -183,6 +185,8 @@ public sealed partial class VolunteerRegistrationService(
         await using var gate = await repository.LockCampaign(located.CampaignId, ct);
         var openings = await campaignOpenings.Get(located.CampaignId, ct);
         VolunteerOperationalWrites.EnsureOpen(openings?.OperationalWritesClosed == true);
+        if (decision != "REJECT" && openings?.LifecycleStatus is not null)
+            throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         var registration = await repository.FindForUpdate(registrationId, ct)
             ?? throw new ApiException(404, "Không tìm thấy hồ sơ tình nguyện.");
         var replacing = registration.Status == "APPROVED" && decision == "APPROVE";

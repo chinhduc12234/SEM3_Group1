@@ -14,7 +14,7 @@ type Receipt = { id: string; receivedAt: string; lines: { budgetItemId: string; 
 type Appointment = { id: string; budgetItemId: string; targetName: string; quantity: number; receivedQuantity: number;
   unit: string; status: string; scheduledAt: string | null; expiresAt: string | null };
 const appointmentStatuses: Record<string, string> = {
-  APPROVED: "Đang hẹn giao", RECEIVED: "Đã nhận đủ", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn",
+  RESCHEDULE_REQUIRED: "Người ủng hộ cần chọn lịch mới", APPROVED: "Đang hẹn giao", RECEIVED: "Đã nhận đủ", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn",
 };
 
 type ReceiptLine = { id: number; budgetItemId: string; quantity: string; pledgeId: string };

@@ -6,7 +6,7 @@ import { StatusPill } from "@/shared/ui/StatusVisuals";
 import styles from "./CampaignReadinessScreen.module.css";
 
 type Slot = { dayId: string; activityId: string; date: string; activity: string; location: string };
-type View = { version: string; canRequest: boolean; canDecide: boolean; slots: Slot[];
+type View = { version: string; canRequest: boolean; canDecide: boolean; canApprove?: boolean; slots: Slot[];
   pending: { id: string; before: Slot; newLocation: string; reason: string } | null };
 
 export default function CampaignScheduleChangePanel({ campaignId, reload }: { campaignId: string; reload: () => void }) {
@@ -68,7 +68,7 @@ export default function CampaignScheduleChangePanel({ campaignId, reload }: { ca
         else event.preventDefault();
       }}><label>Lý do quyết định <textarea name="note" minLength={3} maxLength={1000} required /></label>
         <div className={styles.actions}>
-          <button className="primary" value="approve" disabled={busy} type="submit">Duyệt đổi địa điểm</button>
+          {view.canApprove !== false && <button className="primary" value="approve" disabled={busy} type="submit">Duyệt đổi địa điểm</button>}
           <button className="secondary" value="reject" disabled={busy} type="submit">Từ chối</button>
         </div>
       </form> : null}

@@ -150,7 +150,8 @@ public sealed partial class CampaignApplication
                 JsonSerializer.Deserialize<TeamActivityState>(snapshot, SnapshotJson) is { Status: "CANCELLED" } teamState &&
                 teamState.TeamId == teamId && teamState.ActivityId == activityId));
         var closeout = snapshots.FirstOrDefault(row => IsCloseoutAction(row.Action));
-        return (cancelled, closeout?.Action is CloseoutSubmitted or CloseoutApproved);
+        var held = await repository.Query.AnyAsync(row => row.Id == id && row.LifecycleStatus != null, ct);
+        return (cancelled, held || closeout?.Action is CloseoutSubmitted or CloseoutApproved);
     }
 
     private static bool CanOperateActivity(OperationsActivity activity, Guid actor) =>

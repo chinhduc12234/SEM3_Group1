@@ -62,7 +62,7 @@ public sealed class AuthController(AccountAuthentication authentication, IWebHos
     [Authorize, HttpGet("profile/avatar")]
     public async Task<IActionResult> Avatar()
     {
-        var avatar = await authentication.GetAvatar(User.FindFirstValue("sub")!);
+        var avatar = await authentication.GetAvatar(User.FindFirstValue("sub")!, HttpContext.RequestAborted);
         if (avatar is null) return NotFound();
         Response.Headers.CacheControl = "private, no-store";
         return File(avatar.Content, avatar.ContentType);
@@ -73,7 +73,7 @@ public sealed class AuthController(AccountAuthentication authentication, IWebHos
     {
         if (avatar.Length > 5 * 1024 * 1024) return BadRequest(new { title = "Ảnh đại diện phải nhỏ hơn 5 MB." });
         await using var stream = avatar.OpenReadStream();
-        await authentication.UploadAvatar(User.FindFirstValue("sub")!, stream);
+        await authentication.UploadAvatar(User.FindFirstValue("sub")!, stream, HttpContext.RequestAborted);
         return NoContent();
     }
 

@@ -10,6 +10,7 @@ import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 const accountLinks = [
   ["/account", "Hồ sơ cá nhân", "◉", "Tài khoản"],
   ["/account/security", "Bảo mật", "◇", "An toàn tài khoản"],
+  ["/account/file-incidents", "Thông báo về tệp", "▤", "Tệp cần kiểm tra hoặc thay thế"],
   ["/account/payments", "Ủng hộ của tôi", "₫", "Tiền & hiện vật"],
   ["/account/participation", "Hồ sơ tham gia", "▤", "Lịch tình nguyện"],
   ["/account/saved", "Chiến dịch đã lưu", "☆", "Xem lại chương trình đã lưu"],

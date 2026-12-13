@@ -173,6 +173,7 @@ public sealed partial class CampaignApplication
             goods.Contact, goods.OpensAt, goods.ClosesAt, goods.AppointmentsPerHour, receivers);
         return new(campaign.Id, campaign.OrganizationId, campaign.Title, plan.FundingTargets ?? [], plan.InKindTargets ?? [],
             managerUsers, snapshot.Budget.Fundraising.OpensOn, snapshot.Budget.Fundraising.ClosesOn, snapshot.Concept.Timezone, point,
-            OperationalWritesClosed(campaign));
+            OperationalWritesClosed(campaign), campaign.LifecycleStatus,
+            LifecycleChanges(campaign).FirstOrDefault(change => change?.ScheduleMoved == true)?.ChangedAt);
     }
 }

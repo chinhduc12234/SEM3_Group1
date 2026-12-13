@@ -70,6 +70,10 @@ function Shell({ children }: { children: ReactNode }) {
                 <Icon name="folder" />
                 Danh mục dùng chung
               </Link>
+              <Link href="/admin/file-incidents" aria-current={path === "/admin/file-incidents" ? "page" : undefined}>
+                <Icon name="shield" />
+                Tệp bị chặn
+              </Link>
             </nav>
             <div className={adminStyles.sidebarNote}>
               <Icon name="shield" size={26} />
@@ -121,6 +125,8 @@ function Shell({ children }: { children: ReactNode }) {
                     ? "Hồ sơ Owner"
                     : path.startsWith("/admin/organization-directory")
                       ? "Danh bạ tổ chức"
+                    : path === "/admin/file-incidents"
+                      ? "Tệp bị chặn"
                     : path === "/admin/catalogs"
                       ? "Danh mục dùng chung"
                     : path === "/admin/notifications"

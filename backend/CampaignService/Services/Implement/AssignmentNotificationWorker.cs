@@ -38,13 +38,25 @@ public sealed class AssignmentNotificationWorker(IServiceScopeFactory scopes, IH
             if (assignment?.SavedRecruitmentObservedAt is { } observedAt &&
                 !await db.SavedCampaigns.AnyAsync(saved => saved.CampaignId == assignment.CampaignId &&
                     saved.UserId == assignment.UserId && saved.SavedAt <= observedAt &&
-                    saved.Campaign.Status == "PUBLISHED" && saved.Campaign.StartedAt == null &&
+                    saved.Campaign.Status == "PUBLISHED" && saved.Campaign.StartedAt == null && saved.Campaign.LifecycleStatus == null &&
                     db.SavedRecruitmentChecks.Any(check => check.CampaignId == saved.CampaignId &&
                         check.OpenGroupIds != "[]" && check.CheckedAt >= now.AddMinutes(-5)), ct))
             {
                 db.AssignmentNotifications.Remove(item);
                 await db.SaveChangesAsync(ct);
                 return true;
+            }
+            if (assignment is { } queued && await Superseded(db, queued, ct))
+            {
+                db.AssignmentNotifications.Remove(item);
+                await db.SaveChangesAsync(ct);
+                return true;
+            }
+            if (assignment is { LifecycleAction: "ACTIVE", RefreshVolunteerWaitlist: true })
+            {
+                using var refreshed = await clients.CreateClient("launch-volunteer")
+                    .PostAsync($"internal/launch/campaigns/{assignment.CampaignId}/refresh-waitlist", null, ct);
+                refreshed.EnsureSuccessStatusCode();
             }
             using var body = new StringContent(item.Payload, Encoding.UTF8, "application/json");
             using var response = await clients.CreateClient("notifications").PostAsync("internal/notifications/campaign-assignments", body, ct);
@@ -59,5 +71,17 @@ public sealed class AssignmentNotificationWorker(IServiceScopeFactory scopes, IH
         }
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    private static Task<bool> Superseded(CampaignDb db, CampaignAssignmentEvent item, CancellationToken ct)
+    {
+        var campaign = db.Campaigns.Where(row => row.Id == item.CampaignId);
+        if (item.LifecycleAction is { } lifecycle)
+        {
+            var expected = lifecycle == "ACTIVE" ? null : lifecycle;
+            return campaign.AnyAsync(row => row.LifecycleStatus != expected, ct);
+        }
+        return item.CampaignReady || item.ScheduleChanged || item.OperationalNotice?.Action == "REMINDER"
+            ? campaign.AnyAsync(row => row.LifecycleStatus != null, ct) : Task.FromResult(false);
     }
 }

@@ -15,6 +15,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
     public async Task<PublicInKindPoint> PublicPoint(Guid campaignId, CancellationToken ct)
     {
         var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
+        if (context.LifecycleStatus is not null) throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         var point = RequirePoint(context);
         return new(point.Id, point.Address, point.ReceivingHours, point.Contact,
             point.OpensAt, point.ClosesAt, point.AppointmentsPerHour, context.OpensOn, context.ClosesOn, context.Timezone);
@@ -34,9 +35,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             ?? throw new ApiException(400, "Hạng mục này không nhận hiện vật.");
         await ValidateSchedule(context, point, input.ScheduledAt, Guid.Empty, ct);
         var now = DateTimeOffset.UtcNow;
-        if (await db.InKindPledges.AnyAsync(row => row.CampaignId == context.CampaignId && row.DonorUserId == donorId &&
-            row.BudgetItemId == target.Id && row.Status == "APPROVED" && row.ExpiresAt > now && row.ReceivedQuantity < row.Quantity, ct))
-            throw new ApiException(409, "Bạn đã có lịch giao đang mở cho hạng mục này. Hãy đổi lịch trước khi tạo lịch mới.");
+        await EnsureNoOtherAppointment(context, target.Id, donorId, Guid.Empty, now, ct);
         var targetProgress = (await progress.Summary(context, ct)).InKindTargets.Single(item => item.BudgetItemId == target.Id);
         if (targetProgress.IsComplete || input.Quantity > targetProgress.AvailableToSchedule)
             throw new ApiException(409, "Số lượng vượt phần chỉ tiêu còn có thể hẹn giao.");
@@ -45,7 +44,8 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             CampaignId = context.CampaignId, BudgetItemId = target.Id, DonorUserId = donorId,
             DonorName = donor.FullName, DonorEmail = donor.Email, CampaignTitle = context.CampaignTitle,
             TargetName = target.Name, Unit = target.Unit, Quantity = input.Quantity,
-            Note = Normalize(input.Note), Status = "APPROVED", CreatedAt = now, ReviewedAt = now, PointId = point.Id,
+            Note = Normalize(input.Note), Status = "APPROVED", CreatedAt = now,
+            ReviewedAt = ConfirmedScheduleTime(context, now), PointId = point.Id,
             ScheduledAt = input.ScheduledAt, ExpiresAt = input.ScheduledAt.AddHours(2)
         };
         db.InKindPledges.Add(pledge);
@@ -59,14 +59,29 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         var rows = await db.InKindPledges.AsNoTracking().Where(item => item.DonorUserId == donorId)
             .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).Skip((page - 1) * 20).Take(20).ToArrayAsync(ct);
         var now = DateTimeOffset.UtcNow;
-        return rows.Select(row => View(row, now)).ToArray();
+        var campaignIds = rows.Where(row => row.Status == "APPROVED" && row.ScheduledAt.HasValue)
+            .Select(row => row.CampaignId).Distinct();
+        var windows = (await Task.WhenAll(campaignIds.Select(async id => (Id: id, Window: await ReadReceivingWindow(id, ct)))))
+            .ToDictionary(item => item.Id, item => item.Window);
+        return rows.Select(row => View(row, now, windows.GetValueOrDefault(row.CampaignId))).ToArray();
     }
 
     public async Task<InKindPledgeView> Mine(Guid donorId, Guid id, CancellationToken ct)
     {
         var row = await db.InKindPledges.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id && item.DonorUserId == donorId, ct)
             ?? throw new ApiException(404, "Không tìm thấy lịch giao hiện vật.");
-        return View(row, DateTimeOffset.UtcNow);
+        var window = row.Status == "APPROVED" && row.ScheduledAt.HasValue ? await ReadReceivingWindow(row.CampaignId, ct) : default;
+        return View(row, DateTimeOffset.UtcNow, window);
+    }
+
+    private async Task<AppointmentWindow> ReadReceivingWindow(Guid campaignId, CancellationToken ct)
+    {
+        try { return ReceivingWindow(await campaigns.Get(campaignId, ct, includeRecipients: false)); }
+        catch (ApiException error) when (error.Status is 404 or 503)
+        {
+            // The record remains readable from the donor's own history during a campaign-service outage.
+            return default;
+        }
     }
 
     public async Task<InKindPledgeView> ChangeSchedule(Guid id, Guid donorId, DateTimeOffset? newTime, CancellationToken ct)
@@ -80,16 +95,27 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         var now = DateTimeOffset.UtcNow;
         if (newTime is null && row.Status == "CANCELLED") return View(row, now);
         var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
-        await launch.EnsureEditable(context, ct);
+        await launch.EnsureEditable(context, ct, allowLifecycleHold: newTime is null);
+        var rescheduleRequired = NeedsReschedule(row, ReceivingWindow(context));
         if (row.Status is not ("PENDING" or "APPROVED") ||
-            newTime is not null && (row.Status != "APPROVED" || row.ScheduledAt is null || row.ExpiresAt <= now))
+            newTime is not null && (row.Status != "APPROVED" || row.ScheduledAt is null || row.ReceivedQuantity >= row.Quantity ||
+                !rescheduleRequired && row.ExpiresAt <= now))
             throw new ApiException(409, "Lịch giao này hiện không thể chỉnh sửa.");
         if (newTime is { } time)
         {
             var point = RequirePoint(context, row.PointId);
             await ValidateSchedule(context, point, time, row.Id, ct);
+            if (rescheduleRequired)
+            {
+                await EnsureNoOtherAppointment(context, row.BudgetItemId, donorId, row.Id, now, ct);
+                var targets = (await progress.Summary(context, ct)).InKindTargets;
+                var target = targets.SingleOrDefault(item => item.BudgetItemId == row.BudgetItemId);
+                if (target is null || target.IsComplete || row.Quantity - row.ReceivedQuantity > target.AvailableToSchedule)
+                    throw new ApiException(409, "Số lượng chưa giao vượt phần chỉ tiêu còn có thể hẹn giao.");
+            }
             row.ScheduledAt = time;
             row.ExpiresAt = time.AddHours(2);
+            row.ReviewedAt = ConfirmedScheduleTime(context, now);
             row.PointId = point.Id;
             row.Status = "APPROVED";
             AddNotification(row, context, "RESCHEDULED", now);
@@ -113,7 +139,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
                 (row.PointId == point.Id || row.PointId == null), ct)
             ?? throw new ApiException(404, "Không tìm thấy lịch giao tại điểm tiếp nhận này.");
         return new(appointment.Id, appointment.BudgetItemId, appointment.TargetName, appointment.Quantity,
-            appointment.ReceivedQuantity, appointment.Unit, EffectiveStatus(appointment, DateTimeOffset.UtcNow),
+            appointment.ReceivedQuantity, appointment.Unit, AppointmentStatus(appointment, context, DateTimeOffset.UtcNow),
             appointment.ScheduledAt, appointment.ExpiresAt);
     }
 
@@ -145,6 +171,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         var pledgeIds = input.Lines.Where(line => line.PledgeId.HasValue).Select(line => line.PledgeId!.Value).Distinct().ToArray();
         var pledges = await db.InKindPledges.Where(row => row.CampaignId == campaignId && pledgeIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, ct);
+        var window = ReceivingWindow(context);
         var receipt = new InKindReceipt { CampaignId = campaignId, PointId = point.Id, ReceiverUserId = actor,
             RequestId = input.RequestId, RequestHash = requestHash, ReceivedAt = now };
         foreach (var line in input.Lines)
@@ -155,7 +182,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             if (line.PledgeId is Guid id)
             {
                 if (!pledges.TryGetValue(id, out var pledge) || pledge.BudgetItemId != target.Id ||
-                    (pledge.PointId.HasValue && pledge.PointId != point.Id) || EffectiveStatus(pledge, now) != "APPROVED" ||
+                    (pledge.PointId.HasValue && pledge.PointId != point.Id) || EffectiveStatus(pledge, now, window) != "APPROVED" ||
                     pledge.ReceivedQuantity + line.Quantity > pledge.Quantity)
                     throw new ApiException(409, "Lịch giao hoặc số lượng còn lại không phù hợp.");
                 pledge.ReceivedQuantity += line.Quantity;
@@ -213,7 +240,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
                 throw new ApiException(409, "Mã phiếu này đã được sử dụng.");
             return ReceiptView(existing);
         }
-        await launch.EnsureEditable(context, ct);
+        await launch.EnsureEditable(context, ct, allowLifecycleHold: true);
         var original = await db.InKindReceipts.AsNoTracking().Include(row => row.Lines)
             .SingleOrDefaultAsync(row => row.Id == receiptId && row.CampaignId == campaignId && row.ReversesReceiptId == null, ct)
             ?? throw new ApiException(404, "Không tìm thấy phiếu thực nhận đang tra cứu.");
@@ -254,6 +281,19 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         return ReceiptView(reversal);
     }
 
+    private async Task EnsureNoOtherAppointment(CampaignDonationContext context, Guid targetId, Guid donorId,
+        Guid currentId, DateTimeOffset now, CancellationToken ct)
+    {
+        var (opens, closesBefore, changedAt) = ReceivingWindow(context);
+        if (await db.InKindPledges.AnyAsync(row => row.CampaignId == context.CampaignId && row.DonorUserId == donorId &&
+            row.BudgetItemId == targetId && row.Id != currentId && row.Status == "APPROVED" &&
+            row.ReceivedQuantity < row.Quantity && row.ExpiresAt > now &&
+            (row.ScheduledAt == null || opens == null || row.ScheduledAt >= opens) &&
+            (row.ScheduledAt == null || closesBefore == null || row.ScheduledAt < closesBefore) &&
+            (row.ScheduledAt == null || changedAt == null || (row.ReviewedAt ?? row.CreatedAt) >= changedAt), ct))
+            throw new ApiException(409, "Bạn đã có lịch giao đang mở cho hạng mục này. Hãy đổi lịch đó.");
+    }
+
     private async Task ValidateSchedule(CampaignDonationContext context, InKindReceivingPoint point, DateTimeOffset time,
         Guid currentId, CancellationToken ct)
     {
@@ -267,8 +307,10 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         if (point.AppointmentsPerHour is not int maximum) return;
         var hour = new DateTimeOffset(local.Year, local.Month, local.Day, local.Hour, 0, 0, local.Offset);
         var hourEnd = hour.AddHours(1);
+        var changedAt = context.ScheduleChangedAt;
         var count = await db.InKindPledges.CountAsync(row => row.CampaignId == context.CampaignId && row.PointId == point.Id &&
-            row.Id != currentId && row.ScheduledAt >= hour && row.ScheduledAt < hourEnd && row.Status == "APPROVED", ct);
+            row.Id != currentId && row.ScheduledAt >= hour && row.ScheduledAt < hourEnd && row.Status == "APPROVED" &&
+            (changedAt == null || (row.ReviewedAt ?? row.CreatedAt) >= changedAt), ct);
         if (count >= maximum) throw new ApiException(409, "Khung giờ này đã đủ lịch giao. Hãy chọn giờ khác.");
     }
 
@@ -282,13 +324,45 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             Payload = JsonSerializer.Serialize(item, Json), NextAttemptAt = now });
     }
 
-    internal static InKindPledgeView View(InKindPledge pledge, DateTimeOffset now) => new(pledge.Id, pledge.BudgetItemId,
+    internal const string RescheduleRequired = "RESCHEDULE_REQUIRED";
+
+    internal readonly record struct AppointmentWindow(DateTimeOffset? Opens, DateTimeOffset? ClosesBefore, DateTimeOffset? ChangedAt);
+
+    internal static InKindPledgeView View(InKindPledge pledge, DateTimeOffset now,
+        AppointmentWindow window = default) => new(pledge.Id, pledge.BudgetItemId,
         pledge.DonorName, pledge.DonorEmail, pledge.TargetName, pledge.Quantity, pledge.ReceivedQuantity, pledge.Unit, pledge.Note,
-        EffectiveStatus(pledge, now), pledge.CreatedAt, pledge.ReviewedAt, pledge.CompletedAt, pledge.CampaignId, pledge.PointId,
+        EffectiveStatus(pledge, now, window), pledge.CreatedAt, pledge.ReviewedAt, pledge.CompletedAt, pledge.CampaignId, pledge.PointId,
         pledge.ScheduledAt, pledge.ExpiresAt);
 
-    internal static string EffectiveStatus(InKindPledge pledge, DateTimeOffset now) =>
+    internal static string EffectiveStatus(InKindPledge pledge, DateTimeOffset now,
+        AppointmentWindow window) =>
+        NeedsReschedule(pledge, window) ? RescheduleRequired :
         pledge.Status == "APPROVED" && pledge.ExpiresAt <= now ? "EXPIRED" : pledge.Status;
+
+    internal static string AppointmentStatus(InKindPledge pledge, CampaignDonationContext context, DateTimeOffset now) =>
+        context.LifecycleStatus is { } lifecycle && pledge.Status is "PENDING" or "APPROVED" && pledge.ReceivedQuantity < pledge.Quantity
+            ? lifecycle : EffectiveStatus(pledge, now, ReceivingWindow(context));
+
+    internal static AppointmentWindow ReceivingWindow(CampaignDonationContext context)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(context.Timezone ?? "Asia/Ho_Chi_Minh");
+        DateTimeOffset Boundary(DateOnly date)
+        {
+            var midnight = date.ToDateTime(TimeOnly.MinValue);
+            return new DateTimeOffset(midnight, zone.GetUtcOffset(midnight));
+        }
+        return new(context.OpensOn is { } start ? Boundary(start) : null,
+            context.ClosesOn is { } end && end < DateOnly.MaxValue ? Boundary(end.AddDays(1)) : null,
+            context.ScheduleChangedAt);
+    }
+
+    private static bool NeedsReschedule(InKindPledge pledge, AppointmentWindow window) =>
+        pledge.Status == "APPROVED" && pledge.ReceivedQuantity < pledge.Quantity && pledge.ScheduledAt is { } scheduled &&
+            ((pledge.ReviewedAt ?? pledge.CreatedAt) < window.ChangedAt || scheduled < window.Opens || scheduled >= window.ClosesBefore);
+
+    // Scheduled appointments are automatically approved when the donor chooses or reconfirms a slot.
+    private static DateTimeOffset ConfirmedScheduleTime(CampaignDonationContext context, DateTimeOffset now) =>
+        context.ScheduleChangedAt is { } changedAt && changedAt > now ? changedAt : now;
 
     private static InKindReceiptView ReceiptView(InKindReceipt row) => new(row.Id, row.CampaignId, row.PointId, row.ReceivedAt,
         row.Lines.Select(line => new InKindReceiptLineView(line.BudgetItemId, line.PledgeId,

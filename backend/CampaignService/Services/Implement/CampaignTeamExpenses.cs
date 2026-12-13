@@ -51,6 +51,7 @@ public sealed partial class CampaignApplication
         await using var buffer = new MemoryStream();
         await file.CopyToAsync(buffer, ct);
         var bytes = buffer.ToArray();
+        await scanner.EnsureClean(bytes, ct);
         var (contentType, name) = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ? ("image/png", "minh-chung.png")
             : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ? ("image/jpeg", "minh-chung.jpg")
             : bytes.AsSpan().StartsWith("%PDF-"u8) ? ("application/pdf", "minh-chung.pdf")
@@ -58,19 +59,17 @@ public sealed partial class CampaignApplication
         var (team, _, activity) = RequireTeamActivity(campaign, teamId, activityId);
         var now = DateTimeOffset.UtcNow;
         var entry = new TeamExpense(requestId, teamId, activityId, team.Name, activity.Title, actor, purpose, amount, contentType, now, "PENDING");
-        var root = UploadRoot();
-        Directory.CreateDirectory(root);
-        var storage = $"{Guid.NewGuid():N}.bin";
+        var media = new CampaignMedia { Id = entry.Id, CampaignId = id, Kind = TeamExpenseMedia,
+            FileName = name, ContentType = contentType };
+        media.StoragePath = await mediaStorage.Write(media, bytes, ct);
         try
         {
-            await File.WriteAllBytesAsync(Path.Combine(root, storage), bytes, ct);
-            campaign.Media.Add(new CampaignMedia { Id = entry.Id, CampaignId = id, Kind = TeamExpenseMedia,
-                FileName = name, ContentType = contentType, StoragePath = storage });
+            campaign.Media.Add(media);
             campaign.UpdatedAt = now;
             Audit(campaign, actor, TeamExpenseAudit, purpose, JsonSerializer.Serialize(entry, SnapshotJson));
             await repository.Save(ct);
         }
-        catch { RemoveUpload(storage); throw; }
+        catch { mediaStorage.Remove(media.StoragePath); throw; }
         return entry;
     }
 
@@ -102,12 +101,7 @@ public sealed partial class CampaignApplication
         await RequireTeamExpenseAccess(id, entry.TeamId, entry.ActivityId, actor, false, ct);
         var media = campaign.Media.SingleOrDefault(item => item.Kind == TeamExpenseMedia && item.Id == expenseId)
             ?? throw new ApiException(404, "Không tìm thấy tệp.");
-        if (media.StoragePath is not string storage || Path.GetFileName(storage) != storage)
-            throw new ApiException(404, "Không tìm thấy tệp.");
-        var path = Path.Combine(UploadRoot(), storage);
-        if (!File.Exists(path)) throw new ApiException(404, "Không tìm thấy tệp.");
-        media.Content = await File.ReadAllBytesAsync(path, ct);
-        return media;
+        return await mediaStorage.Read(media, campaign.OrganizationId, ct);
     }
 
     private static IEnumerable<TeamExpense> ReadTeamExpenses(Campaign campaign) => campaign.Reviews

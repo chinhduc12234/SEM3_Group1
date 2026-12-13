@@ -19,7 +19,7 @@ public sealed partial class CampaignApplication
     public Task<Guid[]> ReadyNoticeCandidates(Guid? after, CancellationToken ct)
     {
         var candidates = repository.Query.Where(campaign => campaign.Status == "PUBLISHED" &&
-            campaign.StartedAt == null && campaign.LaunchReadyNotifiedAt == null && campaign.LaunchConfirmations != null &&
+            campaign.StartedAt == null && campaign.LifecycleStatus == null && campaign.LaunchReadyNotifiedAt == null && campaign.LaunchConfirmations != null &&
             campaign.Reviews.Any(review => review.Action == "LAUNCH_OPERATIONS") &&
             campaign.Reviews.Any(review => review.Action == "LAUNCH_FINANCE"));
         if (after is { } cursor) candidates = candidates.Where(campaign => campaign.Id.CompareTo(cursor) > 0);
@@ -48,12 +48,13 @@ public sealed partial class CampaignApplication
     private Task<Campaign?> FindPendingReadyNotice(Guid id, CancellationToken ct) =>
         repository.Query.Include(campaign => campaign.Reviews).Include(campaign => campaign.Assignments).AsSplitQuery()
             .SingleOrDefaultAsync(campaign => campaign.Id == id && campaign.Status == "PUBLISHED" &&
-                campaign.StartedAt == null && campaign.LaunchReadyNotifiedAt == null, ct);
+                campaign.StartedAt == null && campaign.LifecycleStatus == null && campaign.LaunchReadyNotifiedAt == null, ct);
 
     public async Task ConfirmLaunch(Guid id, LaunchConfirmCommand request, CancellationToken ct)
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, request.UserId, ct);
+        if (ParticipationOnHold(campaign)) throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         var context = (await BuildLaunchState(campaign, request.UserId, permission, ct)).Context;
         if (!context.AllowedConfirmations.Contains(request.Section))
             throw new ApiException(403, "Bạn chưa được phân công xác nhận phần này.");
@@ -74,6 +75,7 @@ public sealed partial class CampaignApplication
     {
         var campaign = await Get(id, ct);
         var permission = await RequireRead(campaign, request.UserId, ct);
+        if (ParticipationOnHold(campaign)) throw new ApiException(409, "Chiến dịch đang hoãn hoặc đã hủy.");
         var state = await BuildLaunchState(campaign, request.UserId, permission, ct);
         var context = state.Context;
         if (!context.CanStart) throw new ApiException(403, "Bạn chưa được phân công bắt đầu chương trình.");
@@ -157,7 +159,7 @@ public sealed partial class CampaignApplication
                     member.MembershipId == item.MembershipId && member.Roles.Contains(role));
                 if (assignment is not null) leadIds.Add(role, assignment.UserId);
             }
-            if (actor.HasValue && permission is not null)
+            if (actor.HasValue && permission is not null && !ParticipationOnHold(campaign))
                 sections = new[] { ("VOLUNTEER_COORDINATOR", "OPERATIONS"), ("FINANCE_MANAGER", "FINANCE") }
                     .Where(item => HasAssignment(campaign, actor.Value, permission, item.Item1)).Select(item => item.Item2).ToArray();
         }
@@ -189,7 +191,7 @@ public sealed partial class CampaignApplication
             goods is not null, hasReceiver, sections,
             actor.HasValue && permission is not null &&
                 (permission.Roles.Contains("OWNER") || HasAssignment(campaign, actor.Value, permission, "CAMPAIGN_MANAGER")),
-            confirmations, Started(campaign));
+            confirmations, Started(campaign), campaign.LifecycleStatus);
         return new(context, members);
     }
 

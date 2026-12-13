@@ -42,7 +42,11 @@ builder.Services.AddHttpClient("campaign", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddDataProtection().SetApplicationName("GiveAid.Notification").PersistKeysToFileSystem(
     new DirectoryInfo(builder.Configuration["Protection:KeyDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, ".keys")));
-if (!args.Contains("--migrate")) builder.Services.AddHostedService<NotificationDeliveryWorker>();
+if (!args.Contains("--migrate"))
+{
+    builder.Services.AddHostedService<NotificationDeliveryWorker>();
+    builder.Services.AddHostedService<FileIncidentNoticeWorker>();
+}
 // Avoid logging connection details for the realtime endpoint.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);

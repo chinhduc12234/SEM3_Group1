@@ -40,7 +40,7 @@ public sealed class OrganizationLegalChangesController(OrganizationLegalChanges 
     [HttpGet("{id:guid}/workspace/legal-changes/{changeId:guid}/documents/{documentId:guid}")]
     public async Task<IActionResult> Download(Guid id, Guid changeId, Guid documentId)
     {
-        var result = await organizationLegalChanges.Download(CurrentActor, id, changeId, documentId);
+        var result = await organizationLegalChanges.Download(CurrentActor, id, changeId, documentId, HttpContext.RequestAborted);
         return File(result.Content, result.ContentType, result.FileName);
     }
 

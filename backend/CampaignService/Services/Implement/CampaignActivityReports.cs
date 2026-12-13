@@ -64,6 +64,7 @@ public sealed partial class CampaignApplication
         await using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
         var bytes = stream.ToArray();
+        await scanner.EnsureClean(bytes, ct);
         var type = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ? "image/png"
             : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ? "image/jpeg"
             : throw new ApiException(400, "Ảnh báo cáo chỉ nhận JPG hoặc PNG.");
@@ -73,15 +74,12 @@ public sealed partial class CampaignApplication
         var report = new ActivityPhotoReport(reportId, activityId, activity.Title, day.Title, day.Date,
             members.FirstOrDefault(member => member.UserId == actor)?.FullName ?? "Nhân sự vận hành", note, DateTimeOffset.UtcNow);
 
-        var root = UploadRoot();
-        Directory.CreateDirectory(root);
-        var storagePath = $"{Guid.NewGuid():N}.bin";
-        var path = Path.Combine(root, storagePath);
+        var media = new CampaignMedia { Id = reportId, CampaignId = id, Kind = ActivityReportKind,
+            FileName = type == "image/png" ? "bao-cao.png" : "bao-cao.jpg", ContentType = type };
+        media.StoragePath = await mediaStorage.Write(media, bytes, ct);
         try
         {
-            await File.WriteAllBytesAsync(path, bytes, ct);
-            campaign.Media.Add(new CampaignMedia { Id = reportId, CampaignId = id, Kind = ActivityReportKind,
-                FileName = type == "image/png" ? "bao-cao.png" : "bao-cao.jpg", ContentType = type, StoragePath = storagePath });
+            campaign.Media.Add(media);
             campaign.UpdatedAt = report.SentAt;
             Audit(campaign, actor, ActivityReportAction, snapshot: JsonSerializer.Serialize(report, SnapshotJson));
             foreach (var ownerId in owners)
@@ -94,7 +92,7 @@ public sealed partial class CampaignApplication
             }
             await repository.Save(ct);
         }
-        catch { RemoveUpload(storagePath); throw; }
+        catch { mediaStorage.Remove(media.StoragePath); throw; }
         return report;
     }
 }

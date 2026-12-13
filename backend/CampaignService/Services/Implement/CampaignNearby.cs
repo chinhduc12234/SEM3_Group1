@@ -64,7 +64,7 @@ public sealed partial class CampaignApplication
                     OR COALESCE(address.AddressMode, '') <> 'LEGACY' AND address.ProvinceCode IN (SELECT value FROM OPENJSON({selectedProvinces}))
                 ))
             ) firstDay
-            WHERE c.Status = 'PUBLISHED' AND c.StartedAt IS NULL AND c.VolunteerTarget > 0 AND c.OperationsConfirmedAt IS NOT NULL
+            WHERE c.Status = 'PUBLISHED' AND c.StartedAt IS NULL AND c.LifecycleStatus IS NULL AND c.VolunteerTarget > 0 AND c.OperationsConfirmedAt IS NOT NULL
             AND firstDay.NextDate IS NOT NULL
             AND ({online} = 1 AND JSON_VALUE(published.SubmittedSnapshot, '$.concept.eventFormat') = 'ONLINE' OR
                  {online} = 0 AND COALESCE(JSON_VALUE(published.SubmittedSnapshot, '$.concept.eventFormat'), '') <> 'ONLINE')

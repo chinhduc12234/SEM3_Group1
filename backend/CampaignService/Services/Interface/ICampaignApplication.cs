@@ -6,6 +6,7 @@ namespace CampaignService.Services;
 
 public interface ICampaignApplication
 {
+    Task<CampaignParticipationSummary[]> ParticipationSummaries(Guid[] ids, CancellationToken ct);
     Task<TeamExpensesView> TeamExpenses(Guid id, Guid? teamId, Guid? activityId, Guid actor, CancellationToken ct);
     Task<TeamExpense> SubmitTeamExpense(Guid id, Guid teamId, Guid activityId, Guid requestId, string version,
         string purpose, decimal amount, IFormFile file, Guid actor, CancellationToken ct);
@@ -54,6 +55,8 @@ public interface ICampaignApplication
     Task<OperationsView> Operations(Guid id, Guid actor, CancellationToken ct);
     Task<CampaignVolunteerOpenings> VolunteerOpenings(Guid id, CancellationToken ct);
     Task<CampaignDonationContext> DonationContext(Guid id, bool includeRecipients, CancellationToken ct);
+    Task<CampaignView> ChangeLifecycle(Guid id, CampaignLifecycleRequest request, Guid actor, CancellationToken ct);
+    Task<CampaignLifecycleControls> LifecycleControls(Guid id, Guid actor, CancellationToken ct);
     Task<ActivityPhotoReport[]> ActivityPhotoReports(Guid id, Guid actor, CancellationToken ct);
     Task<ActivityPhotoReport> SendActivityPhoto(Guid id, Guid activityId, Guid reportId, string? note, IFormFile file, Guid actor, CancellationToken ct);
     Task<OperationsView> SaveOperations(Guid id, CampaignOperationsRequest request, Guid actor, CancellationToken ct);

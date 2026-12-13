@@ -1,0 +1,11 @@
+.panel { max-width: 920px; padding: 1.5rem; background: white; border: 1px solid #dbe2da; border-radius: 1rem; }
+.panel h1 { margin-block: 0 1rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1rem; }
+.filters label { display: grid; gap: .25rem; font-size: .9rem; font-weight: 600; }
+.filters :is(select, input, button), .panel button { min-height: 2.5rem; padding: .4rem .7rem; border: 1px solid #b7c6b6; border-radius: .4rem; background: #fff; color: #173721; }
+.panel button:disabled { opacity: .5; }
+.list { list-style: none; padding: 0; }
+.list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; border-top: 1px solid #dbe2da; padding-block: .75rem; }
+.list p { margin: .25rem 0; color: #42594a; }
+.list a { color: #175435; text-decoration: underline; }
+.upload { display: grid; gap: .3rem; font-size: .9rem; font-weight: 600; }

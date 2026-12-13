@@ -7,7 +7,8 @@ using Shared;
 
 namespace IdentityService.Services;
 
-public sealed class AccountAuthentication(UserManager<Account> users, IdentityDb db, TokenIssuer tokens, SessionStore sessions)
+public sealed class AccountAuthentication(UserManager<Account> users, IdentityDb db, TokenIssuer tokens, SessionStore sessions,
+    AvatarProtection avatarProtection, UploadMalwareScanner scanner, StoredFileScreening screening, FileIncidents incidents)
 {
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
 
@@ -156,33 +157,49 @@ public sealed class AccountAuthentication(UserManager<Account> users, IdentityDb
         return ProfileInfo(account, await db.AccountAvatars.AnyAsync(x => x.UserId == account.Id));
     }
 
-    public async Task UploadAvatar(string userId, Stream source)
+    public async Task UploadAvatar(string userId, Stream source, CancellationToken ct)
     {
         var account = await users.FindByIdAsync(userId) ?? throw new ApiException(401, "Tài khoản không tồn tại.");
         await using var buffer = new MemoryStream();
-        await source.CopyToAsync(buffer);
+        await source.CopyToAsync(buffer, ct);
         var bytes = buffer.ToArray();
         if (bytes.Length is 0 or > 5 * 1024 * 1024) throw new ApiException(400, "Ảnh đại diện phải nhỏ hơn 5 MB.");
+        await scanner.EnsureClean(bytes, ct);
         var type = AvatarType(bytes);
         if (type is null) throw new ApiException(400, "Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP hợp lệ.");
         var avatar = await db.AccountAvatars.SingleOrDefaultAsync(x => x.UserId == account.Id);
-        if (avatar is null) db.AccountAvatars.Add(new AccountAvatar { UserId = account.Id, Content = bytes, ContentType = type });
-        else { avatar.Content = bytes; avatar.ContentType = type; }
+        if (avatar is null)
+        {
+            avatar = new AccountAvatar { UserId = account.Id };
+            db.AccountAvatars.Add(avatar);
+        }
+        avatar.Content = avatarProtection.Protect(account.Id, bytes);
+        avatar.ContentType = type;
+        avatar.IsProtected = true;
         await db.SaveChangesAsync();
+        await incidents.Resolve(AvatarProtection.Source(account.Id), CancellationToken.None);
     }
 
-    public async Task<AvatarContent?> GetAvatar(string userId)
+    public async Task<AvatarContent?> GetAvatar(string userId, CancellationToken ct)
     {
         if (!Guid.TryParse(userId, out var id)) return null;
-        var avatar = await db.AccountAvatars.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id);
-        return avatar is null ? null : new AvatarContent(avatar.Content, avatar.ContentType);
+        var avatar = await db.AccountAvatars.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct);
+        if (avatar is null) return null;
+        var bytes = avatarProtection.Read(avatar);
+        await screening.EnsureAllowed(bytes, ct, AvatarProtection.Source(id));
+        return new AvatarContent(bytes, avatar.ContentType);
     }
 
     public async Task RemoveAvatar(string userId)
     {
         var account = await users.FindByIdAsync(userId) ?? throw new ApiException(401, "Tài khoản không tồn tại.");
         var avatar = await db.AccountAvatars.SingleOrDefaultAsync(x => x.UserId == account.Id);
-        if (avatar is not null) { db.AccountAvatars.Remove(avatar); await db.SaveChangesAsync(); }
+        if (avatar is not null)
+        {
+            db.AccountAvatars.Remove(avatar);
+            await db.SaveChangesAsync();
+        }
+        await incidents.Resolve(AvatarProtection.Source(account.Id), CancellationToken.None, removed: true);
     }
 
     private static UserProfileInfo ProfileInfo(Account account, bool hasAvatar) =>

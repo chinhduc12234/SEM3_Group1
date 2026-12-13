@@ -166,23 +166,39 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
     [Authorize, HttpGet("manager/campaigns/{campaignId:guid}/in-kind")]
     public async Task<InKindManagerView> ManagerInKind(Guid campaignId,
         [Range(1, 100_000)] int page = 1, [Range(1, 100)] int pageSize = 50,
-        [RegularExpression("^(PENDING|APPROVED|RECEIVED|REJECTED|CANCELLED|EXPIRED)$")] string? status = null,
+        [RegularExpression("^(PENDING|APPROVED|RECEIVED|REJECTED|CANCELLED|EXPIRED|RESCHEDULE_REQUIRED)$")] string? status = null,
         Guid? budgetItemId = null, CancellationToken ct = default)
     {
         var context = await campaigns.Get(campaignId, ct);
         if (!context.ManagerUserIds.Contains(Actor.UserId)) throw new ApiException(403, "Chỉ quản lý chiến dịch hoặc quản lý ngân sách được xem hiện vật.");
         var now = DateTimeOffset.UtcNow;
+        var window = InKindIntakeService.ReceivingWindow(context);
+        var (opens, closesBefore, changedAt) = window;
         var records = db.InKindPledges.AsNoTracking().Where(x => x.CampaignId == campaignId);
         if (budgetItemId is Guid itemId) records = records.Where(x => x.BudgetItemId == itemId);
-        if (status == "EXPIRED") records = records.Where(x => x.Status == "APPROVED" && x.ExpiresAt <= now);
-        else if (status == "APPROVED") records = records.Where(x => x.Status == status && (x.ExpiresAt == null || x.ExpiresAt > now));
-        else if (status is not null) records = records.Where(x => x.Status == status);
+        var annotated = records.Select(x => new
+        {
+            Pledge = x,
+            NeedsReschedule = x.Status == "APPROVED" && x.ReceivedQuantity < x.Quantity && x.ScheduledAt != null &&
+                (changedAt != null && (x.ReviewedAt ?? x.CreatedAt) < changedAt ||
+                 opens != null && x.ScheduledAt < opens || closesBefore != null && x.ScheduledAt >= closesBefore)
+        });
+        records = status switch
+        {
+            InKindIntakeService.RescheduleRequired => annotated.Where(x => x.NeedsReschedule).Select(x => x.Pledge),
+            "EXPIRED" => annotated.Where(x => !x.NeedsReschedule && x.Pledge.Status == "APPROVED" &&
+                x.Pledge.ExpiresAt <= now).Select(x => x.Pledge),
+            "APPROVED" => annotated.Where(x => !x.NeedsReschedule && x.Pledge.Status == "APPROVED" &&
+                (x.Pledge.ExpiresAt == null || x.Pledge.ExpiresAt > now)).Select(x => x.Pledge),
+            null => records,
+            _ => records.Where(x => x.Status == status)
+        };
         var totalCount = await records.CountAsync(ct);
         page = Math.Min(page, Math.Max(1, (int)Math.Ceiling((double)totalCount / pageSize)));
         var pledges = await records.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
         var summary = await progress.Summary(context, ct);
-        return new(summary.InKindTargets, pledges.Select(row => InKindIntakeService.View(row, now)).ToArray(), page, pageSize, totalCount);
+        return new(summary.InKindTargets, pledges.Select(row => InKindIntakeService.View(row, now, window)).ToArray(), page, pageSize, totalCount);
     }
 
     [Authorize, HttpPost("in-kind/{id:guid}/review")]
@@ -194,7 +210,7 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
         if (!await gate.Acquire(ct)) throw new ApiException(409, "Đang cập nhật mục tiêu hỗ trợ; vui lòng thử lại.");
         var context = await campaigns.Get(located.CampaignId, ct);
         if (!context.ManagerUserIds.Contains(Actor.UserId)) throw new ApiException(403, "Chỉ quản lý chiến dịch hoặc quản lý ngân sách được duyệt hiện vật.");
-        await readiness.EnsureEditable(context, ct);
+        await readiness.EnsureEditable(context, ct, allowLifecycleHold: request.Decision != "APPROVE");
         var pledge = await db.InKindPledges.SingleAsync(x => x.Id == id, ct);
         if (pledge.Status != "PENDING") throw new ApiException(409, "Đơn này đã được xử lý.");
         if (request.Decision == "APPROVE")

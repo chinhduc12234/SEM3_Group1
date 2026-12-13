@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "./AuthProvider";
+import { protectedReturnPath } from "../forms/signInReturnPath";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 
 export default function Protected({
@@ -18,7 +19,8 @@ export default function Protected({
   const router = useRouter();
   useEffect(() => {
     if (!loading && !sessionUnavailable && !user) {
-      const returnTo = window.location.pathname + window.location.search;
+      const { pathname, search, hash } = window.location;
+      const returnTo = protectedReturnPath(pathname, search, hash);
       router.replace("/login?" + new URLSearchParams({ returnTo }));
     }
   }, [loading, sessionUnavailable, user, router]);

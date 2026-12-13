@@ -25,6 +25,7 @@ public sealed class Campaign
     public Guid? ParentCampaignId { get; set; }
     public Campaign? ParentCampaign { get; set; }
     public string Status { get; set; } = "DRAFT";
+    public string? LifecycleStatus { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? SubmittedAt { get; set; }
@@ -120,6 +121,7 @@ public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext
         saved.HasIndex(x => new { x.UserId, x.SavedAt });
         saved.HasOne(x => x.Campaign).WithMany().HasForeignKey(x => x.CampaignId);
         var c = b.Entity<Campaign>();
+        c.Property(x => x.LifecycleStatus).HasMaxLength(12);
         c.HasIndex(x => new { x.OrganizationId, x.Status });
         c.HasIndex(x => new { x.Status, x.StartDate, x.EndDate });
         c.Property(x => x.Version).IsRowVersion();
@@ -150,7 +152,7 @@ public sealed class CampaignDb(DbContextOptions<CampaignDb> options) : DbContext
         b.Entity<CampaignMedia>().Property(x => x.Kind).HasMaxLength(20);
         b.Entity<CampaignMedia>().Property(x => x.FileName).HasMaxLength(200);
         b.Entity<CampaignMedia>().Property(x => x.StoragePath).HasMaxLength(200);
-        b.Entity<CampaignMedia>().Property(x => x.ContentType).HasMaxLength(60);
+        b.Entity<CampaignMedia>().Property(x => x.ContentType).HasMaxLength(100);
     }
 }
 public sealed class CampaignDbFactory : IDesignTimeDbContextFactory<CampaignDb>

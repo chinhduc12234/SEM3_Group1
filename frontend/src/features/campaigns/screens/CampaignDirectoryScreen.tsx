@@ -140,7 +140,7 @@ export default function CampaignDirectoryScreen() {
           <div className={campaignStyles.resultsHeading}>
             <div>
               <span>CHIẾN DỊCH CỘNG ĐỒNG</span>
-              <h3>Những hành trình đang mở</h3>
+              <h3>Chiến dịch đã công bố</h3>
             </div>
             {data && <p>{data.totalCount + " chiến dịch"}</p>}
           </div>
@@ -187,6 +187,7 @@ export default function CampaignDirectoryScreen() {
                   <div className={campaignStyles.cardMeta}>
                     <span data-public-translation="">{campaign.location}</span>
                     <span>{campaignTypes[campaign.campaignType ?? "CAMPAIGN"]}</span>
+                    {campaign.lifecycleStatus && <strong>{campaign.lifecycleStatus === "CANCELLED" ? "Đã hủy" : "Tạm hoãn"}</strong>}
                   </div>
                   <h3 data-public-translation="">
                     <Link href={`/chien-dich/${campaign.id}`}>{campaign.title}</Link>

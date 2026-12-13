@@ -52,7 +52,7 @@ public sealed class OrganizationMembers(OrganizationDb db, WorkspaceAccess acces
         }
         var members = await pageQuery.Include(x => x.Roles).ToListAsync(cancellationToken);
         accounts ??= await directory.Read(members.Select(x => x.UserId).OfType<Guid>(), cancellationToken);
-        return new { totalCount, page, pageSize, items = members.Select(x =>
+        var items = await Task.WhenAll(members.Select(async x =>
         {
             var account = FindAccount(accounts, x.UserId);
             return new
@@ -60,11 +60,12 @@ public sealed class OrganizationMembers(OrganizationDb db, WorkspaceAccess acces
                 x.Id, x.UserId, fullName = x.PersonnelName ?? account?.FullName ?? "Tài khoản không còn tồn tại",
                 email = canReadEmail ? account?.Email : null,
                 phone = owner ? x.PersonnelPhone : null,
-                photo = owner ? profiles.ReadPhoto(id, x.ProtectedPersonnelPhoto) : null,
+                photo = owner ? await profiles.ReadPhoto(id, x.Id, x.ProtectedPersonnelPhoto, cancellationToken) : null,
                 accountActive = account?.IsActive ?? false,
                 roles = WorkspaceAccess.Roles(x), x.IsActive, x.JoinedAt, version = Convert.ToBase64String(x.Version)
             };
-        }) };
+        }));
+        return new { totalCount, page, pageSize, items };
     }
 
     private static DirectoryAccount? FindAccount(Dictionary<Guid, DirectoryAccount> accounts, Guid? userId) =>
@@ -97,7 +98,7 @@ public sealed class OrganizationMembers(OrganizationDb db, WorkspaceAccess acces
             member.JoinedAt,
             phone = member.PersonnelPhone,
             identityNumber = profiles.ReadIdentity(id, member.ProtectedPersonnelIdentity),
-            photo = profiles.ReadPhoto(id, member.ProtectedPersonnelPhoto),
+            photo = await profiles.ReadPhoto(id, member.Id, member.ProtectedPersonnelPhoto, cancellationToken),
             roles = WorkspaceAccess.Roles(member),
             version = Convert.ToBase64String(member.Version)
         };
@@ -140,6 +141,7 @@ public sealed class OrganizationMembers(OrganizationDb db, WorkspaceAccess acces
         ApplyRoles(member, roles);
         access.Audit(id, actor.UserId, "MEMBER_PROFILE_UPDATED", new { memberId, member.UserId, roles });
         await access.Save(cancellationToken);
+        await profiles.ResolvePhoto(id, member.Id);
         return new { version = Convert.ToBase64String(member.Version) };
     }
 

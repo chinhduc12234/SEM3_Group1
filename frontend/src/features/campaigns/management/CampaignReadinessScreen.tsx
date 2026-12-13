@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/shared/api/api";
 import { Legend, ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import CampaignScheduleChangePanel from "./CampaignScheduleChangePanel";
+import CampaignLifecyclePanel from "./CampaignLifecyclePanel";
 import ReadinessGoodsSummary from "./budget/ReadinessGoodsSummary";
 import styles from "./CampaignReadinessScreen.module.css";
 import { ConfirmManagementAction, ManagementAction, ManagementHeader } from "./components/ManagementFlow";
@@ -181,8 +182,9 @@ export default function CampaignReadinessScreen() {
         })}</div>
       </section>
       </div>
-      {view.canStart && checks.some((check) => check.code === "PUBLICATION" && check.level === "PASS") &&
+      {view.canStart && checks.some((check) => (check.code === "PUBLICATION" && check.level === "PASS") || check.code === "LIFECYCLE") &&
         <CampaignScheduleChangePanel campaignId={campaignId} reload={() => setRevision((value) => value + 1)} />}
+      <CampaignLifecyclePanel campaignId={campaignId} revision={revision} reload={() => setRevision((value) => value + 1)} />
     </>}
   </div>;
 }

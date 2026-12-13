@@ -13,7 +13,8 @@ public sealed record CampaignStarted(Guid CampaignId, Guid SubmissionId, Guid St
 public sealed record LaunchContext(Guid CampaignId, Guid OrganizationId, string Title, string Status, string Version,
     Guid? SubmissionId, DateOnly? FirstDay, DateOnly? LastDay, string Timezone, bool HasLocation, bool HasActiveLeads, bool HasPendingChange,
     LaunchGroup[] Groups, decimal MinimumFunds, decimal VerifiedFunds, bool HasGoodsIntake, bool HasGoodsReceiver,
-    string[] AllowedConfirmations, bool CanStart, LaunchConfirmation[] Confirmations, CampaignStarted? Started);
+    string[] AllowedConfirmations, bool CanStart, LaunchConfirmation[] Confirmations, CampaignStarted? Started,
+    string? LifecycleStatus = null);
 public sealed record LaunchConfirmCommand(Guid UserId, string Version, Guid SubmissionId, string Section, string Stamp);
 public sealed record LaunchReadyCommand(string Version, Guid SubmissionId, string OperationsStamp, string FinanceStamp);
 public sealed record LaunchStartCommand(Guid UserId, string Version, Guid SubmissionId, string OperationsStamp,

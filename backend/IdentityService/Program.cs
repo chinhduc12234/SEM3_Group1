@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using IdentityService.Data;
 using IdentityService.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Shared;
 
@@ -20,13 +21,29 @@ builder.Services.AddIdentityCore<Account>(o =>
 builder.Services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210000);
 builder.Services.AddSingleton<TokenIssuer>();
 builder.Services.AddScoped<AccountAuthentication>();
+builder.Services.AddSingleton<AvatarProtection>();
+builder.Services.AddSingleton<UploadMalwareScanner>();
+builder.Services.AddSingleton<StoredFileScreening>();
+builder.Services.AddScoped<StoredFileScanRun>();
+builder.Services.AddDataProtection().SetApplicationName("GiveAid.Identity")
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Protection:KeyDirectory"] ??
+        Path.Combine(builder.Environment.ContentRootPath, ".keys")));
 builder.Services.AddScoped<AccountDirectory>();
 var app = builder.Build();
+if (args.Contains("--scan-stored-files"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+    Environment.ExitCode = await services.GetRequiredService<AvatarProtection>().ScanExisting(
+        services.GetRequiredService<IdentityDb>(), services.GetRequiredService<StoredFileScanRun>(), app.Lifetime.ApplicationStopping);
+    return;
+}
 if (args.Contains("--migrate"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<IdentityDb>();
     await db.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<AvatarProtection>().ProtectExisting(db, app.Lifetime.ApplicationStopping);
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var role in new[] { "USER", "ADMIN" })
         if (!await roles.RoleExistsAsync(role))

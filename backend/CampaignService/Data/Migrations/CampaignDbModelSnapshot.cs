@@ -93,6 +93,10 @@ namespace CampaignService.Data.Migrations
                     b.Property<DateTimeOffset?>("LaunchReadyNotifiedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("LifecycleStatus")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(400)
@@ -564,8 +568,8 @@ namespace CampaignService.Data.Migrations
 
                     b.Property<string>("ContentType")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("FileName")
                         .IsRequired()

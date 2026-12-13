@@ -18,12 +18,12 @@ public interface IVolunteerRegistrationRepository
     Task<int> CountSubmitted(Guid campaignId, CancellationToken ct);
     Task<int> CountConfirmedVolunteers(Guid campaignId, CancellationToken ct);
     Task<SqlSessionLock> LockCampaign(Guid campaignId, CancellationToken ct);
-    Task<VolunteerRegistration[]> Mine(Guid userId, int page, Guid? campaignId, CancellationToken ct);
+    Task<VolunteerRegistration[]> Mine(Guid userId, int page, Guid? campaignId, string? stage, CancellationToken ct);
     Task<VolunteerParticipationHistory[]> ParticipationHistory(Guid userId, int page, CancellationToken ct);
     Task<VolunteerRemovalHistory[]> RemovalHistory(Guid userId, int page, Guid? registrationId, CancellationToken ct);
     Task<VolunteerRegistration[]> UnconfirmedAssignments(Guid campaignId, CancellationToken ct);
     Task<Guid[]> CampaignsWithQueue(CancellationToken ct);
-    Task<VolunteerRegistration[]> Waitlist(Guid campaignId, CancellationToken ct);
+    Task<VolunteerRegistration[]> Waitlist(Guid campaignId, int offset, int limit, CancellationToken ct);
     Task<int> CountPending(Guid campaignId, CancellationToken ct);
     Task<VolunteerGroupAssignment[]> GroupMembers(Guid campaignId, Guid groupId, CancellationToken ct);
     void Add(VolunteerRegistration registration);

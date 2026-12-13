@@ -19,6 +19,11 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
         [Range(1, 100000)] int page = 1, CancellationToken ct = default)
         => service.Nearby(provinces, online, page, ct);
 
+    [HttpGet("participation-summaries")]
+    public Task<CampaignParticipationSummary[]> ParticipationSummaries(
+        [FromQuery(Name = "id"), MinLength(1), MaxLength(20)] Guid[] ids, CancellationToken ct) =>
+        service.ParticipationSummaries(ids, ct);
+
     [HttpGet("public/organization/{org:guid}")]
     public Task<object> PublicOrganization(Guid org, [Range(1, 100000)] int page = 1, CancellationToken ct = default)
         => service.List(null, null, page, null, null, ct, publicOrganization: org);
@@ -37,6 +42,11 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
         service.AssignedWork(org, Actor, page, ct);
     [HttpGet("{id:guid}")] public Task<CampaignView> Detail(Guid id, CancellationToken ct) => service.Detail(id, OptionalActor, false, ct);
     [Authorize, HttpGet("{id:guid}/manage")] public Task<CampaignView> Manage(Guid id, CancellationToken ct) => service.Detail(id, Actor, true, ct);
+    [Authorize, HttpPost("{id:guid}/lifecycle")]
+    public Task<CampaignView> ChangeLifecycle(Guid id, CampaignLifecycleRequest request, CancellationToken ct) =>
+        service.ChangeLifecycle(id, request, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/lifecycle")]
+    public Task<CampaignLifecycleControls> LifecycleControls(Guid id, CancellationToken ct) => service.LifecycleControls(id, Actor, ct);
     [Authorize, HttpGet("{id:guid}/schedule-change")]
     public Task<ScheduleChangeView> ScheduleChange(Guid id, CancellationToken ct) => service.ScheduleChange(id, Actor, ct);
     [Authorize, HttpPost("{id:guid}/schedule-change")]
@@ -125,8 +135,9 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     public async Task<IActionResult> Media(Guid id, Guid mediaId, CancellationToken ct)
     {
         var media = await service.Download(id, mediaId, OptionalActor, ct);
-        if (media.Kind == "ACTIVITY_REPORT") Response.Headers.CacheControl = "private, no-store";
-        Response.Headers.ContentDisposition = media.Kind == "DOCUMENT" ? "attachment" : "inline";
+        Response.Headers.CacheControl = "private, no-store";
+        if (media.Kind == "DOCUMENT") return File(media.Content, media.ContentType, media.FileName);
+        Response.Headers.ContentDisposition = "inline";
         return File(media.Content, media.ContentType);
     }
 }

@@ -7,9 +7,10 @@ using OrganizationService.Data;
 
 namespace OrganizationService.Services;
 
-public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAccess access, IDataProtectionProvider protection)
+public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAccess access, IDataProtectionProvider protection,
+    OrganizationFiles files, OrganizationStoredFiles storedFiles)
 {
-    private readonly IDataProtector media = protection.CreateProtector("GiveAid.Organization.WorkspaceMedia.v1");
+    private readonly IDataProtector media = protection.CreateProtector(OrganizationStoredFiles.WorkspacePurpose);
 
     public async Task<object> Mine(OrganizationActor actor)
     {
@@ -80,22 +81,24 @@ public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAcc
         if (kind is not ("logo" or "cover")) throw new Shared.ApiException(400, "Loại ảnh không hợp lệ.");
         var profile = await db.Workspaces.SingleAsync(x => x.OrganizationId == id);
         WorkspaceAccess.Match(profile.Version, version);
-        var upload = await OrganizationFiles.Read(file, true, (kind == "logo" ? 2 : 5) * 1024 * 1024, cancellationToken);
+        var upload = await files.Read(file, true, (kind == "logo" ? 2 : 5) * 1024 * 1024, cancellationToken);
         if (kind == "logo") { profile.ProtectedLogo = media.Protect(upload.Bytes); profile.LogoType = upload.ContentType; }
         else { profile.ProtectedCover = media.Protect(upload.Bytes); profile.CoverType = upload.ContentType; }
         profile.UpdatedAt = DateTimeOffset.UtcNow;
         access.Audit(id, actor.UserId, "ORGANIZATION_IMAGE_UPDATED", new { kind });
         await access.Save(cancellationToken);
+        await storedFiles.Resolve(OrganizationStoredFiles.WorkspaceSource(id, kind));
         return Profile(profile);
     }
 
-    public async Task<(byte[] Content, string ContentType)?> Image(OrganizationActor actor, Guid id, string kind)
+    public async Task<(byte[] Content, string ContentType)?> Image(OrganizationActor actor, Guid id, string kind, CancellationToken ct)
     {
         await access.Require(id, actor);
         var profile = await db.Workspaces.SingleAsync(x => x.OrganizationId == id);
         var bytes = kind == "logo" ? profile.ProtectedLogo : kind == "cover" ? profile.ProtectedCover : null;
         if (bytes is null) return null;
-        return (media.Unprotect(bytes), kind == "logo" ? profile.LogoType! : profile.CoverType!);
+        return (await storedFiles.WorkspaceImage(bytes, OrganizationStoredFiles.WorkspaceSource(id, kind), ct),
+            kind == "logo" ? profile.LogoType! : profile.CoverType!);
     }
 
     private static object Profile(OrganizationWorkspace p) => new
