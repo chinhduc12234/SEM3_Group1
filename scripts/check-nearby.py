@@ -77,6 +77,19 @@ def fixture_checks():
     assert get(f"/api/campaigns/{campaign}")["id"] == campaign
     print("PASS published multi-day Sơn La program, region, open group and approved relocation")
 
+    legacy_address = {"mode": "LEGACY", "province": {"code": 74, "name": "Bình Dương"},
+                      "district": {"code": 718, "name": "Thủ Dầu Một"},
+                      "ward": {"code": 25741, "name": "Hiệp Thành"}, "detail": "Community hall"}
+    legacy, _, _ = prelaunch["create_program"](
+        org, manager, owner, ops, finance, lead, today, first, published_address=legacy_address)
+    first_page = get(route + "?province=79")
+    matches = [row for row in first_page["items"] if row["id"] == legacy]
+    assert matches, "Current TP.HCM filter must include programs saved under the legacy Bình Dương code"
+    assert all(day["provinceCode"] == 79 and day["province"] == "Bình Dương" for day in matches[0]["days"])
+    assert all(row["id"] != legacy for row in get(route + "?province=75")["items"])
+    print("PASS legacy Bình Dương address matches TP.HCM and retains the saved public address")
+
+
 
 if __name__ == "__main__":
     main()

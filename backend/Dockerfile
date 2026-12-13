@@ -11,11 +11,11 @@ COPY backend/CampaignLaunchService/CampaignLaunchService.csproj ./backend/Campai
 COPY backend/DonationService/DonationService.csproj ./backend/DonationService/
 COPY backend/VolunteerService/VolunteerService.csproj ./backend/VolunteerService/
 COPY backend/ContentService/ContentService.csproj ./backend/ContentService/
-# Preserve dependency restore across feature edits; adding source code does not invalidate this layer.
-RUN --mount=type=cache,id=giveaid-nuget,target=/root/.nuget/packages dotnet restore Give-AID.slnx
+# Keep restored packages in the build layer so cached restores also work after cache mounts are pruned.
+RUN dotnet restore Give-AID.slnx
 COPY backend/ ./backend/
 ARG SERVICE
-RUN --mount=type=cache,id=giveaid-nuget,target=/root/.nuget/packages dotnet publish backend/${SERVICE}/${SERVICE}.csproj -c Release -o /app --no-restore --no-self-contained
+RUN dotnet publish backend/${SERVICE}/${SERVICE}.csproj -c Release -o /app --no-restore --no-self-contained
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG SERVICE
 ENV SERVICE_NAME=${SERVICE}
