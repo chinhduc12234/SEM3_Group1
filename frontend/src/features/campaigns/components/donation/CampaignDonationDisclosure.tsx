@@ -25,7 +25,7 @@ export default function CampaignDonationDisclosure({ campaignId, revision }: { c
     return () => controller.abort();
   }, [campaignId, open, page, revision, retry]);
   return <details className={styles.disclosure} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Kê khai ủng hộ mô phỏng</summary>
+    <summary>Kê khai ủng hộ</summary>
     {open && <div className={styles.disclosureBody}>
       {error && <div><p role="alert">{error}</p> <button type="button" className={styles.secondary} onClick={() => setRetry((value) => value + 1)}>Tải lại kê khai</button></div>}
       {!rows && !error && <p role="status">Đang tải kê khai…</p>}

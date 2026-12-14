@@ -77,7 +77,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         EnsureSandboxEnabled();
         var account = payerAccountNumber.Trim();
         if (account.Length is < 6 or > 20 || account.Any(character => !char.IsAsciiDigit(character)))
-            throw new ApiException(400, "Số tài khoản thử nghiệm chỉ gồm 6–20 chữ số.");
+            throw new ApiException(400, "Số tài khoản chỉ gồm 6–20 chữ số.");
         var campaignId = await FindCampaign(donationId, userId, ct);
         await using var gate = await Lock(campaignId, ct);
         var context = await campaigns.Get(campaignId, ct, includeRecipients: false);
@@ -222,7 +222,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
 
     private async Task<SandboxOtpChallenge> ValidateOtp(DonationRecord donation, string code, DateTimeOffset now, CancellationToken ct)
     {
-        if (donation.Status != "OTP_PENDING") throw new ApiException(409, "Hãy nhập số tài khoản sandbox để nhận OTP trước.");
+        if (donation.Status != "OTP_PENDING") throw new ApiException(409, "Nhập thông tin thanh toán trước.");
         var challenge = await db.SandboxOtpChallenges.SingleOrDefaultAsync(x => x.DonationId == donation.Id, ct)
             ?? throw new ApiException(409, "Chưa tạo mã OTP sandbox cho giao dịch này.");
         if (challenge.UsedAt is not null) throw new ApiException(409, "Mã OTP này đã được sử dụng.");

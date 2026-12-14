@@ -61,7 +61,7 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
 
                 when (status) {
                     "PENDING", "OTP_PENDING" -> SandboxQrPayment(gateway, id) { latestPayment = it }
-                    "EXPIRED" -> Section("Giao dịch thử nghiệm đã hết hạn", "Quay lại để tạo khoản quyên góp mới.")
+                    "EXPIRED" -> Section("Đã hết thời gian xác nhận", "Quay lại để tạo khoản quyên góp mới.")
                 }
             }
         }

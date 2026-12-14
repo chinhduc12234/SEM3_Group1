@@ -1,8 +1,6 @@
 package com.example.giveaid
 
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,21 +105,25 @@ internal fun ExecutionScreen(gateway: Gateway, id: String) {
 }
 
 @Composable
-private fun Attendance(attendance: JSONObject, state: FormState, save: suspend (JSONArray) -> Unit) {
+internal fun Attendance(attendance: JSONObject, state: FormState, save: suspend (JSONArray) -> Unit) {
     val entries = attendance.rows("entries")
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val marks = remember { mutableStateMapOf<String, Boolean>() }
+    val marks = remember { mutableStateMapOf<String, String>() }
+    fun status(entry: JSONObject) = marks[entry.text("registrationId")] ?: entry.text("status")
     OutlinedButton({ expanded = !expanded }) { Text(if (expanded) "Ẩn điểm danh" else "Điểm danh ngày đầu") }
     if (expanded) {
+        Text("Chọn có mặt hoặc vắng mặt cho từng người.")
         entries.forEach { entry ->
             val id = entry.text("registrationId")
-            Check(entry.text("fullName") + copy(" · Có mặt"), marks[id] ?: (entry.text("status") == "PRESENT")) { marks[id] = it }
+            Text(entry.text("fullName"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(status(entry) == "PRESENT", { marks[id] = "PRESENT" }, { Text("Có mặt") })
+                FilterChip(status(entry) == "ABSENT", { marks[id] = "ABSENT" }, { Text("Vắng mặt") })
+            }
         }
-        Primary("Lưu điểm danh", !state.busy) {
+        Primary("Lưu điểm danh", !state.busy && entries.all { status(it) in listOf("PRESENT", "ABSENT") }) {
             val body = JSONArray(entries.map { entry ->
-                val id = entry.text("registrationId")
-                val present = marks[id] ?: (entry.text("status") == "PRESENT")
-                json("registrationId" to id, "status" to if (present) "PRESENT" else "ABSENT")
+                json("registrationId" to entry.text("registrationId"), "status" to status(entry))
             })
             state.run("Đã lưu điểm danh.") { save(body) }
         }
@@ -197,13 +198,12 @@ private fun ActivityEntry(gateway: Gateway, path: String, item: JSONObject, enab
     }
 }
 
-private data class ProposedSlot(val start: String, val end: String, val location: String)
+internal data class ProposedSlot(val start: String, val end: String, val location: String)
 private val timeText = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
 @Composable
-private fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, action: String, reusable: List<JSONObject>,
-    cancel: () -> Unit, submit: suspend (String, String?, String, ProposedSlot?) -> Unit) {
-    val context = LocalContext.current
+internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, action: String, reusable: List<JSONObject>,
+    cancel: () -> Unit, photoPath: String? = "$path/evidence", submit: suspend (String, String?, String, ProposedSlot?) -> Unit) {
     val state = formState()
     var note by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
@@ -217,52 +217,48 @@ private fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, actio
     val validSlot = !reschedule || (timeText.matches(start) && timeText.matches(end) && start < end && location.isNotBlank() &&
         (start != item.text("start").take(5) || end != item.text("end").take(5) || location.trim() != item.text("location")))
     var image by remember { mutableStateOf<ByteArray?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        if (bitmap != null) state.run {
-            image = encodePhoto(bitmap)
-            selected = ""
-            uploaded = false
-            reportId = UUID.randomUUID().toString()
-        }
-    }
     AlertDialog(onDismissRequest = { if (!state.busy) cancel() },
         title = { Text(when (action) {
             "COMPLETE" -> "Xác nhận hoàn thành"
             "EVIDENCE" -> "Gửi ảnh minh chứng"
             "RESCHEDULE" -> "Đề xuất đổi lịch"
-            else -> "Báo cáo phát sinh"
+            "REPORT" -> "Cập nhật tình hình"
+            "INCIDENT" -> "Báo cáo sự cố"
+            else -> "Đề xuất hủy chặng"
         }) },
         text = {
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (action == "EXCEPTION") Text("Chặng chỉ bị hủy sau khi quản lý phê duyệt.")
+                if (action == "INCIDENT") Text("Ảnh và mô tả sự cố sẽ được gửi cho chủ tổ chức. Lịch vẫn giữ nguyên.")
+                if (photoPath != null) Text("Cần một ảnh minh chứng.")
                 Field(if (action == "EVIDENCE") "Ghi chú cho ảnh" else "Nội dung báo cáo", note,
-                    { note = it.take(when (action) { "EVIDENCE" -> 500; "RESCHEDULE" -> 1000; else -> 2000 }) }, multiline = true)
+                    { note = it.take(when (action) { "EVIDENCE", "REPORT" -> 500; "INCIDENT" -> 470; "RESCHEDULE", "EXCEPTION" -> 1000; else -> 2000 }) }, multiline = true)
+                if ((reschedule || action == "EXCEPTION") && note.trim().length < 5)
+                    Text("Nhập lý do thay đổi ít nhất 5 ký tự.", style = MaterialTheme.typography.bodySmall)
                 if (reschedule) {
                     Text("Lịch chỉ thay đổi sau khi quản lý chiến dịch duyệt.")
                     Field("Giờ bắt đầu (HH:mm)", start, { start = it.take(5) })
                     Field("Giờ kết thúc (HH:mm)", end, { end = it.take(5) })
                     Field("Địa điểm", location, { location = it.take(400) })
+                    if (!validSlot) Text(if (!timeText.matches(start) || !timeText.matches(end) || start >= end || location.isBlank())
+                        "Kiểm tra giờ bắt đầu, giờ kết thúc và địa điểm." else "Giờ hoặc địa điểm mới phải khác lịch hiện tại.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
                 if (action == "COMPLETE") Field("Lý do còn nhiệm vụ mở (nếu có)", reason, { reason = it.take(500) }, multiline = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickImage({ uri -> state.run {
-                        image = compressPhoto(context, uri)
-                        selected = ""
-                        uploaded = false
-                        reportId = UUID.randomUUID().toString()
-                    } }, !state.busy)
-                    OutlinedButton({ runCatching { camera.launch(null) }.onFailure {
-                        state.run { throw IllegalArgumentException("Thiết bị không mở được máy ảnh. Hãy chọn ảnh có sẵn.") }
-                    } }, enabled = !state.busy) { Text("Chụp ảnh") }
+                if (photoPath != null && !uploaded) ReportPhotoPicker(state) {
+                    image = it
+                    selected = ""
+                    reportId = UUID.randomUUID().toString()
                 }
                 val preview = remember(image) { image?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-                if (preview != null) Image(preview, "Xem trước ảnh đã chọn", Modifier.fillMaxWidth().height(78.dp))
+                if (preview != null) Image(preview, copy("Xem trước ảnh đã chọn"), Modifier.fillMaxWidth().height(78.dp))
                 if (action != "EVIDENCE" && !uploaded && reusable.isNotEmpty()) {
                     Text("Hoặc chọn ảnh đã gửi")
                     reusable.forEach { evidence ->
                         val evidenceId = evidence.text("id")
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             RadioButton(selected == evidenceId, { selected = evidenceId }, enabled = !state.busy)
-                            Text(evidence.text("note").ifBlank { evidence.text("sentAt").take(16).replace("T", " ") })
+                            Text(workCopy(evidence.text("note")).ifBlank { evidence.text("sentAt").take(16).replace("T", " ") })
                         }
                     }
                 }
@@ -272,14 +268,14 @@ private fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, actio
         }, confirmButton = {
             TextButton({
                 state.run {
-                    if (!uploaded && selected.isEmpty()) {
-                        gateway.photo("$path/evidence", "file", requireNotNull(image), mapOf("reportId" to reportId, "note" to note.take(500)))
+                    if (photoPath != null && !uploaded && selected.isEmpty()) {
+                        gateway.photo(photoPath, "file", requireNotNull(image), mapOf("reportId" to reportId, "note" to (if (action == "INCIDENT") "[Sự cố / Incident] " else "") + note.trim().take(500)))
                         uploaded = true
                     }
                     val slot = if (reschedule) ProposedSlot("$start:00", "$end:00", location.trim()) else null
                     submit(note.trim(), reason.trim().takeIf(String::isNotBlank), selected.ifEmpty { reportId }, slot)
                 }
-            }, enabled = !state.busy && validSlot && (action == "EVIDENCE" || note.trim().length >= if (reschedule) 5 else 1) &&
-                (image != null || uploaded || selected.isNotEmpty())) { Text(if (action == "EVIDENCE") "Gửi ảnh" else "Gửi cập nhật") }
+            }, enabled = !state.busy && validSlot && (action == "EVIDENCE" || note.trim().length >= if (reschedule || action == "EXCEPTION") 5 else 1) &&
+                (photoPath == null || image != null || uploaded || selected.isNotEmpty())) { Text(if (action == "EVIDENCE") "Gửi ảnh" else "Gửi cập nhật") }
         }, dismissButton = { TextButton(cancel, enabled = !state.busy) { Text("Hủy") } })
 }

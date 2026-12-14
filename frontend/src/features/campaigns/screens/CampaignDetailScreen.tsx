@@ -122,7 +122,7 @@ export default function CampaignDetailScreen() {
                     {(campaign.lifecycle?.status === "POSTPONED" || campaign.lifecycle?.status === "CANCELLED") &&
                       <section id="tham-gia" className={campaignStyles.detailSection}>
                         <h2>{campaign.lifecycle.status === "POSTPONED" ? "Chiến dịch đang tạm hoãn" : "Chiến dịch đã hủy"}</h2>
-                        <p>{campaign.lifecycle.reason}</p>
+                        <p data-public-translation="">{campaign.lifecycle.reason}</p>
                         {campaign.lifecycle.status === "POSTPONED" && campaign.lifecycle.proposedStartDate &&
                           <p>Ngày dự kiến {date(campaign.lifecycle.proposedStartDate)}</p>}
                         <p>{campaign.lifecycle.status === "POSTPONED" ? "Các đăng ký và lịch giao hiện vật đang tạm dừng."
@@ -131,7 +131,7 @@ export default function CampaignDetailScreen() {
                     {!campaign.publicOutcome && campaign.lifecycle?.status === "ACTIVE" && campaign.lifecycle.scheduleMoved &&
                       <section className={campaignStyles.detailSection}>
                         <h2>Chiến dịch đã mở lại với lịch mới</h2>
-                        <p>{campaign.lifecycle.reason}</p>
+                        <p data-public-translation="">{campaign.lifecycle.reason}</p>
                         <p>Kiểm tra lịch nhóm trong <Link href={`/account/participation?campaignId=${campaign.id}`}>Hồ sơ tham gia</Link> hoặc
                           giờ giao mới trong <Link href="/account/payments">Ủng hộ của tôi</Link>.</p>
                       </section>}

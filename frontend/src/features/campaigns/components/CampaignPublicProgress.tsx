@@ -40,7 +40,7 @@ export default function CampaignPublicProgress({ campaign, revision }: { campaig
           {money && <>
           <ProgressTrack limit={money.targetAmount || goalAmount} segments={[{ value: money.donatedAmount, tone: "positive" }]}
             label={t("Tiến độ gây quỹ")} />
-          {!!money.simulatedAmount && <span>{t("Trong đó, ủng hộ mô phỏng")} {cash.format(money.simulatedAmount)}</span>}
+          {!!money.simulatedAmount && <span>{t("Trong đó, ghi nhận qua luồng nội bộ")} {cash.format(money.simulatedAmount)}</span>}
           </>}
           {!money && failed.money && <span>{t("Chưa tải được tiến độ ủng hộ")}</span>}
         </>} />}

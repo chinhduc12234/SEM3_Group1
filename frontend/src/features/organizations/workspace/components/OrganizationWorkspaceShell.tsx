@@ -86,6 +86,7 @@ function Shell({ children }: { children: ReactNode }) {
     ["/work", "Việc của tôi", "work", !!data && !isMemberOnly],
     ["/campaigns", data?.roles.includes("CAMPAIGN_MANAGER") ? "Chiến dịch và sự kiện" : "Duyệt và phân công", "folder",
       isOwner || data?.roles.includes("CAMPAIGN_MANAGER")],
+    ["/feed", "Bảng tin", "file", isOwner],
     ["/operations", "Lịch và phân công", "operations", isCoordinator],
     ["/volunteers", "Tình nguyện viên", "people", isCoordinator],
     ["/budget", "Ngân sách và quyên góp", "folder", data?.roles.includes("FINANCE_MANAGER")],

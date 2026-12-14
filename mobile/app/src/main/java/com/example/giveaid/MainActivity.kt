@@ -170,6 +170,42 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
     var supportEntry by rememberSaveable { mutableIntStateOf(0) }
     var unread by remember { mutableIntStateOf(0) }
     var routes by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    // Resolve organization roles before mounting any public navigation, including saved destinations.
+    if (!restoring && account != null) {
+        val user = requireNotNull(account)
+        val access = rememberServerData(user.getString("id"), live = false) {
+            coordinatorSpaces(model.gateway)
+        }
+        val spaces = access.result?.getOrNull()
+        if (spaces == null || spaces.isNotEmpty()) {
+            SideEffect {
+                WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                    .isAppearanceLightStatusBars = false
+            }
+            LaunchedEffect(Unit) {
+                routes = arrayListOf()
+                guest = false
+                tab = Destination.HOME
+            }
+            Surface(Modifier.fillMaxSize(), color = Forest) {
+                if (spaces != null) CompositionLocalProvider(LocalCoordinator provides true) {
+                    CoordinatorDashboard(model, user, spaces)
+                }
+                else Column(Modifier.safeDrawingPadding().padding(24.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    BrandMark(Modifier.size(72.dp))
+                    Spacer(Modifier.height(20.dp))
+                    if (access.result == null) CircularProgressIndicator(color = Color.White)
+                    else {
+                        Text("Không thể xác minh quyền truy cập.", color = Color.White)
+                        Button(access::refresh) { Text("Thử lại") }
+                        TextButton({ scope.launch { model.clearLocalSession() } }) { Text("Đăng xuất", color = Color.White) }
+                    }
+                }
+            }
+            return
+        }
+    }
     val current = routes.lastOrNull()
     LaunchedEffect(account?.text("id"), current) {
         unread = 0
@@ -383,22 +419,24 @@ internal fun TabIcon(index: Int) {
     Canvas(Modifier.size(22.dp)) {
         val u = size.width / 24
         fun line(x: Int, y: Int, a: Int, b: Int) = drawLine(ink, Offset(x*u, y*u), Offset(a*u,b*u), 1.8f*u)
-        fun path(vararg coord: Int) = drawPath(Path().apply {
-            moveTo(coord[0]*u, coord[1]*u)
-            for (i in 2 until coord.size step 2) lineTo(coord[i]*u, coord[i+1]*u)
-        }, ink, style = Stroke(1.8f*u))
+        // Draw outline glyphs as individual strokes. This is more reliable than
+        // Path rendering on the app's current Android/emulator graphics stack.
+        fun path(vararg coord: Int) {
+            for (i in 2 until coord.size step 2) {
+                line(coord[i - 2], coord[i - 1], coord[i], coord[i + 1])
+            }
+        }
         when (index) {
             0 -> path(2,11,12,3,22,11,20,11,20,21,14,21,14,15,10,15,10,21,4,21,4,11,2,11)
             1 -> { drawCircle(ink, 7*u, Offset(10*u, 10*u), style = Stroke(1.8f*u)); line(15,15,22,22) }
             2 -> { path(5,3,19,3,19,21,5,21,5,3); line(8,8,16,8); line(8,12,16,12); line(8,16,13,16) }
             3 -> { path(3,17,6,14,6,8,8,4,12,3,16,4,18,8,18,14,21,17,3,17); line(10,21,14,21) }
-            5 -> drawPath(Path().apply {
-                moveTo(12*u, 21*u)
-                cubicTo(4*u, 16*u, 2*u, 12*u, 2*u, 8*u)
-                cubicTo(2*u, 3*u, 8*u, 1*u, 12*u, 6*u)
-                cubicTo(16*u, 1*u, 22*u, 3*u, 22*u, 8*u)
-                cubicTo(22*u, 12*u, 20*u, 16*u, 12*u, 21*u)
-            }, ink, style = Stroke(1.8f*u))
+            5 -> {
+                val heart = listOf(12 to 21, 9 to 19, 6 to 16, 3 to 12, 2 to 8,
+                    3 to 4, 6 to 2, 9 to 3, 12 to 6, 15 to 3, 18 to 2,
+                    21 to 4, 22 to 8, 21 to 12, 18 to 16, 15 to 19, 12 to 21)
+                heart.zipWithNext().forEach { (a, b) -> line(a.first, a.second, b.first, b.second) }
+            }
             6 -> { path(11,4,3,12,11,20); line(3,12,22,12) }
             else -> { drawCircle(ink, 4*u, Offset(12*u, 7*u), style = Stroke(1.8f*u)); path(4,22,4,18,7,15,17,15,20,18,20,22) }
         }
@@ -472,9 +510,14 @@ internal class FormState(private val scope: kotlinx.coroutines.CoroutineScope) {
     return remember(scope) { FormState(scope) }
 }
 
+private val LocalCoordinator = staticCompositionLocalOf { false }
+
+@Composable
+private fun feedbackMessage(value: String) = if (LocalCoordinator.current) workCopy(value) else value
+
 @Composable internal fun Feedback(state: FormState) {
     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (state.message.isNotEmpty()) Text(state.message, color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    if (state.message.isNotEmpty()) Text(feedbackMessage(state.message), color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
 }
 
 @Composable internal fun <T> Load(
@@ -491,7 +534,7 @@ internal class FormState(private val scope: kotlinx.coroutines.CoroutineScope) {
     when {
         ready == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
         ready.isFailure -> {
-            Text(errorMessage(ready.exceptionOrNull() as Exception), color = MaterialTheme.colorScheme.error)
+            Text(feedbackMessage(errorMessage(ready.exceptionOrNull() as Exception)), color = MaterialTheme.colorScheme.error)
             OutlinedButton(state::refresh) { Text("Thử lại") }
         }
         else -> content(ready.getOrThrow(), state::refresh)

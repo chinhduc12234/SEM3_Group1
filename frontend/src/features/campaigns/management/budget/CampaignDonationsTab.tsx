@@ -127,7 +127,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
         : !view ? <p role="status" className={css.empty}>Đang tải khoản ủng hộ…</p> : <>
       <MoneyProgress summary={view.summary} pendingCount={view.pendingCount} />
       <section aria-labelledby="donor-list-title">
-        <h4 id="donor-list-title">Danh sách giao dịch mô phỏng</h4>
+        <h4 id="donor-list-title">Danh sách giao dịch</h4>
         <form className={css.filters} onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -145,7 +145,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
           <button type="submit">Lọc giao dịch</button>
         </form>
         {!view.donations.length ? <p className={css.empty}>Chưa có giao dịch phù hợp.</p> : <div className={css.tableWrap}>
-          <table className={css.table}><thead><tr><th>Người ủng hộ</th><th>Ủng hộ cho</th><th>Số tiền</th><th>Tài khoản thử nghiệm</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
+          <table className={css.table}><thead><tr><th>Người ủng hộ</th><th>Ủng hộ cho</th><th>Số tiền</th><th>4 số cuối tài khoản</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
             <tbody>{view.donations.map((row) => <tr key={row.id}>
               <td><span translate="no">{row.donorName}</span><small>{row.donorEmail}</small><small>{row.reference}</small></td>
               <td>{row.targetName}</td><td>{money(row.amount)}</td><td>{row.payerAccountLast4 ? `•••• ${row.payerAccountLast4}` : "Chưa nhập"}</td>

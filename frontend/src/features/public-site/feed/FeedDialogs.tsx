@@ -120,6 +120,20 @@ export function Composer({ publishers, close, onPublish }: {
   publishers: Publisher[]; close: () => void; onPublish: () => void;
 }) {
   const { t } = useLocale();
+  const [sending, setSending] = useState(false);
+  return <FeedDialog title={t("Đăng bài trên Bảng tin")} close={close} busy={sending}>
+    <FeedPostForm publishers={publishers} chooseOrganization onPublish={onPublish} onSendingChange={setSending} />
+  </FeedDialog>;
+}
+
+export function FeedPostForm({ publishers, chooseOrganization = false, onPublish, onSendingChange }: {
+  publishers: Publisher[];
+  chooseOrganization?: boolean;
+  onPublish: () => void;
+  onSendingChange?: (sending: boolean) => void;
+}) {
+  const { t, locale } = useLocale();
+  const maxBodyLength = 3000;
   const [organization, setOrganization] = useState(publishers[0].id);
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
@@ -132,49 +146,65 @@ export function Composer({ publishers, close, onPublish }: {
     data.set("body", body.trim());
     photos.forEach((photo) => data.append("images", photo));
     setSending(true);
+    onSendingChange?.(true);
     setError("");
     try {
       await api(`/api/organizations/${organization}/workspace/feed`, { method: "POST", body: data });
+      setBody("");
+      setPhotos([]);
       onPublish();
     } catch (failure) {
       setError((failure as Error).message);
+    } finally {
       setSending(false);
+      onSendingChange?.(false);
     }
   }
   return (
-    <FeedDialog title={t("Đăng bài trên Bảng tin")} close={close} busy={sending}>
-      <form className={styles.form} onSubmit={submit}>
-        <label>{t("Tổ chức")}
-          <select value={organization} disabled={sending} onChange={(event) => setOrganization(event.target.value)}>
-            {publishers.map((item) => <option key={item.id} value={item.id}>{item.legalName}</option>)}
-          </select>
-        </label>
-        <label>{t("Nội dung")}
-          <textarea required maxLength={3000} rows={6} value={body} disabled={sending} onChange={(event) => setBody(event.target.value)} />
-        </label>
-        <span className={styles.muted}>{body.length}/3000</span>
-        <label>{t("Thêm ảnh")}
-          <input type="file" accept=".jpg,.jpeg,.png" multiple disabled={sending || photos.length >= 4} onChange={(event) => {
-            const selected = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (!selected.length) return;
-            if (selected.length + photos.length > 4 || selected.some((file) => file.size > 5 * 1024 * 1024 || !/\.(jpe?g|png)$/i.test(file.name))) {
-              setError(t("Tối đa 4 ảnh JPG hoặc PNG, mỗi ảnh không quá 5 MB."));
-              return;
-            }
-            setError("");
-            setPhotos([...photos, ...selected]);
-          }} />
-        </label>
-        <small>{t("Tối đa 4 ảnh JPG hoặc PNG, mỗi ảnh không quá 5 MB.")}</small>
-        {photos.length > 0 && <ul className={styles.files}>{photos.map((photo, index) => <li key={index}>
-          <span translate="no">{photo.name}</span>
-          <button type="button" className={styles.action} disabled={sending}
-            onClick={() => setPhotos(photos.filter((_, position) => position !== index))}>{t("Bỏ ảnh")}</button>
-        </li>)}</ul>}
-        {error && <p role="alert">{t(error)}</p>}
-        <button className="ga-button ga-button-small" disabled={sending || !body.trim()}>{t(sending ? "Đang đăng…" : "Đăng bài")}</button>
-      </form>
-    </FeedDialog>
+    <form className={`${styles.form} ${styles.composer}`} onSubmit={submit} aria-busy={sending}>
+      {chooseOrganization && <label>{t("Tổ chức")}
+        <select value={organization} disabled={sending} onChange={(event) => setOrganization(event.target.value)}>
+          {publishers.map((item) => <option key={item.id} value={item.id}>{item.legalName}</option>)}
+        </select>
+      </label>}
+      <label>{t("Nội dung")}
+        <textarea required maxLength={maxBodyLength} rows={5} value={body} disabled={sending}
+          placeholder={t("Bạn muốn chia sẻ điều gì với cộng đồng?")} onChange={(event) => setBody(event.target.value)} />
+      </label>
+      <span className={styles.characterCount}>{body.length.toLocaleString(locale)} / {maxBodyLength.toLocaleString(locale)}</span>
+      <label className={styles.photoPicker}>
+        <input type="file" accept=".jpg,.jpeg,.png" multiple disabled={sending || photos.length >= 4} onChange={(event) => {
+          const selected = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (!selected.length) return;
+          if (selected.length + photos.length > 4 || selected.some((file) => file.size > 5 * 1024 * 1024 || !/\.(jpe?g|png)$/i.test(file.name))) {
+            setError(t("Tối đa 4 ảnh JPG hoặc PNG, mỗi ảnh không quá 5 MB."));
+            return;
+          }
+          setError("");
+          setPhotos([...photos, ...selected]);
+        }} />
+        <span>{t("Thêm ảnh")}</span>
+      </label>
+      <small>{t("Tối đa 4 ảnh JPG hoặc PNG, mỗi ảnh không quá 5 MB.")}</small>
+      {photos.length > 0 && <ul className={styles.files}>{photos.map((photo, index) => <li key={index}>
+        <PhotoPreview photo={photo} />
+        <span translate="no">{photo.name}</span>
+        <button type="button" className={styles.action} disabled={sending}
+          onClick={() => setPhotos(photos.filter((_, position) => position !== index))}>{t("Bỏ ảnh")}</button>
+      </li>)}</ul>}
+      {error && <p role="alert">{t(error)}</p>}
+      <button type="submit" className="ga-button ga-button-small" disabled={sending || !body.trim()}>{t(sending ? "Đang đăng…" : "Đăng bài")}</button>
+    </form>
   );
+}
+
+function PhotoPreview({ photo }: { photo: File }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(photo);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photo]);
+  return url && <img className={styles.composerPhoto} src={url} alt="" />;
 }

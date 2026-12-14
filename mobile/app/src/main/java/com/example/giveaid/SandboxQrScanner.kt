@@ -55,7 +55,7 @@ internal fun SandboxQrScannerScreen(gateway: Gateway) {
     Screen {
         val payment = receipt
         if (payment == null) {
-            EditorialBanner("Quét mã thanh toán", "Quét mã Sandbox Merchant của Give-AID để ghi nhận khoản quyên góp mô phỏng.")
+            EditorialBanner("Quét mã thanh toán", "Quét mã Sandbox Merchant của Give-AID để ghi nhận khoản quyên góp.")
             Primary("Quét bằng camera", !state.busy) {
                 scanner.launch(ScanOptions()
                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -71,7 +71,7 @@ internal fun SandboxQrScannerScreen(gateway: Gateway) {
             }, enabled = !state.busy)
             Feedback(state)
         } else {
-            EditorialBanner("Đã ghi nhận ủng hộ mô phỏng", "Giao dịch thử nghiệm hoàn tất")
+            EditorialBanner("Đã ghi nhận ủng hộ", "Cảm ơn bạn đã chung tay")
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

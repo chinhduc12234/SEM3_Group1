@@ -8,12 +8,22 @@ import type { Campaign } from "../../types/campaigns";
 import css from "./DonationPanel.module.css";
 import CampaignDonationDisclosure from "./CampaignDonationDisclosure";
 import { DonationBankDetails, DonationMoneyImpact } from "./DonationImpact";
-import { DonationSteps, MoneyGiftForm, MoneyReceipt, SandboxPayment } from "./DonationMoneyFlow";
-import type { Donation, DonationSummary, OtpChallenge } from "./donationTypes";
+import { DonationSteps, MoneyGiftForm, MoneyReceipt, QrPayment } from "./DonationMoneyFlow";
+import type { Donation, DonationSummary } from "./donationTypes";
+
+function sandboxQrToken(paymentCode: string) {
+  const url = new URL(paymentCode);
+  if (!["http:", "https:"].includes(url.protocol) || url.pathname !== "/api/donations/sandbox/qr/checkout")
+    throw new Error("Mã QR thanh toán không hợp lệ.");
+  const token = url.hash.slice(1);
+  if (!/^[a-f0-9]{32}\.\d{1,12}\.[A-F0-9]{64}$/.test(token))
+    throw new Error("Mã QR thanh toán không hợp lệ.");
+  return token;
+}
 
 
-export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgressChanged }: {
-  campaign: Campaign; resumeId?: string; onVolunteer: () => void; onProgressChanged?: () => void;
+export default function DonationPanel({ campaign, resumeId, onVolunteer, onClose, onProgressChanged }: {
+  campaign: Campaign; resumeId?: string; onVolunteer: () => void; onClose: () => void; onProgressChanged?: () => void;
 }) {
   const { user, loading } = useAuth();
   const targets = campaign.publicPlan?.fundingTargets;
@@ -26,9 +36,10 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
   const [resumeChecked, setResumeChecked] = useState(false);
   const [donation, setDonation] = useState<Donation>();
   const createRequest = useRef<{ body: string; id: string }>(undefined);
-  const [payerAccountNumber, setPayerAccountNumber] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpChallenge, setOtpChallenge] = useState<OtpChallenge>();
+  const [paymentCode, setPaymentCode] = useState("");
+  const [qrExpiresAt, setQrExpiresAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const [issuingQr, setIssuingQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [focusVersion, setFocusVersion] = useState(0);
@@ -49,15 +60,16 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
 
   useEffect(() => {
     setDonation(undefined);
-    setOtpChallenge(undefined);
-    setOtp("");
-    setPayerAccountNumber("");
+    setPaymentCode("");
+    setQrExpiresAt(0);
     createRequest.current = undefined;
     setResumeChecked(false);
     if (!accountId || !resumeId) return;
     const controller = new AbortController();
-    api<Donation>(`/api/donations/${resumeId}`, { signal: controller.signal }).then((value) => {
-      if (!controller.signal.aborted && value.campaignId === campaign.id) setDonation(value);
+    api<Donation>(`/api/donations/${resumeId}`, { signal: controller.signal }).then(async (value) => {
+      if (controller.signal.aborted || value.campaignId !== campaign.id) return;
+      setDonation(value);
+      if (["PENDING", "OTP_PENDING"].includes(value.status)) await issueQr(value.id);
     }).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setResumeChecked(true); });
     return () => controller.abort();
@@ -68,12 +80,43 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
     const timeout = window.setTimeout(() => {
       setDonation((current) => current?.id === donation.id && current.status !== "CONFIRMED"
         ? { ...current, status: "EXPIRED" } : current);
-      setOtpChallenge(undefined);
-      setOtp("");
-      setPayerAccountNumber("");
+      setPaymentCode("");
+      setQrExpiresAt(0);
     }, Math.max(0, new Date(donation.expiresAt).getTime() - Date.now()));
     return () => window.clearTimeout(timeout);
   }, [donation]);
+
+  useEffect(() => {
+    if (!donation || !["PENDING", "OTP_PENDING"].includes(donation.status)) return;
+    let active = true;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const latest = await api<Donation>(`/api/donations/${donation.id}`);
+        if (!active) return;
+        if (latest.status === "CONFIRMED" || latest.status === "EXPIRED") {
+          setDonation(latest);
+          setPaymentCode("");
+          setQrExpiresAt(0);
+          if (latest.status === "CONFIRMED") {
+            refreshProgress();
+            onProgressChanged?.();
+            window.dispatchEvent(new Event("giveaid-notifications-changed"));
+          }
+          return;
+        }
+      } catch { /* Keep the QR visible and retry on the next interval. */ }
+      if (active) timer = window.setTimeout(() => void poll(), 3_000);
+    };
+    timer = window.setTimeout(() => void poll(), 3_000);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [donation?.id, donation?.status]);
+
+  useEffect(() => {
+    if (!qrExpiresAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [qrExpiresAt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,40 +156,39 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
       });
       createRequest.current = undefined;
       setDonation(created);
+      await issueQr(created.id);
       setFocusVersion((value) => value + 1);
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }
 
-  async function issueOtp() {
-    if (!donation || busy) return;
-    setBusy(true);
+  async function issueQr(donationId: string) {
+    setIssuingQr(true);
     setError("");
     try {
-      const challenge = await api<OtpChallenge>(`/api/donations/${donation.id}/sandbox/otp`, {
-        method: "POST", body: JSON.stringify({ payerAccountNumber }),
+      const checkout = await api<{ paymentCode: string; validForSeconds: number }>(`/api/donations/${donationId}/sandbox/qr`, {
+        method: "POST", body: "{}",
       });
-      setOtpChallenge(challenge);
-      setDonation({ ...donation, status: "OTP_PENDING" });
-      setOtp("");
-      setFocusVersion((value) => value + 1);
+      setPaymentCode(checkout.paymentCode);
+      setQrExpiresAt(Date.now() + checkout.validForSeconds * 1_000);
+      setNow(Date.now());
     } catch (failure) { setError((failure as Error).message); }
-    finally { setBusy(false); }
+    finally { setIssuingQr(false); }
   }
 
-  async function confirmPayment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!donation || !otpChallenge || busy) return;
+  async function confirmPayment() {
+    if (!donation || !paymentCode || busy) return;
     setBusy(true);
     setError("");
     try {
-      const confirmed = await api<Donation>(`/api/donations/${donation.id}/sandbox/confirm`, {
-        method: "POST", body: JSON.stringify({ otp }),
+      const result = await api<{ confirmed: boolean }>("/api/donations/sandbox/qr/scan", {
+        method: "POST", body: JSON.stringify({ token: sandboxQrToken(paymentCode) }),
       });
+      if (!result.confirmed) throw new Error("Chưa xác nhận được giao dịch.");
+      const confirmed = await api<Donation>(`/api/donations/${donation.id}`);
       setDonation(confirmed);
-      setOtpChallenge(undefined);
-      setOtp("");
-      setPayerAccountNumber("");
+      setPaymentCode("");
+      setQrExpiresAt(0);
       refreshProgress();
       onProgressChanged?.();
       window.dispatchEvent(new Event("giveaid-notifications-changed"));
@@ -164,19 +206,19 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
 
   function restartMoney() {
     setDonation(undefined);
+    setPaymentCode("");
+    setQrExpiresAt(0);
     setError("");
     setFocusVersion((value) => value + 1);
   }
 
+  const confirmed = donation?.status === "CONFIRMED";
+
   return (
     <section className={css.panel} ref={panel} aria-labelledby="donation-title">
-      <header className={css.intro}>
+      {!confirmed && <header className={css.intro}>
         <h2 id="donation-title">Ủng hộ tài chính</h2>
-      </header>
-      <p className={css.sandbox}>
-        <strong>Thanh toán mô phỏng</strong>
-        <span>Chỉ dùng số tài khoản thử nghiệm. Hệ thống không chuyển tiền hoặc gửi SMS thật.</span>
-      </p>
+      </header>}
       {summaryError && <div className={css.summaryError} role="status">
         <div><strong>Chưa tải được tiến độ ủng hộ</strong><p>{summaryError}</p></div>
         <button type="button" className={css.secondary} onClick={() => {
@@ -184,9 +226,9 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
           setSummaryRevision((value) => value + 1);
         }}>Tải lại</button>
       </div>}
-      {!summary && !summaryError && <p className={css.loading} role="status">Đang tải thông tin ủng hộ…</p>}
+      {!confirmed && !summary && !summaryError && <p className={css.loading} role="status">Đang tải thông tin ủng hộ…</p>}
 
-      <div className={css.layout} data-context={hasContext}>
+      <div className={css.layout} data-context={hasContext} data-confirmed={confirmed}>
         <section className={css.workflow} ref={workflow} tabIndex={-1} aria-label="Thao tác ủng hộ tài chính" aria-busy={busy}>
           {error && <p ref={feedback} tabIndex={-1} className={css.error} role="alert">{error}</p>}
           {resuming && <p role="status">Đang mở giao dịch của bạn…</p>}
@@ -196,13 +238,13 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
             <p>Chiến dịch đã dừng nhận thêm khoản ủng hộ.</p>
           </section>}
 
-          {!resuming && (canStart || donation) && donation?.status !== "EXPIRED" &&
-            <DonationSteps current={donation ? otpChallenge ? 2 : 1 : 0} finished={donation?.status === "CONFIRMED"} />}
+          {!resuming && !confirmed && (canStart || donation) && donation?.status !== "EXPIRED" &&
+            <DonationSteps current={donation ? 1 : 0} />}
 
           {canStart && loading && <p role="status">Đang kiểm tra trạng thái đăng nhập…</p>}
           {!donation && canStart && !user && !loading && <section className={css.empty}>
             <h3>Đăng nhập để ủng hộ</h3>
-            <p>Bạn có thể theo dõi giao dịch mô phỏng và nhận thông báo xác nhận trong tài khoản.</p>
+            <p>Bạn có thể theo dõi khoản ủng hộ và nhận thông báo xác nhận trong tài khoản.</p>
             <Link className={css.primary} href={loginPath}>Đăng nhập <span aria-hidden="true">→</span></Link>
           </section>}
 
@@ -212,11 +254,12 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onProgr
               onPublicName={setPublishDonorName} onSubmit={create} />}
 
           {donation && ["PENDING", "OTP_PENDING"].includes(donation.status) &&
-            <SandboxPayment donation={donation} challenge={otpChallenge} payerAccount={payerAccountNumber} otp={otp} busy={busy}
-              onPayerAccount={setPayerAccountNumber} onOtp={setOtp} onIssueOtp={() => void issueOtp()} onConfirm={confirmPayment} />}
+            <QrPayment donation={donation} paymentCode={paymentCode} secondsLeft={Math.max(0, Math.ceil((qrExpiresAt - now) / 1_000))}
+              busy={busy} issuing={issuingQr} onConfirm={() => void confirmPayment()}
+              onNewQr={() => void issueQr(donation.id)} />}
 
           {donation?.status === "CONFIRMED" &&
-            <MoneyReceipt donation={donation} onRestart={restartMoney} onVolunteer={onVolunteer} />}
+            <MoneyReceipt donation={donation} onRestart={restartMoney} onVolunteer={onVolunteer} onClose={onClose} />}
 
           {donation?.status === "EXPIRED" && <section className={css.empty} role="status">
             <h3>Đã hết thời gian xác nhận</h3>

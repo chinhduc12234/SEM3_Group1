@@ -175,7 +175,7 @@ export default function CampaignCloseoutScreen() {
             </dl>
             <dl className={closeout.stockNumbers}>
               <div><dt>{t("Khoản chi phát sinh")}</dt><dd>{formatBudgetAmount(facts.unplannedExpenses)}</dd></div>
-              <div><dt>{t("Ủng hộ tiền mô phỏng đã xác nhận")}</dt><dd>{formatBudgetAmount(facts.donations.confirmedSandboxAmount)}</dd></div>
+              <div><dt>{t("Ủng hộ tiền đã xác nhận qua luồng nội bộ")}</dt><dd>{formatBudgetAmount(facts.donations.confirmedSandboxAmount)}</dd></div>
             </dl>
           </section>
           <section className={closeout.metricCard} aria-labelledby="closeout-stock">

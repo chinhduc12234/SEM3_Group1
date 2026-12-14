@@ -102,6 +102,7 @@
 
 .dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .dialog[data-mode="donation"] { width: min(calc(100% - 2rem), 64rem); }
+.dialog[data-mode="donation"]:has([data-confirmed="true"]) { height: fit-content; }
 .dialog[data-mode="in-kind"] { width: min(calc(100% - 1rem), 49rem); height: fit-content; }
 
 .scrollArea {

@@ -119,7 +119,7 @@ export default function CampaignParticipationOptions({ campaign, onProgressChang
           </div>
           <div id="campaign-donation-panel" hidden={active !== "donation"}>
             {opened.donation && <DonationPanel campaign={campaign} resumeId={resumeDonationId}
-              onVolunteer={() => choose("volunteer")} onProgressChanged={onProgressChanged} />}
+              onVolunteer={() => choose("volunteer")} onClose={() => setActive(null)} onProgressChanged={onProgressChanged} />}
           </div>
         </div>
       </dialog>

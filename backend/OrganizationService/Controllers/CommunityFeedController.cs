@@ -13,7 +13,7 @@ namespace OrganizationService.Controllers;
 
 [ApiController, Authorize, EnableRateLimiting("organization")]
 [Route("api/organizations/feed")]
-public sealed class CommunityFeedController(OrganizationDb db, WorkspaceAccess access, IdentityDirectory identity) : ControllerBase
+public sealed class CommunityFeedController(OrganizationDb db, WorkspaceAccess access, IdentityDirectory identity, OrganizationFiles files) : ControllerBase
 {
     private const int PageSize = 12;
     private const int MaxPhotos = 4;
@@ -21,13 +21,14 @@ public sealed class CommunityFeedController(OrganizationDb db, WorkspaceAccess a
 
     [AllowAnonymous, HttpGet]
     public async Task<IActionResult> List([FromQuery, Range(1, 100000)] int page = 1,
-        [FromQuery] bool following = false, CancellationToken ct = default)
+        [FromQuery] bool following = false, [FromQuery] Guid? organizationId = null, CancellationToken ct = default)
     {
         Guid? viewer = User.Identity?.IsAuthenticated == true ? OrganizationActor.From(User).UserId : null;
         var followed = db.CommunityFollows.Where(x => x.UserId == viewer);
         var posts = following
             ? Published.Where(x => followed.Any(f => f.OrganizationId == x.OrganizationId))
             : Published;
+        if (organizationId is Guid id) posts = posts.Where(x => x.OrganizationId == id);
         var items = await posts.AsNoTracking().OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id)
             .Skip((page - 1) * PageSize).Take(PageSize + 1)
             .Select(x => new
@@ -56,7 +57,7 @@ public sealed class CommunityFeedController(OrganizationDb db, WorkspaceAccess a
         {
             var photo = photos[position];
             var file = new OrganizationUpload(photo.FileName, photo.Length, photo.OpenReadStream);
-            var (bytes, contentType, _) = await OrganizationFiles.Read(file, true, 5 * 1024 * 1024, ct);
+            var (bytes, contentType, _) = await files.Read(file, true, 5 * 1024 * 1024, ct);
             if (position == 0)
             {
                 post.Image = bytes;

@@ -47,14 +47,14 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
         JSONObject(it.readText())
     }
     private val englishCopy = dictionary.keys().asSequence().groupBy { dictionary.getString(it) }
-    private data class Key(val locale: String, val source: String)
+    private data class Key(val locale: String, val source: String, val privateText: Boolean)
     private data class TranslationValue(val text: String, val onDevice: Boolean)
     private val translations = mutableStateMapOf<Key, TranslationValue>()
     private val failures = mutableStateMapOf<Key, Boolean>()
     private val visible = mutableStateMapOf<Key, Int>()
     private val queue = linkedSetOf<Key>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
-    private var serverUnavailable = false
+    private val unavailableLocales = mutableSetOf<String>()
     private var deviceLocale by mutableStateOf<String?>(null)
 
     init {
@@ -65,14 +65,16 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
                     val target = locale
                     queue.removeAll { it.locale != target }
                     var remaining = 12_000
-                    val batch = queue.asSequence().take(8).map { it to mask(it.source) }.takeWhile { (_, entry) ->
+                    if (queue.isEmpty()) break
+                    val localOnly = queue.first().privateText
+                    val batch = queue.asSequence().filter { it.privateText == localOnly }.take(8).map { it to mask(it.source) }.takeWhile { (_, entry) ->
                         remaining -= entry.text.length
                         remaining >= 0
                     }.toList()
                     if (batch.isEmpty()) break
                     val prepared = batch.map { it.second }
-                    var out = if (serverUnavailable) List(batch.size) { null } else request(gateway, prepared, target, false)
-                    if (!serverUnavailable && out.any { it == null }) {
+                    var out = if (localOnly || target in unavailableLocales) List(batch.size) { null } else request(gateway, prepared, target, false)
+                    if (!localOnly && target !in unavailableLocales && out.any { it == null }) {
                         val missing = out.indices.filter { out[it] == null }
                         val retried = request(gateway, missing.map { prepared[it] }, target, true)
                         out = out.toMutableList().apply {
@@ -103,7 +105,7 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
 
     fun retry() {
         failures.clear()
-        serverUnavailable = false
+        unavailableLocales.clear()
         retryVersion++
     }
 
@@ -119,14 +121,14 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
         else -> null
     }
 
-    fun translated(source: String): String? = translations[Key(locale, source)]?.text
+    fun translated(source: String, privateText: Boolean): String? = translations[Key(locale, source, privateText)]?.text
 
     val hasFailures: Boolean get() = visible.keys.any { it.locale == locale && it in failures }
     val showsDeviceTranslation: Boolean get() = visible.keys.any { it.locale == locale && translations[it]?.onDevice == true }
     val translatingOnDevice: Boolean get() = deviceLocale == locale && visible.keys.any { it.locale == locale }
 
-    fun observe(sources: Set<String>, target: String): () -> Unit {
-        val keys = sources.map { Key(target, it) }
+    fun observe(sources: Set<String>, target: String, privateText: Boolean): () -> Unit {
+        val keys = sources.map { Key(target, it, privateText) }
         keys.forEach { visible[it] = (visible[it] ?: 0) + 1 }
         return {
             keys.forEach { key ->
@@ -136,8 +138,8 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
         }
     }
 
-    fun enqueue(source: String, target: String) {
-        val key = Key(target, source)
+    fun enqueue(source: String, target: String, privateText: Boolean) {
+        val key = Key(target, source, privateText)
         if (translations.containsKey(key) || failures.containsKey(key)) return
         if (queue.add(key)) wake.trySend(Unit)
     }
@@ -165,13 +167,13 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
         return try {
             val values = gateway.translate(batch.map { it.text }, target, retry)
             batch.mapIndexed { index, entry ->
-                values[index]?.trim()?.takeIf { it.isNotEmpty() && !it.equals(entry.text, ignoreCase = true) }
+                values[index]?.trim()?.takeIf { it.isNotEmpty() && (!it.equals(entry.text, ignoreCase = true) || target == "en" && word.findAll(it).all { token -> token.value.first().isUpperCase() }) }
                     ?.let(entry::restore)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: GatewayError) {
-            if (e.code == "TRANSLATION_NOT_CONFIGURED") serverUnavailable = true
+            if (e.code == "TRANSLATION_NOT_CONFIGURED") unavailableLocales.add(target)
             List(batch.size) { null }
         } catch (_: Exception) {
             List(batch.size) { null }
@@ -241,7 +243,14 @@ internal fun localizedContext(): Context {
 
 // Only call this for fields already visible to the public on the website.
 @Composable
-internal fun publicCopy(source: String): String {
+internal fun publicCopy(source: String): String = translatedCopy(source, false)
+
+// Work notes, schedules and incident reports must never enter the public translation endpoint.
+@Composable
+internal fun workCopy(source: String): String = translatedCopy(source, true)
+
+@Composable
+private fun translatedCopy(source: String, privateText: Boolean): String {
     val language = LocalLanguage.current
     language.reviewedPublic(source)?.let { return it }
     if (source.isBlank()) return source
@@ -260,17 +269,22 @@ internal fun publicCopy(source: String): String {
             }
         }.toList()
     }
-    val candidates = remember(parts, target) { parts.map(String::trim).filter { needsTranslation(it, target) }.toSet() }
-    DisposableEffect(language, target, candidates) {
-        val stop = language.observe(candidates, target)
+    val candidates = remember(parts, target, privateText) {
+        parts.map(String::trim).filter {
+            needsTranslation(it, target) || privateText && target == "vi" &&
+                !vietnameseLetters.containsMatchIn(it) && word.findAll(it).any { token -> token.value.length > 2 }
+        }.toSet()
+    }
+    DisposableEffect(language, target, privateText, candidates) {
+        val stop = language.observe(candidates, target, privateText)
         onDispose { stop() }
     }
-    LaunchedEffect(language, target, candidates, language.retryVersion) {
-        candidates.forEach { language.enqueue(it, target) }
+    LaunchedEffect(language, target, privateText, candidates, language.retryVersion) {
+        candidates.forEach { language.enqueue(it, target, privateText) }
     }
     return parts.joinToString("") { part ->
         val core = part.trim()
-        if (core !in candidates) part else language.translated(core)?.let { part.replaceFirst(core, it) } ?: part
+        if (core !in candidates) part else language.translated(core, privateText)?.let { part.replaceFirst(core, it) } ?: part
     }
 }
 

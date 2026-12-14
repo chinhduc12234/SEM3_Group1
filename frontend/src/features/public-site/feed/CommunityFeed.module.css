@@ -90,7 +90,36 @@
 .form textarea, .form select { width: 100%; padding: 9px; font: inherit; font-weight: 400; border: 1px solid #becdc0; border-radius: 7px; }
 .form textarea { resize: vertical; }
 .form > button { justify-self: start; }
+.composer { gap: .8rem; }
+.composer textarea { padding: .85rem; line-height: 1.5; }
+.composer .photoPicker { position: relative; justify-self: start; }
+.photoPicker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.photoPicker span {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  padding: .5rem .8rem;
+  border: 1px solid #c8dbc9;
+  border-radius: .5rem;
+  background: #edf6ef;
+  color: #15523e;
+  cursor: pointer;
+}
+.photoPicker input:focus-visible + span { outline: 2px solid #19684b; outline-offset: 2px; }
+.photoPicker input:disabled + span { opacity: .55; cursor: not-allowed; }
+.composer small { margin: 0; color: #52655b; }
+.characterCount { justify-self: end; color: #52655b; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.composerPhoto { flex: none; width: 2.65rem; height: 2.65rem; object-fit: cover; border-radius: .4rem; }
 .files { padding: 0; margin: 0; }
+.files span { flex: 1; min-width: 0; }
 .files li { display: flex; justify-content: space-between; align-items: center; gap: 10px; overflow-wrap: anywhere; margin-bottom: 4px; }
 @media (max-width: 780px) {
   .hero, .layout { width: min(620px, calc(100% - 24px)); }

@@ -336,8 +336,20 @@ internal fun CampaignDetail(gateway: Gateway, id: String, signedIn: Boolean, pro
                         open("volunteer|$id")
                     }
                 }
-                val description = publicPlan?.text("summary").orEmpty().ifBlank { campaign.text("description") }
-                if (description.isNotBlank()) Section("Về chiến dịch", publicCopy(description))
+                val summary = publicPlan?.text("summary").orEmpty()
+                val description = campaign.text("description")
+                if (summary.isNotBlank()) Section("Tóm tắt chiến dịch", publicCopy(summary))
+                if (description.isNotBlank() && description.trim() != summary.trim()) {
+                    Section("Về chiến dịch", publicCopy(description))
+                }
+                listOf(
+                    "goal" to "Mục tiêu chương trình",
+                    "outcomes" to "Kết quả dự kiến",
+                    "fundraisingPurpose" to "Mục đích gây quỹ"
+                ).forEach { (field, label) ->
+                    val value = publicPlan?.text(field).orEmpty()
+                    if (value.isNotBlank()) Section(label, publicCopy(value))
+                }
                 if (campaign.text("beneficiaryDescription").isNotEmpty()) Section("Đối tượng hỗ trợ", publicCopy(campaign.text("beneficiaryDescription")))
                 val publicDays = publicPlan?.rows("days").orEmpty()
                 if (publicDays.isNotEmpty()) CampaignSchedule(publicDays)
@@ -381,11 +393,14 @@ private fun CampaignSchedule(days: List<JSONObject>) {
             val title = listOf(day.text("date"), publicCopy(day.text("title")), publicCopy(day.text("location")))
                 .filter(String::isNotBlank).joinToString(" · ")
             Text(title, fontWeight = FontWeight.SemiBold)
+            val detail = day.text("description")
+            if (detail.isNotBlank()) Text(publicCopy(detail))
             day.rows("activities").forEach { activity ->
                 val time = listOf(activity.text("start"), activity.text("end"))
                     .filter(String::isNotBlank).joinToString(" – ") { it.take(5) }
                 val cancelled = if (activity.optBoolean("cancelled")) copy("Đã hủy") else ""
-                Text(listOf(time, publicCopy(activity.text("title")), cancelled)
+                val place = activity.text("location").takeUnless { it == day.text("location") }.orEmpty()
+                Text(listOf(time, publicCopy(activity.text("title")), publicCopy(place), cancelled)
                     .filter(String::isNotBlank).joinToString(" · "))
             }
         }
