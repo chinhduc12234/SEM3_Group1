@@ -61,7 +61,7 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
 
                 when (status) {
                     "PENDING", "OTP_PENDING" -> SandboxQrPayment(gateway, id) { latestPayment = it }
-                    "EXPIRED" -> Section("Đã hết thời gian xác nhận", "Quay lại để tạo khoản quyên góp mới.")
+                    "EXPIRED" -> Section("Giao dịch thử nghiệm đã hết hạn", "Quay lại để tạo khoản quyên góp mới.")
                 }
             }
         }
@@ -76,10 +76,10 @@ private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Uni
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PaymentCelebration(transaction.text("reference"))
-            Text(if (english) "Payment successful" else "Thanh toán thành công", style = MaterialTheme.typography.headlineSmall,
+            Text(if (english) "Simulated payment confirmed" else "Đã ghi nhận ủng hộ mô phỏng", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(if (english) "Your donation has been received. Thank you for your support!"
-                else "Khoản ủng hộ đã được ghi nhận. Cảm ơn bạn đã chung tay!",
+            Text(if (english) "This was a simulated transaction. No real money was transferred."
+                else "Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.",
                 modifier = Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }

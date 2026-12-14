@@ -80,7 +80,7 @@ export function QrPayment({ donation, paymentCode, secondsLeft, busy, issuing, o
     return () => { active = false; };
   }, [paymentCode]);
 
-  return <section className={css.payment} aria-label="Thanh toán bằng mã QR">
+  return <section className={css.payment} aria-label="Thanh toán mô phỏng">
     <div className={css.paymentSummary}>
       <div><p>{donation.campaignTitle}</p><p>{donation.targetName}</p><strong>{money(donation.amount)}</strong></div>
       <StatusPill tone={secondsLeft > 0 ? "warning" : "neutral"}>{secondsLeft > 0 ? "Đang chờ thanh toán" : "Mã QR đã hết hạn"}</StatusPill>
@@ -100,12 +100,10 @@ export function QrPayment({ donation, paymentCode, secondsLeft, busy, issuing, o
         </div>
       </div>
       <div className={css.qrInstructions}>
-        <span className={css.qrStep}><span>1</span>Mở ứng dụng ngân hàng hoặc ví điện tử</span>
-        <span className={css.qrStep}><span>2</span>Quét mã QR để kiểm tra thông tin thanh toán</span>
-        <span className={css.qrStep}><span>3</span>Quay lại đây và xác nhận đã thanh toán</span>
-        <p>Chỉ xác nhận sau khi bạn đã hoàn tất thanh toán theo hướng dẫn của đơn vị thanh toán.</p>
+        <p>Quét mã bằng camera hoặc trình quét Give-AID. Bạn cũng có thể xác nhận giao dịch thử ngay tại đây.</p>
+        <p>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
         {secondsLeft > 0 && <button type="button" className={css.primary} disabled={busy || issuing || !qrImage} onClick={onConfirm}>
-          {busy ? <><span className={css.spinner} aria-hidden="true" />Đang xác nhận…</> : "Xác nhận thanh toán"}
+          {busy ? <><span className={css.spinner} aria-hidden="true" />Đang xác nhận…</> : "Xác nhận giao dịch thử"}
         </button>}
         {secondsLeft <= 0 && <button type="button" className={css.primary} disabled={busy || issuing} onClick={onNewQr}>
           {issuing ? "Đang tạo mã…" : "Tạo mã QR mới"}
@@ -124,8 +122,8 @@ export function MoneyReceipt({ donation, onRestart, onVolunteer, onClose }: {
   return <section className={css.receipt}>
     <header className={css.successIntro} role="status">
       <span className={css.successBadge} aria-hidden="true">✓</span>
-      <h2 id="donation-title">Đã ghi nhận ủng hộ</h2>
-      <p className={css.successThanks}>Cảm ơn bạn đã chung tay!</p>
+      <h2 id="donation-title">Đã ghi nhận ủng hộ mô phỏng</h2>
+      <p className={css.successThanks}>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
       <div className={css.receiptAmountBlock}>
         <span>Số tiền đã xác nhận</span>
         <strong>{money(donation.amount)}</strong>

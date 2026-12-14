@@ -218,6 +218,7 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onClose
     <section className={css.panel} ref={panel} aria-labelledby="donation-title">
       {!confirmed && <header className={css.intro}>
         <h2 id="donation-title">Ủng hộ tài chính</h2>
+        <p>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
       </header>}
       {summaryError && <div className={css.summaryError} role="status">
         <div><strong>Chưa tải được tiến độ ủng hộ</strong><p>{summaryError}</p></div>

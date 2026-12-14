@@ -284,8 +284,6 @@
 .qrTimer { margin: 0; color: var(--donate-muted); font-size: .94rem; }
 .qrTimer strong { color: var(--donate-green); font-variant-numeric: tabular-nums; }
 .qrInstructions { display: grid; align-content: center; gap: .9rem; }
-.qrStep { display: flex; align-items: center; gap: .7rem; color: var(--donate-ink); line-height: 1.4; }
-.qrStep > span { display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; border: 1px solid #b8d3c1; border-radius: 50%; background: var(--donate-paper); color: var(--donate-green); font-weight: 800; }
 .qrInstructions > p { margin: .2rem 0; color: var(--donate-muted); line-height: 1.55; }
 .qrInstructions .primary { width: 100%; min-height: 54px; box-shadow: 0 .55rem 1.2rem #1763482b; transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
 .qrInstructions .primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 .8rem 1.5rem #17634838; }
