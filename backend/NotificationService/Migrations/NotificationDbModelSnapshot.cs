@@ -80,6 +80,23 @@ namespace NotificationService.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("NotificationService.Models.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("MuteActivityReminders")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("MuteSavedRecruitment")
+                        .HasColumnType("bit");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Preferences");
+                });
+
             modelBuilder.Entity("NotificationService.Models.PushDelivery", b =>
                 {
                     b.Property<Guid>("Id")

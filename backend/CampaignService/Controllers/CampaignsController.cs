@@ -4,6 +4,8 @@ using CampaignService.Contracts;
 using CampaignService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CampaignService.Controllers;
 
@@ -37,6 +39,17 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
         => service.List(org, Actor, page, search, null, ct, pageSize, status, assigned, assignedRole, campaignType, stage);
     [Authorize, HttpGet("organization/{org:guid}/parent-options")]
     public Task<object> ParentOptions(Guid org, CancellationToken ct) => service.ParentOptions(org, Actor, ct);
+    [Authorize, HttpGet("organization/{org:guid}/owner-calendar"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("organization")]
+    public Task<OwnerCalendarView> OwnerCalendar(Guid org, [BindRequired] DateOnly from, [BindRequired] DateOnly to,
+        Guid? campaignId, CancellationToken ct) => service.OwnerCalendar(org, Actor, from, to, campaignId, ct);
+    [Authorize, HttpGet("organization/{org:guid}/owner-approvals"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("organization")]
+    public Task<OwnerApprovalPage> OwnerApprovals(Guid org, [MaxLength(200)] string? search,
+        [RegularExpression("^(CONCEPT|ASSIGNMENT|FINAL|EXTRA_DAY|SCHEDULE|PUBLICATION|START|CLOSEOUT|LIFECYCLE|INCIDENT)$")] string? kind,
+        [RegularExpression("^(PENDING|HANDLED)$")] string state = "PENDING", bool oldestFirst = true,
+        [Range(1, 100000)] int page = 1, CancellationToken ct = default) =>
+        service.OwnerApprovals(org, Actor, search, kind, state, oldestFirst, page, ct);
     [Authorize, HttpGet("organization/{org:guid}/assigned-work")]
     public Task<AssignedFieldWork> AssignedWork(Guid org, [Range(1, 10_000)] int page = 1, CancellationToken ct = default) =>
         service.AssignedWork(org, Actor, page, ct);
@@ -47,6 +60,25 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
         service.ChangeLifecycle(id, request, Actor, ct);
     [Authorize, HttpGet("{id:guid}/lifecycle")]
     public Task<CampaignLifecycleControls> LifecycleControls(Guid id, CancellationToken ct) => service.LifecycleControls(id, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/incidents"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignIncidentsView> Incidents(Guid id, CancellationToken ct) => service.Incidents(id, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/incidents/{incidentId:guid}/impact"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignIncidentImpact> IncidentImpact(Guid id, Guid incidentId, CancellationToken ct) =>
+        service.IncidentImpact(id, incidentId, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/incidents")]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignIncidentsView> ReportIncident(Guid id, ReportCampaignIncident request, CancellationToken ct) =>
+        service.ReportIncident(id, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/incidents/{incidentId:guid}/assessments")]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignIncidentsView> AssessIncident(Guid id, Guid incidentId, SubmitIncidentAssessment request, CancellationToken ct) =>
+        service.AssessIncident(id, incidentId, request, Actor, ct);
+    [Authorize, HttpPost("{id:guid}/incidents/{incidentId:guid}/decision")]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignIncidentsView> DecideIncident(Guid id, Guid incidentId, DecideCampaignIncident request, CancellationToken ct) =>
+        service.DecideIncident(id, incidentId, request, Actor, ct);
     [Authorize, HttpGet("{id:guid}/schedule-change")]
     public Task<ScheduleChangeView> ScheduleChange(Guid id, CancellationToken ct) => service.ScheduleChange(id, Actor, ct);
     [Authorize, HttpPost("{id:guid}/schedule-change")]
@@ -69,6 +101,15 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     public Task<CampaignView> ReviewFinal(Guid id, FinalReviewRequest request, CancellationToken ct) => service.ReviewFinal(id, request, Actor, ct);
     [Authorize, HttpPost("{id:guid}/publish")]
     public Task<CampaignView> Publish(Guid id, VersionRequest request, CancellationToken ct) => service.Publish(id, request, Actor, ct);
+    [Authorize, HttpGet("{id:guid}/handover"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignHandoverView> Handover(Guid id, CancellationToken ct) => service.Handover(id, Actor, ct);
+
+    [Authorize, HttpPost("{id:guid}/handover")]
+    [EnableRateLimiting("organization")]
+    public Task<CampaignHandoverView> ChangeHandover(Guid id, CampaignHandoverRequest request, CancellationToken ct) =>
+        service.ChangeHandover(id, request, Actor, ct);
+
     [Authorize, HttpGet("{id:guid}/assignment-candidates")]
     public Task<CampaignMember[]> AssignmentCandidates(Guid id, CancellationToken ct) => service.AssignmentCandidates(id, Actor, ct);
     [Authorize, HttpPut("{id:guid}/assignments")]

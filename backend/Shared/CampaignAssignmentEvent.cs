@@ -17,4 +17,5 @@ public sealed record CampaignAssignmentEvent(Guid EventId, Guid OrganizationId, 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignOperationalNotice? OperationalNotice = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? SavedRecruitmentObservedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LifecycleAction = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RefreshVolunteerWaitlist = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RefreshVolunteerWaitlist = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AssignmentRevoked = false);

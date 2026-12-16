@@ -267,7 +267,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
             pledge.ReceivedQuantity -= corrections[pledge.Id];
             if (pledge.Status == "RECEIVED")
             {
-                pledge.Status = "APPROVED";
+                pledge.Status = context.LifecycleStatus == "TERMINATED" ? "CANCELLED" : "APPROVED";
                 pledge.CompletedAt = null;
             }
             AddNotification(pledge, context, "ADJUSTED", now, corrections[pledge.Id]);

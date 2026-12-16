@@ -8,6 +8,7 @@ export const campaignStageLabels: Record<string, string> = {
   PLANNING: "Đã phân công, đang lập kế hoạch",
   RECRUITING: "Đang huy động",
   RUNNING: "Đang diễn ra",
+  SUSPENDED: "Đang tạm dừng",
   SUMMARIZING: "Hoàn thành hoạt động, đang tổng kết",
   CLOSEOUT_REVIEW: "Chờ duyệt tổng kết",
   CLOSED: "Đã kết thúc",

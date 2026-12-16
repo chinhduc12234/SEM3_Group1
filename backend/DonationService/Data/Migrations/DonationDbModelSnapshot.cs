@@ -298,6 +298,16 @@ namespace DonationService.Data.Migrations
                     b.Property<DateTimeOffset?>("ScheduledAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("SettlementAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("SettlementBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SettlementReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

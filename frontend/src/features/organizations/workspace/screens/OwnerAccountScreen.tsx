@@ -1,5 +1,6 @@
 "use client";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
+import NotificationPreferencesPanel from "@/features/notifications/components/NotificationPreferencesPanel";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -189,6 +190,7 @@ export default function OwnerAccountScreen() {
             </form>
           </section>
         </div>
+        <NotificationPreferencesPanel />
         {error && <p className="notice error" role="alert">{error}</p>}
         {message && <p className="notice success" role="status">{message}</p>}
       </div>

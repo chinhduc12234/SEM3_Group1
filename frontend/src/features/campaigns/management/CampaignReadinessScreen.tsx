@@ -10,6 +10,7 @@ import { api } from "@/shared/api/api";
 import { Legend, ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import CampaignScheduleChangePanel from "./CampaignScheduleChangePanel";
 import CampaignLifecyclePanel from "./CampaignLifecyclePanel";
+import CampaignIncidentsPanel from "./CampaignIncidentsPanel";
 import ReadinessGoodsSummary from "./budget/ReadinessGoodsSummary";
 import styles from "./CampaignReadinessScreen.module.css";
 import { ConfirmManagementAction, ManagementAction, ManagementHeader } from "./components/ManagementFlow";
@@ -186,5 +187,6 @@ export default function CampaignReadinessScreen() {
         <CampaignScheduleChangePanel campaignId={campaignId} reload={() => setRevision((value) => value + 1)} />}
       <CampaignLifecyclePanel campaignId={campaignId} revision={revision} reload={() => setRevision((value) => value + 1)} />
     </>}
+    {view?.started && <CampaignIncidentsPanel campaignId={campaignId} />}
   </div>;
 }

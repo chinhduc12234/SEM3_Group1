@@ -5,6 +5,8 @@ import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContex
 import { api } from "@/shared/api/api";
 import type { PageResult } from "@/shared/api/pagination";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
+import OwnerAuditScreen from "./OwnerAuditScreen";
 const actions: Record<string, string> = {
   PUBLIC_PROFILE_UPDATED: "Cập nhật thông tin tổ chức",
   ORGANIZATION_IMAGE_UPDATED: "Cập nhật hình ảnh",
@@ -22,6 +24,12 @@ const actions: Record<string, string> = {
 type Activity = { id: string; action: string; actorName: string; at: string };
 export default function WorkspaceActivityScreen() {
   const { data } = useWorkspace();
+  return data.roles.includes("OWNER") ? <OwnerAuditScreen actions={actions} /> : <OrganizationActivity />;
+}
+
+function OrganizationActivity() {
+  const { data } = useWorkspace();
+  const { locale } = useLocale();
   const [result, setResult] = useState<PageResult<Activity> | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
@@ -47,7 +55,7 @@ export default function WorkspaceActivityScreen() {
               <div key={item.id}>
                 <strong>{actions[item.action] || "Cập nhật tổ chức"}</strong>
                 <p>{item.actorName}</p>
-                <small>{new Date(item.at).toLocaleString("vi-VN")}</small>
+                <small>{new Date(item.at).toLocaleString(locale, { timeZone: "Asia/Ho_Chi_Minh" })}</small>
               </div>
             ))}
           </div>

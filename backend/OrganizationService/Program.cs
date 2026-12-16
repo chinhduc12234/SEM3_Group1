@@ -22,6 +22,18 @@ builder.Services.AddHttpClient("notifications", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<OrganizationApplications>();
 builder.Services.AddScoped<OrganizationWorkspaceService>();
+
+builder.Services.AddScoped<OwnerDashboard>();
+foreach (var peer in new[] { "campaign", "donation", "volunteer" })
+{
+    builder.Services.AddHttpClient($"owner-{peer}", client =>
+    {
+        var address = builder.Configuration[$"OwnerDashboard:{peer}Url"] ?? $"http://{peer}:8080/";
+        client.BaseAddress = new Uri(new Uri(address), "internal/owner-dashboard/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+        client.DefaultRequestHeaders.Add("X-Internal-Key", builder.Configuration["InternalApi:Key"] ?? "");
+    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+}
 builder.Services.AddScoped<OrganizationMembers>();
 builder.Services.AddScoped<PersonnelProfiles>();
 builder.Services.AddSingleton<UploadMalwareScanner>();

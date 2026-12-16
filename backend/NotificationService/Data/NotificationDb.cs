@@ -10,6 +10,7 @@ public sealed class NotificationDb(DbContextOptions<NotificationDb> options) : D
     public DbSet<ReceivedEvent> ReceivedEvents => Set<ReceivedEvent>();
     public DbSet<PushSubscription> Subscriptions => Set<PushSubscription>();
     public DbSet<PushDelivery> Deliveries => Set<PushDelivery>();
+    public DbSet<NotificationPreference> Preferences => Set<NotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +33,7 @@ public sealed class NotificationDb(DbContextOptions<NotificationDb> options) : D
         b.Entity<PushDelivery>().HasOne(x => x.Subscription).WithMany().HasForeignKey(x => x.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<PushDelivery>().Property(x => x.State).HasMaxLength(20);
         b.Entity<PushDelivery>().Property(x => x.LastErrorCode).HasMaxLength(80);
+        b.Entity<NotificationPreference>().HasKey(x => x.UserId);
     }
 }
 

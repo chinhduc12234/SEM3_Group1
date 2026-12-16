@@ -53,7 +53,8 @@ def invitation(client, organization_id):
     return next(x for x in client.request("/api/organizations/invitations/mine") if x["organizationId"] == organization_id)
 
 def main():
-    enabled=m.subprocess.check_output(["docker","exec","give-aid-organization-1","printenv","EmailJS__Enabled"],text=True).strip()
+    m.require_local_gateway()
+    enabled=m.subprocess.check_output(["docker","exec",m.service_container("organization"),"printenv","EmailJS__Enabled"],text=True).strip()
     assert enabled.lower() == "false", "Disable live email worker before synthetic integration checks"
     admin.login(m.ENV["ADMIN_EMAIL"], m.ENV["ADMIN_PASSWORD"])
     a, b, c = register(owner,"owner"), register(member,"member"), register(outsider,"other")
@@ -192,7 +193,7 @@ try:
 finally:
     for session in m.session_ids:
         sid=uuid.UUID(session)
-        m.subprocess.run(["docker","exec","give-aid-redis-1","redis-cli","DEL","auth:session:"+sid.hex],capture_output=True,check=True)
+        m.subprocess.run(["docker","exec",m.service_container("redis"),"redis-cli","DEL","auth:session:"+sid.hex],capture_output=True,check=True)
         m.sql("GiveAid_Identity",f"DELETE FROM RefreshSessions WHERE Id='{sid}';")
     for oid in orgs:m.sql("GiveAid_Organization",f"DELETE FROM Organizations WHERE Id='{oid}';")
     for uid in users:m.sql("GiveAid_Identity",f"DELETE FROM RefreshSessions WHERE UserId='{uid}'; DELETE FROM AspNetUsers WHERE Id='{uid}';")

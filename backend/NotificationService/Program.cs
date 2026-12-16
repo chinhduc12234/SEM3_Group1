@@ -21,6 +21,7 @@ builder.Services.PostConfigure<FirebaseOptions>(options =>
 builder.Services.AddOptions<InternalOptions>().BindConfiguration("InternalApi").Validate(x => x.Key.Length >= 32, "Configure InternalApi:Key (32+ characters).").ValidateOnStart();
 builder.Services.AddScoped<NotificationRepository>();
 builder.Services.AddScoped<NotificationInbox>();
+builder.Services.AddScoped<NotificationPreferences>();
 builder.Services.AddScoped<OrganizationEventReceiver>();
 builder.Services.AddScoped<VolunteerRegistrationEventReceiver>();
 builder.Services.AddScoped<DonationEventReceiver>();

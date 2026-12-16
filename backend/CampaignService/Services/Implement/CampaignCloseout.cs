@@ -32,6 +32,7 @@ public sealed partial class CampaignApplication
         RequireCloseoutManager(campaign, permission, actor);
         EnsureExecutionStarted(campaign);
         Match(campaign, request.Version);
+        EnsureIncidentFieldWritesOpen(campaign);
         if (ExecutionStatus(campaign) != "IN_PROGRESS") throw new ApiException(409, "Trạng thái tổng kết đã thay đổi.");
         if (HasUnfinishedActivities(campaign)) throw new ApiException(409, "Hãy hoàn thành hoặc hủy các hoạt động còn mở.");
         var snapshot = await CloseoutDonations(id, ct);

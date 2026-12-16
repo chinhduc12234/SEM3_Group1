@@ -10,9 +10,9 @@ fixture, request = prelaunch["fixture"], prelaunch["request"]
 
 
 def main():
-    owner, manager, ops, finance, lead, v1, v2, watcher, removed = [
+    owner, manager, ops, finance, lead, v1, v2, watcher, removed, muted = [
         fixture.account(name) for name in
-        ("owner", "manager", "ops", "finance", "lead", "volunteer-a", "volunteer-b", "watcher", "unsubscribed")
+        ("owner", "manager", "ops", "finance", "lead", "volunteer-a", "volunteer-b", "watcher", "unsubscribed", "muted")
     ]
     admin = request("POST", "/api/auth/login", body=fixture.admin_credentials())["accessToken"]
     org = fixture.organization(owner, admin, "Saved recruitment")["id"]
@@ -45,6 +45,8 @@ def main():
     assert can_register()
     request("PUT", saved_path, watcher["token"], expected=204)
     request("PUT", saved_path, removed["token"], expected=204)
+    request("PUT", saved_path, muted["token"], expected=204)
+    request("PUT", "/api/notifications/preferences", muted["token"], {"savedRecruitment": False})
     interval = int(os.environ.get("SAVED_RECRUITMENT_POLL_SECONDS", "5"))
     time.sleep(interval + 1)
     assert not notices(watcher)
@@ -61,8 +63,8 @@ def main():
         time.sleep(1)
     assert len(notices(watcher)) == 1, "Saved campaign should notify when an occupied slot becomes available again"
     time.sleep(interval + 1)
-    assert len(notices(watcher)) == 1 and not notices(removed)
-    print("PASS no initial alert, one alert when a slot reopens, no alert after unsaving")
+    assert len(notices(watcher)) == 1 and not notices(removed) and not notices(muted)
+    print("PASS no initial alert, one alert when a slot reopens, no alert after unsaving or muting the category")
     later = today + dt.timedelta(days=1)
     scheduled, _, _ = prelaunch["create_program"](
         org, manager, owner, ops, finance, lead, today, today + dt.timedelta(days=2), recruitment_opens_on=later)

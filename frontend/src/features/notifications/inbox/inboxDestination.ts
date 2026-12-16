@@ -4,6 +4,7 @@ export function inboxDestination(item: InboxItem) {
   const { url, kind } = item;
   if (kind === "FILE_BLOCKED" && url === "/account/file-incidents") return url;
   if (kind.startsWith("CAMPAIGN_LIFECYCLE_") && /^\/chien-dich\/[0-9a-f-]{36}$/.test(url)) return url;
+  if (kind === "CAMPAIGN_INCIDENT_ASSESS" && /^\/organizations\/[0-9a-f-]{36}\/manage\/campaigns\/[0-9a-f-]{36}\/readiness#incidents$/.test(url)) return url;
   if (/^\/(?:admin\/)?organizations\/[0-9a-f-]+(?:\/manage)?$/.test(url)) return url;
   if (kind === "CAMPAIGN_ASSIGNED" && /^\/organizations\/[0-9a-f-]{36}\/manage\/campaigns\?campaign=[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "ACTIVITY_PHOTO_REPORT" && /^\/organizations\/[0-9a-f-]{36}\/manage\/campaigns\/[0-9a-f-]{36}\?tab=operations#activity-reports$/.test(url)) return url;
@@ -17,6 +18,7 @@ export function inboxDestination(item: InboxItem) {
   if (kind === "CAMPAIGN_OPERATIONAL_COMPLETED" &&
       /^\/organizations\/[0-9a-f-]{36}\/manage\/(?:budget\/[0-9a-f-]{36}|campaigns\/[0-9a-f-]{36}\/(?:execution\/summary|team-execution))$/.test(url)) return url;
   if (kind === "CAMPAIGN_SAVED_RECRUITMENT" && /^\/chien-dich\/[0-9a-f-]{36}#tham-gia$/.test(url)) return url;
+  if (kind === "CAMPAIGN_ASSIGNMENT_REVOKED" && /^\/chien-dich\/[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "CAMPAIGN_SCHEDULE_CHANGED" && /^\/chien-dich\/[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "CAMPAIGN_ACTIVITY_CHANGED" && /^\/chien-dich\/[0-9a-f-]{36}#activity-[0-9a-f-]{36}$/.test(url)) return url;
   if (kind === "VOLUNTEER_REGISTRATION_REMOVED" && /^\/account\/history\?removal=[0-9a-f-]{36}$/.test(url)) return url;

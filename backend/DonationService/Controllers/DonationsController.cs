@@ -198,7 +198,8 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
         var pledges = await records.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
         var summary = await progress.Summary(context, ct);
-        return new(summary.InKindTargets, pledges.Select(row => InKindIntakeService.View(row, now, window)).ToArray(), page, pageSize, totalCount);
+        return new(summary.InKindTargets, pledges.Select(row => InKindIntakeService.View(row, now, window)).ToArray(), page, pageSize, totalCount,
+            context.LifecycleStatus);
     }
 
     [Authorize, HttpPost("in-kind/{id:guid}/review")]
@@ -212,6 +213,24 @@ public sealed class DonationsController(DonationDb db, CampaignDonationClient ca
         if (!context.ManagerUserIds.Contains(Actor.UserId)) throw new ApiException(403, "Chỉ quản lý chiến dịch hoặc quản lý ngân sách được duyệt hiện vật.");
         await readiness.EnsureEditable(context, ct, allowLifecycleHold: request.Decision != "APPROVE");
         var pledge = await db.InKindPledges.SingleAsync(x => x.Id == id, ct);
+        if (request.Decision == "CANCEL_REMAINDER")
+        {
+            if (context.LifecycleStatus != "TERMINATED")
+                throw new ApiException(409, "Chỉ đối soát lịch giao theo cách này khi chiến dịch đã kết thúc sớm.");
+            var reason = request.Note?.Trim() ?? "";
+            if (reason.Length < 10) throw new ApiException(400, "Nhập lý do hủy phần chưa giao từ 10 ký tự trở lên.");
+            if (pledge.Status == "CANCELLED" && pledge.SettlementBy == Actor.UserId && pledge.SettlementReason == reason)
+                return InKindIntakeService.View(pledge, DateTimeOffset.UtcNow);
+            if (pledge.Status is not ("PENDING" or "APPROVED") || pledge.ReceivedQuantity >= pledge.Quantity)
+                throw new ApiException(409, "Đề nghị đã đóng hoặc đã nhận đủ.");
+            pledge.Status = "CANCELLED";
+            pledge.SettlementBy = Actor.UserId;
+            pledge.SettlementReason = reason;
+            pledge.SettlementAt = DateTimeOffset.UtcNow;
+            AddInKindNotification(pledge, context, "CANCELLED");
+            await db.SaveChangesAsync(ct);
+            return InKindIntakeService.View(pledge, DateTimeOffset.UtcNow);
+        }
         if (pledge.Status != "PENDING") throw new ApiException(409, "Đơn này đã được xử lý.");
         if (request.Decision == "APPROVE")
         {

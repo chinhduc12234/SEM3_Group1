@@ -19,10 +19,20 @@ from automation_config import gateway_url, open_fixture_request
 ROOT = Path(__file__).resolve().parents[1]
 ENV = dict(line.split("=", 1) for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines() if line and not line.startswith("#") and "=" in line)
 BASE = gateway_url()
+PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "give-aid")
 count = 0
 users = []
 organizations = []
 session_ids = set()
+
+def service_container(service):
+    return f"{PROJECT}-{service}-1"
+
+def require_local_gateway():
+    ports = subprocess.check_output(["docker", "port", service_container("gateway"), "80/tcp"], text=True)
+    assert BASE in {f"http://127.0.0.1:{line.rsplit(':', 1)[-1]}" for line in ports.splitlines()}, (
+        "GIVEAID_TEST_BASE must point to the same local Compose project as the SQL and Redis test fixtures."
+    )
 
 class Client:
     def __init__(self):
@@ -72,14 +82,15 @@ class Client:
 def sql(database, statement, login="sa", password=None):
     # All identifiers used for cleanup are UUID-validated values returned by the test itself.
     docker_env = dict(os.environ, SQLCMDPASSWORD=password or ENV["SQL_SA_PASSWORD"])
-    result = subprocess.run(["docker", "exec", "-e", "SQLCMDPASSWORD", "give-aid-sqlserver-1",
+    result = subprocess.run(["docker", "exec", "-e", "SQLCMDPASSWORD", service_container("sqlserver"),
         "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", login, "-C", "-b", "-I", "-d", database, "-h", "-1", "-W", "-Q", statement],
         env=docker_env, capture_output=True, text=True, check=True)
     return result.stdout.strip()
 
 def main():
     global count
-    enabled = subprocess.run(["docker", "exec", "give-aid-organization-1", "printenv", "EmailJS__Enabled"], capture_output=True, text=True, check=True).stdout.strip()
+    require_local_gateway()
+    enabled = subprocess.run(["docker", "exec", service_container("organization"), "printenv", "EmailJS__Enabled"], capture_output=True, text=True, check=True).stdout.strip()
     if enabled.lower() == "true":
         raise RuntimeError("Disable EMAILJS_ENABLED on the organization container before regression checks; these tests use synthetic recipient addresses.")
     user, other, admin, anonymous = Client(), Client(), Client(), Client()
@@ -239,7 +250,7 @@ def run():
     finally:
         for value in session_ids:
             session_id = uuid.UUID(value)
-            subprocess.run(["docker", "exec", "give-aid-redis-1", "redis-cli", "DEL", "auth:session:" + session_id.hex], capture_output=True, check=True)
+            subprocess.run(["docker", "exec", service_container("redis"), "redis-cli", "DEL", "auth:session:" + session_id.hex], capture_output=True, check=True)
             sql("GiveAid_Identity", f"DELETE FROM RefreshSessions WHERE Id='{session_id}';")
         for value in organizations:
             org_id = str(uuid.UUID(value))

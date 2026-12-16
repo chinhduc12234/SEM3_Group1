@@ -97,7 +97,9 @@ export default function CampaignDetailScreen() {
                     <span>✳ &nbsp; GIVE-AID</span>
                     <span data-public-translation="">{campaign.location}</span>
                     <span>{campaign.lifecycle?.status === "POSTPONED" ? "Tạm hoãn" : campaign.lifecycle?.status === "CANCELLED"
-                      ? "Đã hủy" : campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
+                      ? "Đã hủy" : campaign.lifecycle?.status === "SUSPENDED" ? "Đang tạm dừng"
+                      : campaign.lifecycle?.status === "TERMINATED" ? "Đã kết thúc sớm"
+                      : campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
                   </div>
                   <Link href={`/organizations/public/${campaign.organizationId}`}>Xem tổ chức thực hiện</Link>
                   <SaveCampaignButton campaignId={campaign.id} />
@@ -119,6 +121,12 @@ export default function CampaignDetailScreen() {
                 <article className={campaignStyles.story} data-cp-story="">
                   {campaign.status === "PUBLISHED" && <>
                     <CampaignPublicProgress key={`progress-${campaign.id}`} campaign={campaign} revision={progressRevision} />
+                    {!campaign.publicOutcome && (campaign.lifecycle?.status === "SUSPENDED" || campaign.lifecycle?.status === "TERMINATED") &&
+                      <section id="tham-gia" className={campaignStyles.detailSection}>
+                        <h2>{campaign.lifecycle.status === "SUSPENDED" ? "Chiến dịch đang tạm dừng" : "Chiến dịch đã kết thúc sớm"}</h2>
+                        <p>{campaign.lifecycle.reason}</p>
+                        <Link href="/account/payments">Ủng hộ của tôi</Link>
+                      </section>}
                     {(campaign.lifecycle?.status === "POSTPONED" || campaign.lifecycle?.status === "CANCELLED") &&
                       <section id="tham-gia" className={campaignStyles.detailSection}>
                         <h2>{campaign.lifecycle.status === "POSTPONED" ? "Chiến dịch đang tạm hoãn" : "Chiến dịch đã hủy"}</h2>

@@ -36,7 +36,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
         repository.Query.AsNoTracking()
             .Where(c => c.Status == "PUBLISHED" && ids.Contains(c.Id))
             .Select(c => new CampaignParticipationSummary(c.Id, c.Title,
-                c.LifecycleStatus ?? (c.Reviews.Any(row => row.Action == CloseoutApproved) ? "CLOSED" : "ACTIVE")))
+                c.Reviews.Any(row => row.Action == CloseoutApproved) ? "CLOSED" : c.LifecycleStatus ?? "ACTIVE"))
             .ToArrayAsync(ct);
 
     private static PublicCampaignPlan? VisiblePublicPlan(Campaign row, bool history)
@@ -70,6 +70,7 @@ public sealed partial class CampaignApplication(ICampaignRepository repository, 
             "CLOSED" => "CLOSED",
             "PENDING_REVIEW" => "CLOSEOUT_REVIEW",
             "SUMMARIZING" => "SUMMARIZING",
+            _ when campaign.LifecycleStatus == IncidentSuspended => IncidentSuspended,
             _ when campaign.Reviews.Any(row => row.Action == OperationalCompletionAudit) => "SUMMARIZING",
             _ => "RUNNING"
         },

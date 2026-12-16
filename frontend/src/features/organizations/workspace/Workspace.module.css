@@ -149,6 +149,9 @@
   display: grid;
   gap: 8px;
 }
+.navigationGroup { display: grid; gap: 4px; }
+.navigationGroup > span { padding: .35rem .65rem; color: #bcddca; font-size: .75rem; font-weight: 600; }
+.navigationGroup + .navigationGroup { margin-block-start: .45rem; border-block-start: 1px solid #ffffff29; padding-block-start: .45rem; }
 .sidebar nav a {
   padding: 13px;
   border-radius: 8px;
@@ -451,6 +454,8 @@
 .shell:global(.ga-dashboard) .sidebar nav {
   gap: 5px;
   margin-top: 5px;
+  min-height: 0;
+  overflow: auto;
 }
 .shell:global(.ga-dashboard) .sidebar nav a {
   position: relative;

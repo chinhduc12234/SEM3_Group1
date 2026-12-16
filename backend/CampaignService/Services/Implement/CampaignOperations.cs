@@ -26,7 +26,7 @@ public sealed partial class CampaignApplication
         if (campaign.OperationsConfirmedAt is null) plan = AddCalendarDays(campaign, plan);
         return OperationsResult(campaign, plan, canEdit, campaign.Status == "PLANNING" && permission.Roles.Contains("OWNER"),
             await access.Members(campaign.OrganizationId, ct), await ReadVolunteerGroupCategories(ct),
-            assigned && IsModernPublication(campaign) && !OperationalWritesClosed(campaign));
+            assigned && IsModernPublication(campaign) && !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign));
     }
 
     public async Task<OperationsView> SaveOperations(Guid id, CampaignOperationsRequest request, Guid actor, CancellationToken ct)
@@ -126,6 +126,7 @@ public sealed partial class CampaignApplication
         var day = plan.Days.SingleOrDefault(day => day.Activities.Any(activity => activity.Id == activityId))
             ?? throw new ApiException(404, "Không tìm thấy hoạt động.");
         EnsureOperationalWritesOpen(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         if (ActivityCancelled(campaign, activityId)) throw new ApiException(409, "Hoạt động đã bị hủy.");
         var counts = request.Attendance;
         if (counts.StaffPresent > counts.StaffConfirmed || counts.VolunteersPresent > counts.VolunteersConfirmed)

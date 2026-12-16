@@ -67,7 +67,8 @@ public sealed partial class CampaignApplication
                 plan.Days.Where(IsApprovedExecutionDay).SelectMany(day => day.Activities)
                     .Any(activity => activity.TeamIds.Any(ledTeams.Contains) ||
                         activity.TeamIds.Length == 0 && CanOperateActivity(activity, actor));
-            return new AssignedCampaign(campaign.Id, campaign.Title, shifts, canReceive, canRun, OperationalWritesClosed(campaign), canRunTeam);
+            return new AssignedCampaign(campaign.Id, campaign.Title, shifts, canReceive, canRun,
+                OperationalWritesClosed(campaign) || IncidentFieldWritesClosed(campaign), canRunTeam);
         }).ToArray();
         return new(items, totalCount, page, pageSize);
     }

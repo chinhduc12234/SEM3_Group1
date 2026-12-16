@@ -8,7 +8,8 @@ using NotificationService.Services;
 namespace NotificationService.Controllers;
 
 [Authorize, ApiController, Route("api/notifications"), EnableRateLimiting("organization")]
-public sealed class NotificationsController(NotificationInbox inbox, IOptions<FirebaseOptions> options) : ControllerBase
+public sealed class NotificationsController(NotificationInbox inbox, IOptions<FirebaseOptions> options,
+    NotificationPreferences preferences) : ControllerBase
 {
     private NotificationActor Actor => NotificationActor.From(User);
     [HttpGet]
@@ -16,6 +17,11 @@ public sealed class NotificationsController(NotificationInbox inbox, IOptions<Fi
         inbox.List(Actor, Math.Clamp(page, 1, 10000), unread, readOnly, ct);
     [HttpGet("unread-count")]
     public async Task<object> Unread(CancellationToken ct) => new { count = await inbox.Unread(Actor, ct) };
+    [HttpGet("preferences")]
+    public Task<NotificationPreferenceView> Preferences(CancellationToken ct) => preferences.Read(Actor.UserId, ct);
+    [HttpPut("preferences")]
+    public Task<NotificationPreferenceView> ChangePreferences(ChangeNotificationPreference request, CancellationToken ct) =>
+        preferences.Change(Actor.UserId, request, ct);
     [HttpPut("{id:guid}/read")]
     public async Task<IActionResult> Read(Guid id, CancellationToken ct) { await inbox.Read(Actor, id, ct); return NoContent(); }
     [HttpPut("{id:guid}/open")]

@@ -19,10 +19,12 @@ const appointmentStatuses: Record<string, string> = {
 
 type ReceiptLine = { id: number; budgetItemId: string; quantity: string; pledgeId: string };
 
-export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false, selectedAppointment }: {
-  campaignId: string; targets: Target[]; onReceived: () => void; allowReversal?: boolean; readOnly?: boolean;
+export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false,
+  receivingHeld = false, selectedAppointment }: {
+  campaignId: string; targets: Target[]; onReceived: () => void; allowReversal?: boolean; readOnly?: boolean; receivingHeld?: boolean;
   selectedAppointment?: { id: string };
 }) {
+  const canReceive = !readOnly && !receivingHeld;
   const { locale } = useLocale();
   const [point, setPoint] = useState<InKindPoint>();
   const [lines, setLines] = useState<ReceiptLine[]>([{ id: 0, budgetItemId: "", quantity: "", pledgeId: "" }]);
@@ -91,12 +93,12 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
   }, [endpoint, addAppointmentLine]);
 
   useEffect(() => {
-    if (!selectedAppointment || readOnly) return;
+    if (!selectedAppointment || !canReceive) return;
     setCode(selectedAppointment.id);
     void lookup(selectedAppointment.id, true);
     formSection.current?.scrollIntoView({ block: "start" });
     lookupInput.current?.focus({ preventScroll: true });
-  }, [selectedAppointment, readOnly, lookup]);
+  }, [selectedAppointment, canReceive, lookup]);
 
   const onScan = useCallback((value: string) => {
     setScanning(false);
@@ -168,12 +170,12 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
 
   return <section ref={formSection} className={css.receiptSurface} aria-labelledby="receipt-heading">
     <header className={css.receiptHeading}>
-      <div><h4 id="receipt-heading">{readOnly ? "Phiếu tiếp nhận hiện vật" : "Ghi nhận hiện vật theo lô"}</h4>{point && <p>{point.address}</p>}</div>
-      {!readOnly && <StatusPill tone="info">{lines.length} dòng đang nhập</StatusPill>}
+      <div><h4 id="receipt-heading">{canReceive ? "Ghi nhận hiện vật theo lô" : "Phiếu tiếp nhận hiện vật"}</h4>{point && <p>{point.address}</p>}</div>
+      {canReceive && <StatusPill tone="info">{lines.length} dòng đang nhập</StatusPill>}
     </header>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {!readOnly && <><form className={css.filters} onSubmit={(event) => { event.preventDefault(); void lookup(code); }}>
+    {canReceive && <><form className={css.filters} onSubmit={(event) => { event.preventDefault(); void lookup(code); }}>
       <label>Mã lịch giao<input ref={lookupInput} value={code} maxLength={36} onChange={(event) => {
         lookupRequest.current?.abort();
         setLookingUp(false); setAppointment(undefined); setLookupError(""); setCode(event.target.value);

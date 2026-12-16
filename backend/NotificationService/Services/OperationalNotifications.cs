@@ -33,6 +33,8 @@ public static class OperationalNotifications
         {
             { Action: "STARTED", ScheduledDate: null, Summary: null } =>
                 ("CAMPAIGN_STARTED", "Chương trình đã bắt đầu", item.CampaignTitle),
+            { Action: "INCIDENT_ASSESS", ScheduledDate: null, Summary: null } when office && notice.Audience != "OWNER" =>
+                ("CAMPAIGN_INCIDENT_ASSESS", "Cần báo cáo tình hình sự cố", item.CampaignTitle),
             { Action: "REMINDER", ScheduledDate: { } date, Summary: null } when date != default =>
                 ("CAMPAIGN_ACTIVITY_REMINDER", "Nhắc lịch hoạt động ngày mai",
                     $"{item.CampaignTitle} · {date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}"),
@@ -50,6 +52,8 @@ public static class OperationalNotifications
                 "FINANCE_MANAGER" => $"{workspace}/budget/{item.CampaignId}",
                 _ => execution + "/summary"
             };
+        if (notice.Action == "INCIDENT_ASSESS")
+            url = $"{workspace}/campaigns/{item.CampaignId}/readiness#incidents";
         return new Notification
         {
             EventId = item.EventId, OrganizationId = item.OrganizationId, UserId = item.UserId,

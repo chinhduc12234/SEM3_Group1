@@ -93,6 +93,7 @@ public sealed class OrganizationDb(DbContextOptions<OrganizationDb> options) : D
     public DbSet<OrganizationWorkspace> Workspaces => Set<OrganizationWorkspace>();
     public DbSet<OrganizationInvitation> Invitations => Set<OrganizationInvitation>();
     public DbSet<OrganizationActivity> Activities => Set<OrganizationActivity>();
+    public DbSet<OrganizationFeedback> Feedback => Set<OrganizationFeedback>();
     public DbSet<OrganizationLegalChange> LegalChanges => Set<OrganizationLegalChange>();
     public DbSet<CommunityPost> CommunityPosts => Set<CommunityPost>();
     public DbSet<CommunityLike> CommunityLikes => Set<CommunityLike>();
@@ -168,6 +169,16 @@ public sealed class OrganizationDb(DbContextOptions<OrganizationDb> options) : D
         b.Entity<OrganizationActivity>().Property(x => x.Action).HasMaxLength(60);
         b.Entity<OrganizationActivity>().Property(x => x.Detail).HasMaxLength(2000);
         b.Entity<OrganizationActivity>().HasIndex(x => new { x.OrganizationId, x.At });
+        b.Entity<OrganizationFeedback>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+        b.Entity<OrganizationFeedback>().HasIndex(x => new { x.OrganizationId, x.State, x.UpdatedAt });
+        b.Entity<OrganizationFeedback>().HasIndex(x => new { x.OrganizationId, x.ReporterId, x.RequestId }).IsUnique();
+        b.Entity<OrganizationFeedback>().Property(x => x.Category).HasMaxLength(24);
+        b.Entity<OrganizationFeedback>().Property(x => x.SubmittedCategory).HasMaxLength(24);
+        b.Entity<OrganizationFeedback>().Property(x => x.Subject).HasMaxLength(150);
+        b.Entity<OrganizationFeedback>().Property(x => x.Description).HasMaxLength(2500);
+        b.Entity<OrganizationFeedback>().Property(x => x.State).HasMaxLength(16);
+        b.Entity<OrganizationFeedback>().Property(x => x.Resolution).HasMaxLength(2000);
+        b.Entity<OrganizationFeedback>().Property(x => x.Version).IsRowVersion();
         b.Entity<OrganizationLegalChange>().HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
         b.Entity<OrganizationLegalChange>().Property(x => x.State).HasMaxLength(20);
         b.Entity<OrganizationLegalChange>().Property(x => x.Reason).HasMaxLength(2000);

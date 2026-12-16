@@ -16,7 +16,7 @@ public sealed partial class CampaignApplication
         if (activityId is null)
         {
             if (!overview) throw new ApiException(403, "Bạn chỉ có quyền xem tồn hiện vật tại hoạt động được giao.");
-            return new(null, null, finance && campaign.StartedAt.HasValue && !OperationalWritesClosed(campaign));
+            return new(null, null, finance && campaign.StartedAt.HasValue && !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign));
         }
 
         var activity = ApprovedExecutionDays(campaign).SelectMany(day => day.Activities)
@@ -25,7 +25,8 @@ public sealed partial class CampaignApplication
         var lead = CanOperateActivity(activity, actor);
         if (!overview && !lead) throw new ApiException(403, "Bạn chưa được phân công bàn giao hiện vật ở hoạt động này.");
         if (write && !finance && !lead) throw new ApiException(403, "Bạn không có quyền ghi bàn giao hiện vật.");
-        var canRecord = (finance || lead) && campaign.StartedAt.HasValue && !ActivityCancelled(campaign, activity.Id) && !OperationalWritesClosed(campaign);
+        var canRecord = (finance || lead) && campaign.StartedAt.HasValue && !ActivityCancelled(campaign, activity.Id) &&
+            !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign);
         if (write && !canRecord) throw new ApiException(409, "Hoạt động hiện không cho phép bàn giao hiện vật.");
         return new(activity.Id, activity.Title, canRecord);
     }

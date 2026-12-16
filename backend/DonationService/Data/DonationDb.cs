@@ -68,6 +68,9 @@ public sealed class InKindPledge
     public Guid? PointId { get; set; }
     public DateTimeOffset? ScheduledAt { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
+    public Guid? SettlementBy { get; set; }
+    public DateTimeOffset? SettlementAt { get; set; }
+    public string? SettlementReason { get; set; }
 }
 
 public sealed class InKindReceipt
@@ -148,6 +151,7 @@ public sealed class DonationDb(DbContextOptions<DonationDb> options) : DbContext
         outbox.Property(x => x.Route).HasMaxLength(100);
         outbox.Property(x => x.LastErrorCode).HasMaxLength(80);
         var pledge = b.Entity<InKindPledge>();
+        pledge.Property(x => x.SettlementReason).HasMaxLength(1000);
         pledge.ToTable("InKindPledges", t => t.HasCheckConstraint("CK_InKindPledges_Quantity", "[Quantity] > 0 AND [ReceivedQuantity] >= 0 AND [ReceivedQuantity] <= [Quantity]"));
         pledge.HasIndex(x => new { x.CampaignId, x.BudgetItemId, x.Status });
         pledge.HasIndex(x => new { x.CampaignId, x.CreatedAt, x.Id }).IsDescending(false, true, true);

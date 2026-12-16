@@ -24,6 +24,7 @@ public sealed partial class CampaignApplication
         var permission = await access.Require(campaign.OrganizationId, actor, FieldRoles, ct);
         EnsureExecutionStarted(campaign);
         EnsureOperationalWritesOpen(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         Match(campaign, request.Version);
         var day = ApprovedExecutionDays(campaign).SingleOrDefault(item => item.Activities.Any(slot => slot.Id == request.ActivityId))
             ?? throw new ApiException(404, "Không tìm thấy hoạt động.");
@@ -81,6 +82,7 @@ public sealed partial class CampaignApplication
             throw new ApiException(403, "Chỉ quản lý chiến dịch được phân công có thể duyệt thay đổi.");
         EnsureExecutionStarted(campaign);
         EnsureOperationalWritesOpen(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         Match(campaign, request.Version);
         var change = ReadExecutionChanges(campaign).SingleOrDefault(item => item.Id == request.ChangeId && item.Status == "PENDING")
             ?? throw new ApiException(409, "Đề xuất đã được xử lý hoặc không còn tồn tại.");
@@ -122,7 +124,7 @@ public sealed partial class CampaignApplication
             .Where(activity => CanOperateActivity(activity, actor)).Select(activity => activity.Id).ToHashSet();
         var teamIds = ReadOperationsPlan(campaign).Teams.Where(team => team.LeadUserId == actor).Select(team => team.Id).ToHashSet();
         if (!overview && assigned.Count == 0 && teamIds.Count == 0) throw new ApiException(403, "Bạn không được phân công vận hành chương trình này.");
-        return new(Convert.ToBase64String(campaign.Version), manager && !OperationalWritesClosed(campaign), ReadExecutionChanges(campaign)
+        return new(Convert.ToBase64String(campaign.Version), manager && !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign), ReadExecutionChanges(campaign)
             .Where(item => overview || (item.TeamId is Guid team ? teamIds.Contains(team) : assigned.Contains(item.Before.ActivityId))).ToArray());
     }
 

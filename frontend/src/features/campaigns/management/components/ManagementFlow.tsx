@@ -66,3 +66,35 @@ export function ConfirmManagementAction({ label, description, confirmLabel, disa
     </dialog>
   </div>;
 }
+
+export function ConfirmManagementForm({ children, label, description, disabled, onConfirm, className }: {
+  children: ReactNode; label: string; description: string; disabled: boolean;
+  onConfirm: (form: HTMLFormElement) => void; className?: string;
+}) {
+  const { t } = useLocale();
+  const titleId = useId();
+  const helpId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  return <>
+    <form ref={form} className={className} onSubmit={event => {
+      event.preventDefault();
+      if (!disabled) dialog.current?.showModal();
+    }}>
+      {children}
+      <button type="submit" disabled={disabled} aria-haspopup="dialog">{t(label)}</button>
+    </form>
+    <dialog ref={dialog} className={styles.confirmDialog} aria-labelledby={titleId} aria-describedby={helpId}>
+      <h2 id={titleId}>{t(label)}</h2>
+      <p id={helpId}>{t(description)}</p>
+      <div className={styles.actions}>
+        <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t("Hủy")}</button>
+        <button type="button" className="primary" disabled={disabled} onClick={() => {
+          const target = form.current;
+          dialog.current?.close();
+          if (target?.reportValidity()) onConfirm(target);
+        }}>{t("Xác nhận")}</button>
+      </div>
+    </dialog>
+  </>;
+}

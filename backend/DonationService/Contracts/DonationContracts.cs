@@ -41,7 +41,7 @@ public sealed record InKindTargetProgress(Guid BudgetItemId, string Name, decima
 public sealed record CreateInKindPledgeRequest(Guid CampaignId, Guid BudgetItemId,
     [Range(typeof(decimal), "1", "1000000")] decimal Quantity,
     [MaxLength(1000)] string? Note);
-public sealed record ReviewInKindPledgeRequest([Required, RegularExpression("^(APPROVE|REJECT)$")] string Decision,
+public sealed record ReviewInKindPledgeRequest([Required, RegularExpression("^(APPROVE|REJECT|CANCEL_REMAINDER)$")] string Decision,
     [MaxLength(1000)] string? Note);
 public sealed record ReceiveInKindPledgeRequest([Range(typeof(decimal), "0.01", "1000000")] decimal Quantity, Guid? RequestId = null);
 public sealed record ScheduleInKindRequest(Guid CampaignId, Guid BudgetItemId, Guid PointId, DateTimeOffset ScheduledAt,
@@ -63,7 +63,8 @@ public sealed record InKindPledgeView(Guid Id, Guid BudgetItemId, string DonorNa
     Guid CampaignId = default, Guid? PointId = null, DateTimeOffset? ScheduledAt = null, DateTimeOffset? ExpiresAt = null);
 public sealed record InKindReceptionAppointment(Guid Id, Guid BudgetItemId, string TargetName, decimal Quantity,
     decimal ReceivedQuantity, string Unit, string Status, DateTimeOffset? ScheduledAt, DateTimeOffset? ExpiresAt);
-public sealed record InKindManagerView(InKindTargetProgress[] Targets, InKindPledgeView[] Pledges, int Page, int PageSize, int TotalCount);
+public sealed record InKindManagerView(InKindTargetProgress[] Targets, InKindPledgeView[] Pledges, int Page, int PageSize, int TotalCount,
+    string? LifecycleStatus = null);
 public sealed record DonationManagerView(DonationSummary Summary, int PendingCount, DonationManagerRow[] Donations,
     int Page, int PageSize, int TotalCount);
 public sealed record PublicDonationRow(string? DonorName, string TargetName, decimal Amount, DateTimeOffset? ConfirmedAt, string PaymentMethod);

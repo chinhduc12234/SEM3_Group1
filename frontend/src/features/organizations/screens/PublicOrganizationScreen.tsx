@@ -9,10 +9,12 @@ import { formatCampaignDate } from "@/features/campaigns/formatCampaignDate";
 import { campaignTypes } from "@/features/campaigns/types/campaigns";
 import { organizationTypes, type PublicOrganization } from "../publicOrganization";
 import styles from "../Organizations.module.css";
+import PublicOrganizationFeedback from "./PublicOrganizationFeedback";
 
 type Program = { id: string; title: string; campaignType: string; location: string;
   startDate: string | null; endDate: string | null; publicStage: keyof typeof stages };
-const stages = { PUBLISHED: "Đã công bố", RUNNING: "Đang triển khai", CLOSED: "Đã kết thúc", POSTPONED: "Tạm hoãn", CANCELLED: "Đã hủy" };
+const stages = { PUBLISHED: "Đã công bố", RUNNING: "Đang triển khai", CLOSED: "Đã kết thúc", POSTPONED: "Tạm hoãn", CANCELLED: "Đã hủy",
+  SUSPENDED: "Đang tạm dừng", TERMINATED: "Đã kết thúc sớm" };
 
 export default function PublicOrganizationScreen({ id }: { id: string }) {
   const [org, setOrg] = useState<PublicOrganization>();
@@ -46,6 +48,7 @@ export default function PublicOrganizationScreen({ id }: { id: string }) {
           <p data-public-translation="">{org.mission}</p>
         </header>
         <OrganizationPrograms id={id} />
+        {org.status === "ACTIVE" && <PublicOrganizationFeedback id={id} />}
       </> : <p role="status">Đang tải thông tin tổ chức…</p>}
   </main></LocalizedTree>;
 }

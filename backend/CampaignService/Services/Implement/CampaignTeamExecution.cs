@@ -184,9 +184,10 @@ public sealed partial class CampaignApplication
     }
 
     private static TeamExecutionLane[] TeamExecutionLanes(Campaign campaign)
+        => TeamExecutionLanes(ReadOperationsPlan(campaign), ApprovedExecutionDays(campaign));
+
+    private static TeamExecutionLane[] TeamExecutionLanes(OperationsPlan plan, OperationsDay[] days)
     {
-        var plan = ReadOperationsPlan(campaign);
-        var days = ApprovedExecutionDays(campaign);
         var teams = plan.Teams.Select(team => new TeamExecutionLane(team.Id, team.Name, team.Duties, team.LeadUserId,
             ScopeExecutionDays(days, activity => activity.TeamIds.Contains(team.Id)))).Where(lane => lane.Days.Length > 0);
         var standalone = ScopeExecutionDays(days, activity => activity.TeamIds.Length == 0);
@@ -216,11 +217,12 @@ public sealed partial class CampaignApplication
         lane.Id == Guid.Empty ? CanOperateActivity(activity, actor) : lane.Lead == actor;
 
     private static bool TeamWritesOpen(Campaign campaign) => campaign.StartedAt.HasValue &&
-        UsesTeamExecution(campaign) && ExecutionStatus(campaign) == "IN_PROGRESS";
+        UsesTeamExecution(campaign) && !IncidentFieldWritesClosed(campaign) && ExecutionStatus(campaign) == "IN_PROGRESS";
 
     private static void EnsureTeamWritable(Campaign campaign)
     {
         EnsureExecutionStarted(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         if (!TeamWritesOpen(campaign)) throw new ApiException(409, "Đã chuyển sang tổng kết. Không thể sửa hoạt động của đội.");
     }
 

@@ -6,6 +6,20 @@ namespace CampaignService.Services;
 
 public interface ICampaignApplication
 {
+    Task<CampaignIncidentsView> Incidents(Guid id, Guid actor, CancellationToken ct);
+    Task<CampaignIncidentImpact> IncidentImpact(Guid id, Guid incidentId, Guid actor, CancellationToken ct);
+    Task<CampaignIncidentsView> ReportIncident(Guid id, ReportCampaignIncident request, Guid actor, CancellationToken ct);
+    Task<CampaignIncidentsView> AssessIncident(Guid id, Guid incidentId, SubmitIncidentAssessment request, Guid actor, CancellationToken ct);
+    Task<CampaignIncidentsView> DecideIncident(Guid id, Guid incidentId, DecideCampaignIncident request, Guid actor, CancellationToken ct);
+    Task<OwnerFinanceCampaign[]> OwnerFinance(Guid organizationId, OwnerFinanceFilter filter, CancellationToken ct);
+    Task<OwnerCampaignDashboard> OwnerDashboard(Guid organizationId, OwnerDashboardPeriod period, CancellationToken ct, Guid? campaignId = null);
+    Task<OwnerOperationsRow[]> OwnerOperations(Guid organizationId, OwnerCampaignScope scope, CancellationToken ct);
+    Task<OwnerVolunteerCampaignScope> OwnerVolunteerCampaigns(Guid organizationId, OwnerCampaignScope scope, CancellationToken ct);
+    Task<OwnerCalendarView> OwnerCalendar(Guid org, Guid actor, DateOnly from, DateOnly to, Guid? campaignId, CancellationToken ct);
+    Task<OwnerAuditSource> OwnerAudit(Guid org, OwnerAuditFilter filter, CancellationToken ct);
+    Task<OwnerPersonnelWork[]> OwnerPersonnel(Guid org, CancellationToken ct);
+    Task<OwnerApprovalPage> OwnerApprovals(Guid organizationId, Guid actor, string? search, string? kind, string state,
+        bool oldestFirst, int page, CancellationToken ct);
     Task<CampaignParticipationSummary[]> ParticipationSummaries(Guid[] ids, CancellationToken ct);
     Task<TeamExpensesView> TeamExpenses(Guid id, Guid? teamId, Guid? activityId, Guid actor, CancellationToken ct);
     Task<TeamExpense> SubmitTeamExpense(Guid id, Guid teamId, Guid activityId, Guid requestId, string version,
@@ -32,6 +46,8 @@ public interface ICampaignApplication
     Task<CampaignView> SubmitFinal(Guid id, VersionRequest request, Guid actor, CancellationToken ct);
     Task<CampaignView> ReviewFinal(Guid id, FinalReviewRequest request, Guid actor, CancellationToken ct);
     Task<CampaignView> Publish(Guid id, VersionRequest request, Guid actor, CancellationToken ct);
+    Task<CampaignHandoverView> Handover(Guid id, Guid actor, CancellationToken ct);
+    Task<CampaignHandoverView> ChangeHandover(Guid id, CampaignHandoverRequest request, Guid actor, CancellationToken ct);
     Task<CampaignMember[]> AssignmentCandidates(Guid id, Guid actor, CancellationToken ct);
     Task<CampaignView> Assign(Guid id, CampaignAssignmentRequest request, Guid actor, CancellationToken ct);
     Task<CampaignExecutionView> Execution(Guid id, Guid actor, CancellationToken ct);

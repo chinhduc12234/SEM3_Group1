@@ -8,7 +8,7 @@ OWNER và thành viên có không gian riêng cho từng tổ chức: tổng qua
 
 Giới thiệu, sứ mệnh, lĩnh vực, tên hiển thị, email/điện thoại/địa chỉ liên hệ, website, logo/ảnh bìa được quản lý riêng với hồ sơ pháp lý. Tên hiển thị không đổi tên pháp lý. Logo PNG/JPG tối đa 2 MB, ảnh bìa 5 MB; kiểm tra extension/signature, lưu bytes mã hóa, truy cập có xác thực. Signature không thay thế antivirus/CDR hoặc kiểm định toàn bộ cấu trúc ảnh. Chưa công khai hồ sơ/ảnh cho khách chưa đăng nhập.
 
-Chiến dịch, sự kiện, tổng tiền, nguồn tài trợ và chiến dịch tiêu biểu chưa có dịch vụ dữ liệu nghiệp vụ: API trả `null`, giao diện ghi “Chưa có dữ liệu”. Không dùng số giả để tạo cảm giác đã có thống kê.
+Trang Tổng quan của Owner dùng API tổng hợp riêng cho chiến dịch, tài chính và tình nguyện viên. Xem [Owner Workspace V2](OWNER-WORKSPACE-V2.md) để biết cách sử dụng và quy ước số liệu.
 
 ## Vai trò và ranh giới quyền
 
@@ -16,8 +16,8 @@ Tài khoản vẫn là USER trong Identity. Sau phê duyệt, người nộp có
 
 | Vai trò | Quyền ở giai đoạn này | Phần phát triển tiếp |
 |---|---|---|
-| ADMIN | Giám sát tất cả tổ chức; xét duyệt đăng ký và yêu cầu pháp lý | Xét duyệt chiến dịch/báo cáo theo quy trình riêng |
-| OWNER | Toàn bộ workspace của tổ chức; nhân sự, lời mời, yêu cầu pháp lý, nhật ký | Giám sát chiến dịch/tình nguyện/tài chính |
+| ADMIN | Giám sát tất cả tổ chức, xét duyệt đăng ký và yêu cầu pháp lý | Quy trình xét duyệt tổ chức |
+| OWNER | Quản trị workspace, nhân sự, lời mời, pháp lý và nhật ký | Giám sát chiến dịch, tình nguyện viên và tài chính |
 | ORGANIZATION_MANAGER | Xem workspace/nhân sự, cập nhật thông tin và hình ảnh vận hành | Không có quyền cấp vai trò hoặc đổi pháp lý |
 | CAMPAIGN_MANAGER | Xem workspace và phân công | Campaign/Beneficiary của đúng tổ chức |
 | VOLUNTEER_COORDINATOR | Xem workspace và phân công | Lịch, nhiệm vụ, điểm danh |

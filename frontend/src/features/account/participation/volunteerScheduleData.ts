@@ -17,7 +17,7 @@ type VolunteerScheduleGroup = {
 };
 
 export type VolunteerScheduleOpenings = {
-  lifecycleStatus?: "POSTPONED" | "CANCELLED" | null;
+  lifecycleStatus?: "POSTPONED" | "CANCELLED" | "SUSPENDED" | "TERMINATED" | null;
   campaignTitle: string; location: string; online?: boolean;
   groups: VolunteerScheduleGroup[]; days: VolunteerScheduleDay[];
 };

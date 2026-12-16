@@ -15,6 +15,7 @@ import wizardStyles from "./CampaignWizard.module.css";
 import CampaignConceptDetails from "./components/CampaignConceptDetails";
 import CampaignFinalReview from "./review/CampaignFinalReview";
 import CampaignAssignmentPanel from "./components/CampaignAssignmentPanel";
+import CampaignHandoverPanel from "./components/CampaignHandoverPanel";
 import CampaignOperationsOverview from "./operations/CampaignOperationsOverview";
 import CampaignExtraDayApprovals from "./review/CampaignExtraDayApprovals";
 import CampaignBudgetOverview from "./budget/CampaignBudgetOverview";
@@ -249,6 +250,8 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
               {workflowPage && owner && selected && ["CONCEPT_APPROVED", "PLANNING"].includes(selected.status) && (
                 <CampaignAssignmentPanel key={selected.version} campaign={selected} busy={busy} onSave={assignCampaign} />
               )}
+              {owner && selected?.status === "PUBLISHED" && (workflowPage || (detailPage && activeTab === "assignments")) &&
+                <CampaignHandoverPanel key={selected.id} campaignId={selected.id} />}
               {workflowPage && owner && selected?.status === "PLANNING" && <CampaignExtraDayApprovals
                 campaignId={selected.id} version={selected.version} busy={busy} action={action}
                 onApproved={(version) => {

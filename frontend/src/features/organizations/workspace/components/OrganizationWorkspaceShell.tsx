@@ -83,19 +83,30 @@ function Shell({ children }: { children: ReactNode }) {
   );
   const navItems: [string, string, WorkspaceIconName, boolean | undefined][] = [
     ["", "Tổng quan", "building", isOwner],
-    ["/work", "Việc của tôi", "work", !!data && !isMemberOnly],
-    ["/campaigns", data?.roles.includes("CAMPAIGN_MANAGER") ? "Chiến dịch và sự kiện" : "Duyệt và phân công", "folder",
+    ["/work", isOwner ? "Trung tâm phê duyệt" : "Việc của tôi", "work", !!data && !isMemberOnly],
+    ["/campaigns", "Chiến dịch và sự kiện", "folder",
       isOwner || data?.roles.includes("CAMPAIGN_MANAGER")],
     ["/feed", "Bảng tin", "file", isOwner],
     ["/operations", "Lịch và phân công", "operations", isCoordinator],
     ["/volunteers", "Tình nguyện viên", "people", isCoordinator],
+    ["/volunteer-oversight", "Giám sát tình nguyện viên", "people", isOwner],
     ["/budget", "Ngân sách và quyên góp", "folder", data?.roles.includes("FINANCE_MANAGER")],
+    ["/finance", "Giám sát tài chính", "folder", isOwner],
     ["/field-work", isMemberOnly ? "Công việc của tôi" : "Việc được giao", "calendar", !!data?.roles.length],
     ["/members", data?.canManageMembers ? "Nhân sự" : "Danh bạ nội bộ", "people", true],
     ["/profile", "Hồ sơ tổ chức", "building", data?.canEdit],
     ["/legal", "Pháp lý", "file", isOwner],
     ["/activity", "Nhật ký", "clock", isOwner],
+    ["/calendar", "Lịch hoạt động tổ chức", "calendar", isOwner],
+    ["/feedback", "Phản hồi và khiếu nại", "file", isOwner || data.roles.includes("ORGANIZATION_MANAGER")],
+    ["/reports", "Báo cáo", "file", isOwner],
+    ["/notifications", "Thông báo", "file", isOwner],
+    ["/account", "Tài khoản và bảo mật", "people", isOwner],
   ];
+  const visibleItems = navItems.filter(([, , , visible]) => visible);
+  const administrationOrder = ["", "/work", "/campaigns", "/finance", "/volunteer-oversight", "/members", "/calendar", "/reports",
+    "/feed", "/feedback", "/field-work", "/operations", "/volunteers", "/budget"];
+  const systemOrder = ["/profile", "/legal", "/activity", "/notifications", "/account"];
   const currentSection = navItems.find(([suffix, , , visible]) =>
     visible && (path === root + suffix || (suffix && path.startsWith(root + suffix + "/")) ||
       (path === root && !isOwner && suffix === (isMemberOnly ? "/field-work" : "/work")) ||
@@ -104,6 +115,12 @@ function Shell({ children }: { children: ReactNode }) {
   const sectionLabel = path === root + "/notifications" ? "Thông báo" : currentSection?.[1];
   const initials = user?.fullName?.trim().split(/\s+/).slice(-2).map((part) => part.charAt(0)).join("").toUpperCase();
   const fieldTimeline = isMemberOnly && path.startsWith(root + "/campaigns/") && path.endsWith("/team-execution");
+  function navLink([suffix, label, icon]: (typeof navItems)[number]) {
+    return <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}
+      onNavigate={() => setNavigationOpen(false)}>
+      <WorkspaceIcon name={icon} /><span>{t(label)}</span>
+    </Link>;
+  }
 
   if (fieldTimeline) return (
     <div className="ga-dashboard">
@@ -140,13 +157,11 @@ function Shell({ children }: { children: ReactNode }) {
           {t(navigationOpen ? "Đóng điều hướng" : "Mở điều hướng")}
         </button>
         <nav id="workspace-navigation" aria-label={t("Quản lý tổ chức")}>
-          {navItems.filter(([, , , visible]) => visible).map(([suffix, label, icon]) => (
-            <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}
-              onNavigate={() => setNavigationOpen(false)}>
-              <WorkspaceIcon name={icon} />
-              <span>{t(label)}</span>
-            </Link>
-          ))}
+          {isOwner ? ([[administrationOrder, "Quản trị"], [systemOrder, "Hệ thống"]] as const).map(([routes, label]) =>
+            <div key={label} className={workspaceStyles.navigationGroup} role="group" aria-label={t(label)}>
+              <span aria-hidden="true">{t(label)}</span>
+              {routes.map(route => visibleItems.find(item => item[0] === route)).map(item => item && navLink(item))}
+            </div>) : visibleItems.map(navLink)}
         </nav>
         <div id="workspace-sidebar-actions" className={workspaceStyles.sidebarFooter}>
           <LanguageSwitch />

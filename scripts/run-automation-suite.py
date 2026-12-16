@@ -32,6 +32,15 @@ SUITES = {
     "surveys": [[sys.executable, "scripts/check-survey-availability.py"]],
     "readiness": [["dotnet", "run", "--project", "scripts/LaunchReadinessChecks"]],
     "prelaunch": [[sys.executable, "scripts/check-prelaunch.py"]],
+    "owner-workspace": [
+        [sys.executable, "scripts/check-owner-dashboard.py", "--verify-finance"],
+        [sys.executable, "scripts/check-owner-handover.py"],
+        [sys.executable, "scripts/check-owner-approvals.py"],
+        [sys.executable, "scripts/check-owner-incidents.py"],
+        [sys.executable, "scripts/check-owner-reports.py"],
+        [sys.executable, "scripts/check-owner-volunteers.py"],
+        [sys.executable, "scripts/check-owner-management.py"],
+    ],
 }
 
 

@@ -7,14 +7,13 @@ import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContex
 import { focusAreas, labelsForRoles } from "@/features/organizations/types/workspace";
 import WorkspaceImage from "@/features/organizations/workspace/components/WorkspaceImage";
 import styles from "@/features/organizations/workspace/Workspace.module.css";
-import { useLocale } from "@/shared/i18n/LocaleProvider";
-import { ProgressTrack, Stat, StatGrid } from "@/shared/ui/StatusVisuals";
+import { ProgressTrack } from "@/shared/ui/StatusVisuals";
+import OwnerDashboardMetrics from "./OwnerDashboardMetrics";
 
 export default function WorkspaceOverviewScreen() {
   const { data } = useWorkspace();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { locale } = useLocale();
   const root = `/organizations/${id}/manage`;
   const isOwner = data.roles.includes("OWNER");
   useEffect(() => {
@@ -22,14 +21,6 @@ export default function WorkspaceOverviewScreen() {
       ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role)) ? "work" : "field-work"}`);
   }, [data.roles, isOwner, root, router]);
   if (!isOwner) return null;
-  const stats = data.statistics;
-  const money = stats.donatedAmount == null
-    ? "—"
-    : new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN", {
-        style: "currency",
-        currency: "VND",
-        maximumFractionDigits: 0,
-      }).format(stats.donatedAmount);
   const missingDetails = [
     !data.profile.hasLogo && "Thêm logo tổ chức",
     !data.profile.hasCover && "Thêm ảnh bìa",
@@ -57,19 +48,7 @@ export default function WorkspaceOverviewScreen() {
         </div>
       </header>
 
-      <div className={styles.ownerSectionHeading}>
-        <div>
-          <h2>Hoạt động tổ chức</h2>
-        </div>
-        <span className={styles.ownerLive}><i aria-hidden="true" /> Đang hoạt động</span>
-      </div>
-
-      <StatGrid label="Thống kê tổ chức">
-        <Stat label="Thành viên hoạt động" value={stats.activeMembers} detail={`${stats.staffCount} nhân sự`} tone="positive" />
-        <Stat label="Lời mời đang chờ" value={stats.pendingInvitations} tone={stats.pendingInvitations ? "warning" : "neutral"} />
-        <Stat label="Chiến dịch" value={stats.campaigns ?? "—"} detail={stats.campaigns == null ? "Chưa có dữ liệu" : undefined} tone="info" />
-        <Stat label="Tổng quyên góp" value={money} detail={stats.donatedAmount == null ? "Chưa có dữ liệu" : "Tổng đã ghi nhận"} />
-      </StatGrid>
+      <OwnerDashboardMetrics key={id} id={id} root={root} />
 
       <div className={styles.ownerDashboardGrid}>
         <section className={styles.ownerPanel}>

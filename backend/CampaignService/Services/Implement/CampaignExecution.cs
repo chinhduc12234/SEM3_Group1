@@ -17,7 +17,7 @@ public sealed partial class CampaignApplication
         var permission = await access.Require(campaign.OrganizationId, actor, FieldRoles, ct);
         var days = ApprovedExecutionDays(campaign);
         var manager = HasAssignment(campaign, actor, permission, "CAMPAIGN_MANAGER");
-        var writesOpen = !OperationalWritesClosed(campaign);
+        var writesOpen = !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign);
         var legacyWrites = writesOpen && !UsesTeamExecution(campaign);
         var overview = permission.Roles.Contains("OWNER") || manager ||
             HasAssignment(campaign, actor, permission, "VOLUNTEER_COORDINATOR");
@@ -56,6 +56,7 @@ public sealed partial class CampaignApplication
         if (!allowed) throw new ApiException(403, "Bạn không có quyền cập nhật tiến độ hoạt động này.");
         if (!campaign.StartedAt.HasValue) throw new ApiException(409, "Chương trình chưa bắt đầu.");
         EnsureOperationalWritesOpen(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         if (UsesTeamExecution(campaign)) throw new ApiException(409, "Hãy cập nhật tiến độ trong công việc theo đội.");
         Match(campaign, request.Version);
 
@@ -96,7 +97,8 @@ public sealed partial class CampaignApplication
             throw new ApiException(403, "Bạn không được phân công vận hành chương trình này.");
         var plan = ReadOperationsPlan(campaign);
         var managesTasks = plan.Teams.Any(team => activity.TeamIds.Contains(team.Id) && team.LeadUserId == actor);
-        var started = campaign.StartedAt.HasValue && !ActivityCancelled(campaign, activityId) && !OperationalWritesClosed(campaign);
+        var started = campaign.StartedAt.HasValue && !ActivityCancelled(campaign, activityId) &&
+            !OperationalWritesClosed(campaign) && !IncidentFieldWritesClosed(campaign);
         return new(Convert.ToBase64String(campaign.Version), activity, activity.Attendance, started && operations,
             started && (operations || CanOperateActivity(activity, actor)), managesTasks,
             await OpenTasks(id, activityId, ct),

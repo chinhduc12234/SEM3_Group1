@@ -53,6 +53,7 @@ public sealed partial class CampaignApplication
         if (ReadActivityPhotoReports(campaign).FirstOrDefault(report => report.Id == reportId && report.ActivityId == activityId) is { } existing)
             return existing;
         EnsureOperationalWritesOpen(campaign);
+        EnsureIncidentFieldWritesOpen(campaign);
         if (ActivityCancelled(campaign, activityId)) throw new ApiException(409, "Hoạt động đã bị hủy.");
         var day = ReadOperationsPlan(campaign).Days.FirstOrDefault(day => day.Activities.Any(activity => activity.Id == activityId))
             ?? throw new ApiException(404, "Hãy lưu hoạt động vào kế hoạch trước khi gửi ảnh.");

@@ -78,9 +78,11 @@ public sealed class AssignmentNotificationWorker(IServiceScopeFactory scopes, IH
         var campaign = db.Campaigns.Where(row => row.Id == item.CampaignId);
         if (item.LifecycleAction is { } lifecycle)
         {
-            var expected = lifecycle == "ACTIVE" ? null : lifecycle;
+            var expected = lifecycle is "ACTIVE" or "RESUMED" ? null : lifecycle;
             return campaign.AnyAsync(row => row.LifecycleStatus != expected, ct);
         }
+        if (item.OperationalNotice?.Action == "INCIDENT_ASSESS")
+            return campaign.AnyAsync(row => row.LifecycleStatus != "SUSPENDED", ct);
         return item.CampaignReady || item.ScheduleChanged || item.OperationalNotice?.Action == "REMINDER"
             ? campaign.AnyAsync(row => row.LifecycleStatus != null, ct) : Task.FromResult(false);
     }
