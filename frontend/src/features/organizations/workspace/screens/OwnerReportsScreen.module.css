@@ -7,6 +7,7 @@
 .report header p, .report header h2 { margin: 0; }
 .report table { width: 100%; border-collapse: collapse; }
 .report :is(td, th) { padding: .5rem .6rem; text-align: start; border-bottom: 1px solid var(--ga-line, #ccd4ce); }
+.report [data-number] { text-align: end; font-variant-numeric: tabular-nums; }
 .report thead { background: #edf5ef; }
 .scroll { overflow-x: auto; }
 .exports { display: flex; flex-wrap: wrap; gap: .6rem; }

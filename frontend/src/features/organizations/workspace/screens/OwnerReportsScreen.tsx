@@ -99,7 +99,7 @@ export default function OwnerReportsScreen() {
           setDraft({ ...draft, campaignId: event.target.value });
         }}>
           <option value="">{t("Toàn tổ chức")}</option>
-          {options.map(campaign => <option key={campaign.id} value={campaign.id}>{campaign.title}</option>)}
+          {options.map(campaign => <option translate="no" key={campaign.id} value={campaign.id}>{campaign.title}</option>)}
         </select></label>
         <button type="submit">{t("Xem báo cáo")}</button>
       </form>
@@ -117,10 +117,26 @@ export default function OwnerReportsScreen() {
       {missing && <p className="notice">{t("Một số nguồn dữ liệu hiện không khả dụng. Vui lòng thử lại trước khi xuất.")}</p>}
       {exportError && <p className="notice error" role="alert">{t(exportError)}</p>}
       <div className={workspace.workPanel}><ReportContent report={result} kind={filters.kind} /></div>
-      {createPortal(<div className={styles.printRoot}><ReportContent report={result} kind={filters.kind} /></div>, document.body)}
+      {createPortal(<div className={styles.printRoot}>
+        <style media="print">{reportPageStyle}</style>
+        <ReportContent report={result} kind={filters.kind} />
+      </div>, document.body)}
     </>}
   </div>;
 }
+
+// Keep the page margins scoped to the mounted report, including after client-side navigation.
+const reportPageStyle = `
+  @page {
+    margin: 14mm 12mm;
+    @top-left { content: " "; }
+    @top-center { content: " "; }
+    @top-right { content: " "; }
+    @bottom-left { content: "Give-AID"; font: 9pt Arial, sans-serif; color: #46564e; }
+    @bottom-center { content: " "; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; color: #46564e; }
+  }
+`;
 
 function ReportContent({ report, kind }: { report: Report; kind: string }) {
   const { t, locale } = useLocale();
@@ -131,7 +147,8 @@ function ReportContent({ report, kind }: { report: Report; kind: string }) {
   const chart = ["campaigns", "volunteers", "personnel"].includes(kind) && report.columns.length === 2
     ? report.rows.filter(row => typeof row[1] === "number") : [];
   const maximum = Math.max(1, ...chart.map(row => Number(row[1])));
-  return <article className={styles.report}>
+  const numericColumns = report.columns.map((_, index) => report.rows.some(row => typeof row[index] === "number"));
+  return <article className={styles.report} translate="no">
     <header><p>{report.organization}</p><h2>{report.title}</h2>
       <p>{t("Kỳ báo cáo")} {periodDate(report.period.from)} – {periodDate(report.period.to)}</p>
       <p>{t("Thời gian tạo")} <time dateTime={report.generatedAt}>{timestamp.format(new Date(report.generatedAt))}</time> · {t("Người tạo")} {report.creator}</p>
@@ -144,10 +161,10 @@ function ReportContent({ report, kind }: { report: Report; kind: string }) {
       </li>)}
     </ul>}
     {!report.rows.length ? <p>{t("Không có số liệu trong phạm vi đã chọn.")}</p> :
-      <div className={styles.scroll}><table><thead><tr>{report.columns.map(label =>
-        <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <div className={styles.scroll}><table><thead><tr>{report.columns.map((label, index) =>
+        <th key={label} scope="col" data-number={numericColumns[index] || undefined}>{label}</th>)}</tr></thead>
         <tbody>{report.rows.map((row, index) => <tr key={index}>{row.map((cell, column) =>
-          <td key={column}>{typeof cell === "number" ? number.format(cell) : cell ?? "—"}</td>)}</tr>)}</tbody>
+          <td key={column} data-number={numericColumns[column] || undefined}>{typeof cell === "number" ? number.format(cell) : cell ?? "—"}</td>)}</tr>)}</tbody>
       </table></div>}
   </article>;
 }

@@ -27,7 +27,7 @@ Kiểm tra mất nguồn Donation bằng **python scripts/check-owner-dashboard.
 | Phần mở rộng | Lịch, bộ lọc và CSV nhật ký, khối lượng nhân sự, phản hồi và tùy chọn thông báo |
 | Chrome | Tổng quan, lịch tháng, xem báo cáo có dữ liệu, lịch sử phê duyệt, điều hướng bằng bàn phím |
 
-Chrome đã kiểm tra báo cáo và phê duyệt ở desktop 1.521 px và override mobile 390 px. Không quan sát thấy tràn ngang ở các màn hình và kích thước đã đo. Đã mở và hủy hộp thoại bàn giao bằng dữ liệu mẫu, nội dung nháp được giữ. Bản PDF dùng hộp thoại in của Chrome. Bản xem trước đã được kiểm tra. Thao tác lưu PDF và chất lượng từng trang in cần kiểm tra thủ công.
+Chrome đã kiểm tra báo cáo và phê duyệt ở desktop 1.521 px và override mobile 390 px. Không quan sát thấy tràn ngang ở các màn hình và kích thước đã đo. Đã mở và hủy hộp thoại bàn giao bằng dữ liệu mẫu, nội dung nháp được giữ. Đã dùng **Lưu dưới dạng PDF** trong Chrome cho báo cáo Tổng quan và Tài chính. Hai tệp in một trang đã được đối chiếu từng dòng với API và kiểm tra trực quan. Chân trang hiển thị Give-AID và số trang, không chứa URL quản trị.
 
 Kiểm tra bản địa hóa bằng **node frontend/scripts/collect-ui-copy.cjs --check**. Hai khóa trùng có sẵn là Tài khoản và Thanh toán. Công cụ vẫn báo chuỗi thiếu bản dịch ở các module. Giới hạn môi trường gồm Firebase có thông tin đăng nhập thật, tải lớn và triển khai sản xuất.
 
