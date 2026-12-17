@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/api";
 import type { CampaignLifecycle } from "../types/campaigns";
@@ -20,7 +21,6 @@ export default function CampaignLifecyclePanel({ campaignId, revision, reload }:
   const movingDates = action === "RESUME" && !!date && date !== state?.startDate;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -35,7 +35,6 @@ export default function CampaignLifecyclePanel({ campaignId, revision, reload }:
     if (!state?.canChange || busy || (action === "CANCEL" && !confirmed)) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await api(endpoint, { method: "POST", body: JSON.stringify({
         version: state.version, action, reason: reason.trim(), proposedStartDate: action === "CANCEL" ? null : date || null,
@@ -46,7 +45,7 @@ export default function CampaignLifecyclePanel({ campaignId, revision, reload }:
       setConfirmed(false);
       setAction("POSTPONE");
       setState(undefined);
-      setMessage("Đã cập nhật trạng thái và đưa thông báo vào hàng đợi gửi.");
+      toast.success("Đã cập nhật trạng thái và đưa thông báo vào hàng đợi gửi.");
       reload();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Chưa cập nhật được trạng thái.");
@@ -54,8 +53,8 @@ export default function CampaignLifecyclePanel({ campaignId, revision, reload }:
     } finally { setBusy(false); }
   }
 
-  if (!state && !error && !message) return null;
-  if (!state?.canChange && !state?.lifecycle && !error && !message) return null;
+  if (!state && !error) return null;
+  if (!state?.canChange && !state?.lifecycle && !error) return null;
   const lifecycle = state?.lifecycle;
   return <section className={styles.panel} aria-labelledby="lifecycle-heading">
     <h2 id="lifecycle-heading">Hoãn hoặc hủy chiến dịch</h2>
@@ -63,7 +62,6 @@ export default function CampaignLifecyclePanel({ campaignId, revision, reload }:
       {lifecycle.status === "POSTPONED" ? "Đang tạm hoãn" : lifecycle.status === "CANCELLED" ? "Đã hủy" : "Đã mở lại"}
       {" · "}{lifecycle.reason}
     </p>}
-    {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {state?.canChange && <form className={styles.departments} onSubmit={submit}>
       <label>Thao tác <select value={action} onChange={(event) => {

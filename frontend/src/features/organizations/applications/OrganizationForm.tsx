@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -20,7 +21,6 @@ export default function OrganizationForm({ id }: { id?: string }) {
   const [identityNumber, setIdentityNumber] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!!id);
   useEffect(() => {
@@ -47,12 +47,12 @@ export default function OrganizationForm({ id }: { id?: string }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setMessage("");
     setBusy(true);
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
     try {
       const data = await save();
       if (!id) {
+        toast.success("Đã lưu hồ sơ.");
         router.replace("/organizations/" + data.id + "/edit");
         return;
       }
@@ -61,8 +61,9 @@ export default function OrganizationForm({ id }: { id?: string }) {
           method: "POST",
           body: JSON.stringify({ version: data.version }),
         });
+        toast.success("Đã gửi hồ sơ tổ chức.");
         router.push("/organizations/" + data.id);
-      } else setMessage("Đã lưu hồ sơ.");
+      } else toast.success("Đã lưu hồ sơ.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -73,7 +74,6 @@ export default function OrganizationForm({ id }: { id?: string }) {
     if (!organization) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       if (file.size > 5 * 1024 * 1024) throw new Error("Mỗi tệp tối đa 5 MB.");
       const form = new FormData();
@@ -84,7 +84,7 @@ export default function OrganizationForm({ id }: { id?: string }) {
         { method: "POST", body: form },
       );
       setOrganization(data);
-      setMessage("Đã lưu giấy tờ.");
+      toast.success("Đã lưu giấy tờ.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -266,11 +266,6 @@ export default function OrganizationForm({ id }: { id?: string }) {
           {error && (
             <p className="notice error" role="alert">
               {error}
-            </p>
-          )}
-          {message && (
-            <p className="notice success" role="status">
-              {message}
             </p>
           )}
           <div className="actions">

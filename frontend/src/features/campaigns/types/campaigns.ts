@@ -57,7 +57,7 @@ export type PlannedCampaignAddress = {
   detail: string;
 };
 export type CampaignListItem = {
-  lifecycleStatus?: "POSTPONED" | "CANCELLED" | "SUSPENDED" | "TERMINATED" | null;
+  lifecycleStatus?: "POSTPONED" | "CANCELLED" | null;
   id: string;
   title: string;
   description: string;
@@ -68,7 +68,7 @@ export type CampaignListItem = {
   coverMediaId: string | null;
   campaignType?: string;
 };
-export type CampaignLifecycle = { status: "POSTPONED" | "CANCELLED" | "ACTIVE" | "SUSPENDED" | "TERMINATED"; reason: string; proposedStartDate: string | null; changedAt: string; scheduleMoved?: boolean };
+export type CampaignLifecycle = { status: "POSTPONED" | "CANCELLED" | "ACTIVE"; reason: string; proposedStartDate: string | null; changedAt: string; scheduleMoved?: boolean };
 
 export type Campaign = {
   lifecycle?: CampaignLifecycle | null;

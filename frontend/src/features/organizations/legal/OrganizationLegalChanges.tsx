@@ -1,4 +1,6 @@
 "use client";
+import { confirmAction, toast } from "@/shared/ui/feedback";
+import { Button, Empty } from "antd";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, downloadDocument } from "@/shared/api/api";
@@ -219,7 +221,6 @@ export default function OrganizationLegalChanges({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const load = useCallback(async () => {
     setResult(
       await api<PageResult<Change>>(
@@ -251,12 +252,13 @@ export default function OrganizationLegalChanges({
   async function review(decision: string) {
     if (
       !detail ||
-      !window.confirm(
+      !await confirmAction(
         t(
           decision === "APPROVE"
             ? "Chấp thuận thay đổi hồ sơ pháp lý này?"
             : "Từ chối yêu cầu thay đổi này?",
         ),
+        decision === "REJECT",
       )
     )
       return;
@@ -270,7 +272,7 @@ export default function OrganizationLegalChanges({
       setDetail(null);
       setSelected("");
       await load();
-      setMessage("Đã lưu kết quả xét duyệt.");
+      toast.success("Đã lưu kết quả xét duyệt.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -282,9 +284,9 @@ export default function OrganizationLegalChanges({
       <>
         {canRequest && (
           <div className="actions">
-            <button className="secondary" onClick={() => setCreating(!creating)}>
+            <Button type={creating ? "default":"primary"} onClick={() => setCreating(!creating)}>
               {creating ? "Đóng biểu mẫu" : "Tạo yêu cầu cập nhật pháp lý"}
-            </button>
+            </Button>
           </div>
         )}
         {creating && (
@@ -293,7 +295,7 @@ export default function OrganizationLegalChanges({
             onDone={async () => {
               setCreating(false);
               await load();
-              setMessage("Đã gửi yêu cầu. Hồ sơ hiện tại vẫn giữ nguyên cho đến khi được duyệt.");
+              toast.success("Đã gửi yêu cầu. Hồ sơ hiện tại vẫn giữ nguyên cho đến khi được duyệt.");
             }}
           />
         )}
@@ -312,7 +314,7 @@ export default function OrganizationLegalChanges({
               </button>
             </div>
           ))}
-          {result?.totalCount === 0 && <p>Chưa có yêu cầu cập nhật pháp lý.</p>}
+          {result?.totalCount === 0 && <Empty description={null}>Chưa có yêu cầu cập nhật pháp lý.</Empty>}
           {result && result.totalCount > 20 && (
             <div className={workspaceStyles.pagination}>
               <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -424,11 +426,6 @@ export default function OrganizationLegalChanges({
         {error && (
           <p className="notice error" role="alert">
             {error}
-          </p>
-        )}
-        {message && (
-          <p className="notice success" role="status">
-            {message}
           </p>
         )}
       </>

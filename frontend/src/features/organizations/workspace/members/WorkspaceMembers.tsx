@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction, toast } from "@/shared/ui/feedback";
 import { useEffect, useId, useState } from "react";
 import { type Invitation, type Member, memberRoles } from "@/features/organizations/types/workspace";
 import { api } from "@/shared/api/api";
@@ -76,7 +77,6 @@ export default function WorkspaceMembers({
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -118,11 +118,10 @@ export default function WorkspaceMembers({
 
   function startAction() {
     setError("");
-    setMessage("");
   }
 
   function updated(text: string) {
-    setMessage(text);
+    toast.success(text);
     setRevision((current) => current + 1);
     void onChange?.().catch((ex: Error) => setError(ex.message));
   }
@@ -172,7 +171,7 @@ export default function WorkspaceMembers({
   async function changeState() {
     if (!detail) return;
     const { member, profile } = detail;
-    if (!window.confirm(t(profile.isActive ? "Thu hồi quyền truy cập tổ chức của thành viên này?" : "Khôi phục quyền truy cập tổ chức của thành viên này?"))) return;
+    if (!await confirmAction(t(profile.isActive ? "Thu hồi quyền truy cập tổ chức của thành viên này?" : "Khôi phục quyền truy cập tổ chức của thành viên này?"), profile.isActive)) return;
     await api(`${base}/members/${member.id}/state`, {
       method: "PUT", body: JSON.stringify({ isActive: !profile.isActive, version: profile.version }),
     });
@@ -181,7 +180,7 @@ export default function WorkspaceMembers({
   }
 
   async function remove(member: Member) {
-    if (!window.confirm(t("Xóa hồ sơ nhân sự này và thu hồi quyền của thành viên trong tổ chức?"))) return;
+    if (!await confirmAction(t("Xóa hồ sơ nhân sự này và thu hồi quyền của thành viên trong tổ chức?"), true)) return;
     startAction();
     setBusy(true);
     try {
@@ -195,7 +194,7 @@ export default function WorkspaceMembers({
   }
 
   async function revoke(item: Invitation) {
-    if (!window.confirm(t("Thu hồi lời mời này?"))) return;
+    if (!await confirmAction(t("Thu hồi lời mời này?"), true)) return;
     startAction();
     setBusy(true);
     try {
@@ -226,28 +225,27 @@ export default function WorkspaceMembers({
         </WorkspaceHero> : <header className={styles.header}><div><Heading>{title}</Heading><p>{description}</p></div></header>}
 
         {ownerStats && (
-          <div className={styles.memberStats}><StatGrid label={t("Tổng quan nhân sự")}>
+          <div data-ui="stats" className={styles.memberStats}><StatGrid label={t("Tổng quan nhân sự")}>
             <Stat label={t("Thành viên đang hoạt động")} value={ownerStats.activeMembers} tone="positive" icon={<WorkspaceIcon name="people" />} />
             <Stat label={t("Đội ngũ nhân sự")} value={ownerStats.staffCount} detail={t("Không bao gồm chủ tổ chức")} tone="info" icon={<WorkspaceIcon name="building" />} />
             <Stat label={t("Lời mời đang chờ")} value={ownerStats.pendingInvitations} tone={ownerStats.pendingInvitations ? "warning" : "neutral"} icon={<WorkspaceIcon name="clock" />} />
           </StatGrid></div>
         )}
 
-        {message && <p className="notice success" role="status">{message}</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
 
-        <div className={styles.surface}>
+        <div data-ui="surface" className={styles.surface}>
           {Heading === "h1" && <header className={styles.listHeader}><h2>{activeTab === "members" ? "Danh sách thành viên" : "Lời mời"}</h2>
             {activeTab === "members" && members && <span role="status">{members.totalCount} thành viên</span>}</header>}
           {allowed.length > 0 && (
-            <div className={styles.tabs} role="group" aria-label="Danh mục nhân sự">
+            <div data-ui="tabs" className={styles.tabs} role="group" aria-label="Danh mục nhân sự">
               <button type="button" className="quiet" aria-pressed={activeTab === "members"} onClick={() => setTab("members")}>Thành viên</button>
               <button type="button" className="quiet" aria-pressed={activeTab === "invitations"} onClick={() => setTab("invitations")}>Lời mời</button>
             </div>
           )}
 
           {activeTab === "members" && (
-            <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); setSearch(input.trim()); setPage(1); }}>
+            <form data-ui="filters" className={styles.filters} onSubmit={(event) => { event.preventDefault(); setSearch(input.trim()); setPage(1); }}>
               <div className={styles.search}>
                 <label htmlFor={searchId}>Tìm kiếm</label>
                 <span>
@@ -290,7 +288,7 @@ export default function WorkspaceMembers({
                 {members.items.length === 0 ? (
                   <WorkspaceEmpty title="Không tìm thấy thành viên" detail="Thử từ khóa khác hoặc điều chỉnh bộ lọc." icon="search" />
                 ) : (
-                  <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Danh sách thành viên">
+                  <div data-ui="scroll" className={styles.tableWrap} tabIndex={0} role="region" aria-label="Danh sách thành viên">
                     <table className={styles.table} role="table" data-readonly={!canManage || undefined}>
                       <thead role="rowgroup"><tr role="row">
                         <th scope="col">Thành viên</th>
@@ -340,7 +338,7 @@ export default function WorkspaceMembers({
           ) : !invitations ? <p className={styles.empty} role="status">Đang tải lời mời…</p> : (
             <>
               {invitations.items.length ? (
-                <div className={styles.tableWrap}>
+                <div data-ui="scroll" className={styles.tableWrap}>
                   <table className={styles.table}>
                     <thead><tr>
                       <th scope="col">Người nhận</th><th scope="col">Vai trò được mời</th><th scope="col">Trạng thái</th>

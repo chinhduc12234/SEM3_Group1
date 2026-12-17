@@ -1,6 +1,7 @@
 package com.example.giveaid
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.asImageBitmap
@@ -41,30 +42,41 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(listOf(stage.day.text("date"), stage.time, copy(stage.label())).filter(String::isNotBlank).joinToString("  ·  "),
-            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Section(workCopy(work.text("title")), stage.place)
-        team?.let { Text(it.text("name"), fontWeight = FontWeight.Bold) }
-        if (work.text("leadName").isNotBlank()) Text(copy("Phụ trách · {0}", work.text("leadName")))
-        listOf("description", "tasks", "note", "exceptionReason").forEach { field ->
-            if (work.text(field).isNotBlank()) WorkNote(work.text(field))
+        CoordinatorBanner(
+            title = workCopy(work.text("title")),
+            caption = listOf(stage.day.text("date").take(10), stage.time).filter(String::isNotBlank).joinToString("  ·  ")
+        ) {
+            CoordinatorPill(stage.label(), attention = pending)
+            if (stage.place.isNotBlank()) Text(stage.place, color = androidx.compose.ui.graphics.Color.White)
+            team?.let { Text(it.text("name"), fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White) }
+            if (work.text("leadName").isNotBlank()) {
+                Text(copy("Phụ trách · {0}", work.text("leadName")), color = androidx.compose.ui.graphics.Color.White)
+            }
         }
+        val notes = listOf("description", "tasks", "note", "exceptionReason").map(work::text).filter(String::isNotBlank)
+        if (notes.isNotEmpty()) CoordinatorPanel { notes.forEach { WorkNote(it) } }
         if (!board.planning) Load(stage.id, fetch = { api.get("$root/execution/activities/${stage.id}") as JSONObject }) { detail, _ ->
             val tasks = detail.rows("openTasks")
             if (tasks.isNotEmpty()) {
-                Text(copy("Còn {0} nhiệm vụ mở", tasks.size), color = MaterialTheme.colorScheme.tertiary)
-                tasks.forEach { Text("• " + workCopy(it.text("name"))) }
+                CoordinatorPanel(tinted = true) {
+                    CoordinatorPill(copy("Còn {0} nhiệm vụ mở", tasks.size), attention = true)
+                    tasks.forEach { Text("• " + workCopy(it.text("name"))) }
+                }
             }
-            if (detail.optBoolean("canRecordAttendance")) Headcount(detail, state) { counts ->
-                api.put("$base/attendance", json("version" to detail.getString("version"), "attendance" to counts))
-                close("Đã lưu quân số.")
+            if (detail.optBoolean("canRecordAttendance")) CoordinatorPanel {
+                Headcount(detail, state) { counts ->
+                    api.put("$base/attendance", json("version" to detail.getString("version"), "attendance" to counts))
+                    close("Đã lưu quân số.")
+                }
             }
         }
         val attendance = team?.optJSONObject("attendance")
         if (attendance?.optBoolean("canRecord") == true && attendance.rows("entries").isNotEmpty()) {
-            Attendance(attendance, state) { entries ->
-                api.put("$teamPath/attendance", json("version" to board.version, "entries" to entries))
-                close("Đã lưu điểm danh.")
+            CoordinatorPanel {
+                Attendance(attendance, state) { entries ->
+                    api.put("$teamPath/attendance", json("version" to board.version, "entries" to entries))
+                    close("Đã lưu điểm danh.")
+                }
             }
         }
         Feedback(state)
@@ -84,25 +96,25 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
                 Text("Báo cáo sự cố", color = MaterialTheme.colorScheme.error)
             }
         } else if (!board.started && stage.status != "CANCELLED") {
-            Text("Bạn có thể cập nhật tình hình và báo cáo sự cố sau khi chiến dịch bắt đầu.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CoordinatorEmpty("Bạn có thể cập nhật tình hình và báo cáo sự cố sau khi chiến dịch bắt đầu.")
         }
         if (!pending && stage.open && board.running && (canEdit || team == null && board.view.optBoolean("canProposeAny"))) {
             OutlinedButton({ action = "RESCHEDULE" }, Modifier.fillMaxWidth(), enabled = !state.busy) { Text("Đề xuất đổi lịch") }
             TextButton({ action = "EXCEPTION" }, enabled = !state.busy) { Text("Đề xuất hủy chặng") }
         }
         changes.forEach { change ->
-            HorizontalDivider()
-            Text(copy(if (change.text("kind") == "CANCEL") "Đề xuất hủy chặng" else "Đề xuất đổi lịch") +
-                " · " + copy(statusLabel(change.text("status"))), fontWeight = FontWeight.Bold)
-            change.optJSONObject("after")?.let {
-                Text(it.text("start").take(5) + " – " + it.text("end").take(5) + " · " + it.text("location"))
+            CoordinatorPanel {
+                Text(if (change.text("kind") == "CANCEL") "Đề xuất hủy chặng" else "Đề xuất đổi lịch", fontWeight = FontWeight.Bold)
+                CoordinatorPill(statusLabel(change.text("status")), attention = change.text("status") == "PENDING")
+                change.optJSONObject("after")?.let {
+                    Text(it.text("start").take(5) + " – " + it.text("end").take(5) + " · " + it.text("location"))
+                }
+                WorkNote(change.text("reason"))
             }
-            WorkNote(change.text("reason"))
         }
         HorizontalDivider()
         Text("Nhật ký chặng", style = MaterialTheme.typography.titleMedium)
-        if (reports.isEmpty() && work.rows("evidence").isEmpty()) Text("Chưa có ảnh báo cáo.")
+        if (reports.isEmpty() && work.rows("evidence").isEmpty()) CoordinatorEmpty("Chưa có ảnh báo cáo.")
         reports.forEach { ReportEntry(api, it, "$root/media") }
         work.rows("evidence").forEach { ReportEntry(api, it, "$path/evidence") }
     }
@@ -112,7 +124,7 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
             team != null -> "$path/evidence"
             else -> null
         }
-        EvidenceForm(api, path, work, action, if (reporting) emptyList() else reusable, { action = "" }, photoPath) { note, reason, report, slot ->
+        EvidenceForm(api, path, work, action, if (reporting) emptyList() else reusable, { action = "" }, photoPath, coordinatorStyle = true) { note, reason, report, slot ->
             if (!reporting) {
                 // Uploading evidence advances the server version before the command.
                 val version = if (team == null) board.version else (api.get("$root/team-execution") as JSONObject).getString("version")
@@ -138,23 +150,26 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
 @Composable
 private fun ReportEntry(api: Gateway, report: JSONObject, path: String) {
     var show by remember(report.text("id")) { mutableStateOf(false) }
-    Text(report.text("sender") + " · " + report.text("sentAt").take(10), style = MaterialTheme.typography.labelLarge)
-    if (report.text("note").isNotBlank()) WorkNote(report.text("note"))
-    TextButton({ show = !show }) { Text(if (show) "Ẩn ảnh" else "Xem ảnh minh chứng") }
-    if (show) Load(path, report.text("id"), fetch = {
-        val bytes = api.bytes(path + "/" + report.getString("id"))
-        withContext(Dispatchers.Default) {
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            options.inJustDecodeBounds = false
-            options.inSampleSize = 1
-            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2
-            requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) {
-                "Không thể tải ảnh. Hãy thử lại."
-            }.asImageBitmap()
+    CoordinatorPanel {
+        CoordinatorIdentity(report.text("sender"), report.text("sentAt").take(10))
+        if (report.text("note").isNotBlank()) WorkNote(report.text("note"))
+        FilledTonalButton({ show = !show }) { Text(if (show) "Ẩn ảnh" else "Xem ảnh minh chứng") }
+        AnimatedVisibility(show) { Load(path, report.text("id"), fetch = {
+            val bytes = api.bytes(path + "/" + report.getString("id"))
+            withContext(Dispatchers.Default) {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                options.inJustDecodeBounds = false
+                options.inSampleSize = 1
+                while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2
+                requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) {
+                    "Không thể tải ảnh. Hãy thử lại."
+                }.asImageBitmap()
+            }
+        }) { bitmap, _ ->
+            Image(bitmap, copy("Ảnh minh chứng"), Modifier.fillMaxWidth().heightIn(max = 380.dp))
         }
-    }) { bitmap, _ ->
-        Image(bitmap, copy("Ảnh minh chứng"), Modifier.fillMaxWidth().heightIn(max = 380.dp))
+        }
     }
 }
 
@@ -165,18 +180,20 @@ private fun Headcount(detail: JSONObject, state: FormState, save: suspend (JSONO
     val labels = listOf("Tình nguyện viên xác nhận", "Tình nguyện viên có mặt", "Nhân sự xác nhận", "Nhân sự có mặt")
     val counts = detail.optJSONObject("attendance")
     var inputs by rememberSaveable { mutableStateOf<List<String>>(keys.map { counts?.text(it).orEmpty() }) }
-    OutlinedButton({ expanded = !expanded }) { Text(if (expanded) "Thu gọn" else "Cập nhật quân số") }
-    if (expanded) {
-        labels.forEachIndexed { index, label ->
-            Field(label, inputs[index], { next ->
-                if (next.isEmpty() || next.toIntOrNull() in 0..100000) inputs = ArrayList(inputs).apply { set(index, next) }
-            }, KeyboardType.Number)
-        }
-        val values = inputs.map { it.toIntOrNull() ?: -1 }
-        val invalid = values[1] > values[0] || values[3] > values[2]
-        if (invalid) Text("Số có mặt không được vượt số đã xác nhận.", color = MaterialTheme.colorScheme.error)
-        Primary("Lưu quân số", !state.busy && !invalid && -1 !in values) {
-            state.run { save(JSONObject(keys.zip(values).toMap())) }
+    FilledTonalButton({ expanded = !expanded }) { Text(if (expanded) "Thu gọn" else "Cập nhật quân số") }
+    AnimatedVisibility(expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEachIndexed { index, label ->
+                Field(label, inputs[index], { next ->
+                    if (next.isEmpty() || next.toIntOrNull() in 0..100000) inputs = ArrayList(inputs).apply { set(index, next) }
+                }, KeyboardType.Number)
+            }
+            val values = inputs.map { it.toIntOrNull() ?: -1 }
+            val invalid = values[1] > values[0] || values[3] > values[2]
+            if (invalid) Text("Số có mặt không được vượt số đã xác nhận.", color = MaterialTheme.colorScheme.error)
+            Primary("Lưu quân số", !state.busy && !invalid && -1 !in values) {
+                state.run { save(JSONObject(keys.zip(values).toMap())) }
+            }
         }
     }
 }

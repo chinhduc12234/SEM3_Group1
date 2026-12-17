@@ -1,3 +1,5 @@
+import { confirmAction, toast } from "@/shared/ui/feedback";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api/api";
@@ -25,6 +27,8 @@ import { useLocale } from "@/shared/i18n/LocaleProvider";
 export default function CampaignOperationsPanel({ campaign, groupsOnly = false }: { campaign: Campaign; groupsOnly?: boolean }) {
   const { t } = useLocale();
   const { id: campaignId, startDate, endDate } = campaign;
+  const router = useRouter();
+  const destination = `/organizations/${campaign.organizationId}/manage/${groupsOnly ? "operations" : "volunteers"}/${campaignId}`;
   const [view, setView] = useState<OperationsView>();
   const [plan, setPlan] = useState<Plan>();
   const [operationsTab, setTab] = useState<OperationsTab>(campaign.status === "PUBLISHED" ? "activities" : "days");
@@ -33,7 +37,6 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
   const [pinDayId, setPinDayId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [retry, setRetry] = useState(0);
   const summaryRef = useRef<HTMLDivElement>(null);
   const focusSummary = useRef(false);
@@ -42,7 +45,6 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    setMessage("");
     api<OperationsView>(endpoint, { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;
       setView(result);
@@ -59,14 +61,12 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
 
   function edit(change: (current: Plan) => Plan) {
     setPlan((current) => current && change(current));
-    setMessage("");
   }
 
   async function save(confirm: boolean, finishedDay?: Day) {
     if (!view?.canEdit || !plan || busy) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const result = await api<OperationsView>(endpoint, {
         method: "PUT",
@@ -83,7 +83,7 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
         const next = [...days.slice(index + 1), ...days.slice(0, index)].find((day) => !day.activitiesDone);
         setDayId(next?.id ?? finishedDay.id);
       }
-      setMessage(confirm ? "Đã xác nhận kế hoạch vận hành." : finishedDay
+      toast.success(confirm ? "Đã xác nhận kế hoạch vận hành." : finishedDay
         ? "Đã lưu hoạt động của ngày." : "Đã lưu bản nháp vận hành.");
     } catch (e) {
       setError((e as Error).message);
@@ -96,14 +96,13 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
     if (!view?.canRecordAttendance || plan !== view.plan || busy) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const result = await api<OperationsView>(`${endpoint}/activities/${activityId}/attendance`, {
         method: "PUT", body: JSON.stringify({ version: view.version, attendance }),
       });
       setView(result);
       setPlan(result.plan);
-      setMessage("Đã lưu quân số hoạt động.");
+      toast.success("Đã lưu quân số hoạt động.");
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -146,18 +145,21 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
         {view && <OperationsStatusBadge confirmedAt={view.confirmedAt} />}
         {campaign.status === "PLANNING" && <Link
           className={ops.listLink}
-          href={`/organizations/${campaign.organizationId}/manage/${groupsOnly ? "operations" : "volunteers"}/${campaignId}`}
+          href={destination}
           aria-disabled={busy}
           onNavigate={(event) => {
-            if (busy || (view && plan !== view.plan && !window.confirm(t("Bạn có thay đổi chưa lưu. Rời trang này?"))))
-              event.preventDefault();
+            if (busy) return event.preventDefault();
+            if (!view || plan === view.plan) return;
+            event.preventDefault();
+            void confirmAction(t("Bạn có thay đổi chưa lưu. Rời trang này?"), true).then(confirmed => {
+              if (confirmed) router.push(destination);
+            });
           }}
         >{groupsOnly ? "Mở kế hoạch vận hành" : "Cấu hình nhóm tình nguyện"}</Link>}
       </div>
     </header>
     {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet"
       disabled={busy} onClick={() => setRetry(retry + 1)}>Tải lại kế hoạch</button></p>}
-    {message && <p className="notice success" role="status">{message}</p>}
     {!view && !error && <p role="status">Đang tải kế hoạch…</p>}
     {view && plan && <>
       {!groupsOnly && <ManagementSections items={([

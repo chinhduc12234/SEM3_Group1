@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/shared/api/api";
 import { Stat, StatGrid, StatusPill } from "@/shared/ui/StatusVisuals";
@@ -34,7 +35,6 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
   const [applicationError, setApplicationError] = useState("");
   const [reviewError, setReviewError] = useState("");
   const [removeError, setRemoveError] = useState("");
-  const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
   const statusId = useId();
   const detailPanel = useRef<HTMLElement>(null);
@@ -107,7 +107,6 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
   async function review(decision: "APPROVE" | "WAITLIST" | "REJECT") {
     if (!detail || busy) return;
     setReviewError("");
-    setNotice("");
     if (decision === "APPROVE" && assignedGroupIds.length === 0) {
       setReviewError("Hãy phân công ít nhất một nhóm trước khi duyệt hồ sơ.");
       return;
@@ -122,7 +121,7 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
         method: "POST",
         body: JSON.stringify({ decision, assignedGroupIds: decision === "APPROVE" ? assignedGroupIds : [], note: reviewNote }),
       });
-      setNotice(decision === "APPROVE" ? "Đã duyệt hồ sơ và phân nhóm." : decision === "WAITLIST" ? "Đã đưa hồ sơ vào danh sách chờ." : "Đã từ chối hồ sơ.");
+      toast.success(decision === "APPROVE" ? "Đã duyệt hồ sơ và phân nhóm." : decision === "WAITLIST" ? "Đã đưa hồ sơ vào danh sách chờ." : "Đã từ chối hồ sơ.");
       setSelectedRegistration("");
       setReload((value) => value + 1);
       detailPanel.current?.focus();
@@ -137,11 +136,10 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
     if (!detail || busy) return;
     setBusy(true);
     setRemoveError("");
-    setNotice("");
     try {
       await api<void>(`/api/volunteers/registrations/${detail.id}`, { method: "DELETE" });
       removalDialog.current?.close();
-      setNotice("Đã xóa hồ sơ tình nguyện khỏi chiến dịch.");
+      toast.success("Đã xóa hồ sơ tình nguyện khỏi chiến dịch.");
       setApplications(undefined);
       setSelectedRegistration("");
       setReload((value) => value + 1);
@@ -188,7 +186,6 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
             setStatus(event.target.value);
             setPage(1);
             setSelectedRegistration("");
-            setNotice("");
           }}>
             {Object.entries(applicationStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></div>
@@ -197,7 +194,6 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
               aria-pressed={selectedRegistration === item.id} className={`quiet ${styles.applicant}`}
               onClick={() => {
                 setSelectedRegistration(item.id);
-                setNotice("");
                 if (window.matchMedia("(max-width: 1080px)").matches) detailPanel.current?.focus();
               }}>
               <span className={styles.avatar} aria-hidden="true">{item.fullName.trim().charAt(0).toUpperCase()}</span>
@@ -217,7 +213,6 @@ export default function VolunteerManagementPanel({ campaignId }: { campaignId: s
           {applicationError && <p role="alert" className="notice error">{applicationError} <button type="button" className="quiet" onClick={() => setReload((value) => value + 1)}>Tải lại</button></p>}
         </section>
         <section ref={detailPanel} className={styles.reviewDetail} tabIndex={-1} aria-label="Chi tiết xét duyệt">
-          {notice && <p className="notice success" role="status">{notice}</p>}
           {detail ? <>
             <VolunteerApplicantProfile detail={detail} dateFormat={dateFormat} />
             {detail.status !== "REJECTED" && <>

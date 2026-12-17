@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import authStyles from "@/features/auth/forms/AuthForm.module.css";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -62,10 +63,13 @@ export default function AuthForm({ register = false }: { register?: boolean }) {
           }),
         });
         setDone(true);
+        toast.success("Đăng ký thành công.");
       } else {
         await login(String(form.get("email")), String(form.get("password")));
+        toast.success("Đăng nhập thành công.");
       }
     } catch (ex) {
+      toast.error((ex as Error).message);
       setMessage((ex as Error).message);
     } finally {
       submitting.current = false;

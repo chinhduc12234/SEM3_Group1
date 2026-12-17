@@ -1,4 +1,4 @@
-"""Internal Vietnamese to English translator for public organization posts."""
+"""Internal Vietnamese and English translator."""
 
 import json
 import re
@@ -10,8 +10,11 @@ from threading import BoundedSemaphore
 import ctranslate2
 import sentencepiece
 
-tokenizer = sentencepiece.SentencePieceProcessor(model_file="/opt/vi-en/sentencepiece.model")
-translator = ctranslate2.Translator("/opt/vi-en/model", compute_type="int8", inter_threads=2, intra_threads=2)
+models = {}
+for target, folder in (("en", "vi-en"), ("vi", "en-vi")):
+    tokenizer = sentencepiece.SentencePieceProcessor(model_file=f"/opt/{folder}/sentencepiece.model")
+    translator = ctranslate2.Translator(f"/opt/{folder}/model", compute_type="int8", inter_threads=2, intra_threads=2)
+    models[target] = tokenizer, translator
 workers = BoundedSemaphore(2)
 literal = re.compile(
     r"(\r\n|\r|\n|(?:https?://|www\.)[^\s<>]+|[\w.+%-]+@[\w.-]+\.\w{2,}|"
@@ -20,7 +23,7 @@ literal = re.compile(
 sentence_break = re.compile(r"(?<=[.!?])([ \t]+)")
 
 
-def prose_chunks(text):
+def prose_chunks(text, tokenizer):
     tokens = tokenizer.encode(unicodedata.normalize("NFC", text), out_type=str)
     if len(tokens) <= 72:
         yield text, tokens
@@ -30,14 +33,15 @@ def prose_chunks(text):
     gap = re.search(r"\s+", text[middle:])
     start = middle + gap.start() if gap else middle
     end = middle + gap.end() if gap else middle
-    yield from prose_chunks(text[:start])
+    yield from prose_chunks(text[:start], tokenizer)
     if end > start:
         yield text[start:end], []
-    yield from prose_chunks(text[end:])
+    yield from prose_chunks(text[end:], tokenizer)
 
 
 @lru_cache(maxsize=512)
-def translate(text):
+def translate(text, target):
+    tokenizer, translator = models[target]
     parts = []
     jobs = {}
     for index, segment in enumerate(literal.split(text)):
@@ -51,7 +55,7 @@ def translate(text):
                 continue
             start = len(sentence) - len(sentence.lstrip())
             parts.append(sentence[:start])
-            for chunk, tokens in prose_chunks(core):
+            for chunk, tokens in prose_chunks(core, tokenizer):
                 if tokens and any(char.isalpha() for char in chunk):
                     jobs.setdefault(tuple(tokens), []).append(len(parts))
                 parts.append(chunk)
@@ -95,6 +99,9 @@ class Handler(BaseHTTPRequestHandler):
             text = payload.get("text") if isinstance(payload, dict) else None
             if not isinstance(text, str) or not text.strip() or len(text) > 3000:
                 raise ValueError("Invalid post")
+            target = payload.get("locale", "en")
+            if target not in ("vi", "en"):
+                raise ValueError("Invalid locale")
         except (ValueError, UnicodeError):
             self.reply(400, {"error": "Invalid post"})
             return
@@ -102,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(503, {"error": "Translation is busy"})
             return
         try:
-            value = translate(text)
+            value = translate(text, target)
         except Exception:
             self.reply(502, {"error": "Could not translate the post"})
             return

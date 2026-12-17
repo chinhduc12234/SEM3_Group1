@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -95,7 +96,6 @@ function Timeline({ userId, following, filters, onFeatured }: {
   const [publisherCheck, setPublisherCheck] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   useEffect(() => {
     if (!userId || following) return;
     const controller = new AbortController();
@@ -162,7 +162,6 @@ function Timeline({ userId, following, filters, onFeatured }: {
         setPublisherError(false);
         setPublisherCheck(publisherCheck + 1);
       }}>{t("Kiểm tra lại quyền đăng bài")}</button>}
-      {notice && <p className={styles.panel} role="status">{t(notice)}</p>}
       {(error || list.error) && <div className={styles.panel} role="alert">
         {t(error || list.error)}
         {list.error && <button className={styles.action} onClick={() => list.load(list.failedPage)} disabled={pending}>{t("Thử lại")}</button>}
@@ -204,7 +203,7 @@ function Timeline({ userId, following, filters, onFeatured }: {
         onComment={() => list.setItems((items) => items.map((post) => post.id === selection.post.id ? { ...post, commentCount: post.commentCount + 1 } : post))} />}
       {selection?.type === "compose" && <Composer publishers={publishers} close={() => setSelection(null)} onPublish={() => {
         setSelection(null);
-        setNotice("Đã đăng bài trên Bảng tin.");
+        toast.success("Đã đăng bài trên Bảng tin.");
         void list.load(1);
       }} />}
     </section>

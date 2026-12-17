@@ -203,7 +203,8 @@ private val timeText = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
 @Composable
 internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, action: String, reusable: List<JSONObject>,
-    cancel: () -> Unit, photoPath: String? = "$path/evidence", submit: suspend (String, String?, String, ProposedSlot?) -> Unit) {
+    cancel: () -> Unit, photoPath: String? = "$path/evidence", coordinatorStyle: Boolean = false,
+    submit: suspend (String, String?, String, ProposedSlot?) -> Unit) {
     val state = formState()
     var note by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
@@ -217,20 +218,28 @@ internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, acti
     val validSlot = !reschedule || (timeText.matches(start) && timeText.matches(end) && start < end && location.isNotBlank() &&
         (start != item.text("start").take(5) || end != item.text("end").take(5) || location.trim() != item.text("location")))
     var image by remember { mutableStateOf<ByteArray?>(null) }
+    val title = when (action) {
+        "COMPLETE" -> "Xác nhận hoàn thành"
+        "EVIDENCE" -> "Gửi ảnh minh chứng"
+        "RESCHEDULE" -> "Đề xuất đổi lịch"
+        "REPORT" -> "Cập nhật tình hình"
+        "INCIDENT" -> "Báo cáo sự cố"
+        else -> "Đề xuất hủy chặng"
+    }
     AlertDialog(onDismissRequest = { if (!state.busy) cancel() },
-        title = { Text(when (action) {
-            "COMPLETE" -> "Xác nhận hoàn thành"
-            "EVIDENCE" -> "Gửi ảnh minh chứng"
-            "RESCHEDULE" -> "Đề xuất đổi lịch"
-            "REPORT" -> "Cập nhật tình hình"
-            "INCIDENT" -> "Báo cáo sự cố"
-            else -> "Đề xuất hủy chặng"
-        }) },
+        containerColor = if (coordinatorStyle) MaterialTheme.colorScheme.surface else AlertDialogDefaults.containerColor,
+        title = {
+            if (coordinatorStyle) CoordinatorBanner(title)
+            else Text(title)
+        },
         text = {
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (action == "EXCEPTION") Text("Chặng chỉ bị hủy sau khi quản lý phê duyệt.")
                 if (action == "INCIDENT") Text("Ảnh và mô tả sự cố sẽ được gửi cho chủ tổ chức. Lịch vẫn giữ nguyên.")
-                if (photoPath != null) Text("Cần một ảnh minh chứng.")
+                if (photoPath != null) {
+                    if (coordinatorStyle) CoordinatorPill("Cần một ảnh minh chứng.")
+                    else Text("Cần một ảnh minh chứng.")
+                }
                 Field(if (action == "EVIDENCE") "Ghi chú cho ảnh" else "Nội dung báo cáo", note,
                     { note = it.take(when (action) { "EVIDENCE", "REPORT" -> 500; "INCIDENT" -> 470; "RESCHEDULE", "EXCEPTION" -> 1000; else -> 2000 }) }, multiline = true)
                 if ((reschedule || action == "EXCEPTION") && note.trim().length < 5)
@@ -251,7 +260,11 @@ internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, acti
                     reportId = UUID.randomUUID().toString()
                 }
                 val preview = remember(image) { image?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-                if (preview != null) Image(preview, copy("Xem trước ảnh đã chọn"), Modifier.fillMaxWidth().height(78.dp))
+                if (preview != null) {
+                    if (coordinatorStyle) CoordinatorPanel(tinted = true) {
+                        Image(preview, copy("Xem trước ảnh đã chọn"), Modifier.fillMaxWidth().heightIn(max = 160.dp))
+                    } else Image(preview, copy("Xem trước ảnh đã chọn"), Modifier.fillMaxWidth().height(78.dp))
+                }
                 if (action != "EVIDENCE" && !uploaded && reusable.isNotEmpty()) {
                     Text("Hoặc chọn ảnh đã gửi")
                     reusable.forEach { evidence ->
@@ -266,7 +279,7 @@ internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, acti
                 Feedback(state)
             }
         }, confirmButton = {
-            TextButton({
+            val send: () -> Unit = {
                 state.run {
                     if (photoPath != null && !uploaded && selected.isEmpty()) {
                         gateway.photo(photoPath, "file", requireNotNull(image), mapOf("reportId" to reportId, "note" to (if (action == "INCIDENT") "[Sự cố / Incident] " else "") + note.trim().take(500)))
@@ -275,7 +288,12 @@ internal fun EvidenceForm(gateway: Gateway, path: String, item: JSONObject, acti
                     val slot = if (reschedule) ProposedSlot("$start:00", "$end:00", location.trim()) else null
                     submit(note.trim(), reason.trim().takeIf(String::isNotBlank), selected.ifEmpty { reportId }, slot)
                 }
-            }, enabled = !state.busy && validSlot && (action == "EVIDENCE" || note.trim().length >= if (reschedule || action == "EXCEPTION") 5 else 1) &&
-                (photoPath == null || image != null || uploaded || selected.isNotEmpty())) { Text(if (action == "EVIDENCE") "Gửi ảnh" else "Gửi cập nhật") }
+            }
+            val valid = !state.busy && validSlot &&
+                (action == "EVIDENCE" || note.trim().length >= if (reschedule || action == "EXCEPTION") 5 else 1) &&
+                (photoPath == null || image != null || uploaded || selected.isNotEmpty())
+            val buttonLabel = if (action == "EVIDENCE") "Gửi ảnh" else "Gửi cập nhật"
+            if (coordinatorStyle) Button(send, enabled = valid) { Text(buttonLabel) }
+            else TextButton(send, enabled = valid) { Text(buttonLabel) }
         }, dismissButton = { TextButton(cancel, enabled = !state.busy) { Text("Hủy") } })
 }

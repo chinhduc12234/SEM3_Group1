@@ -31,7 +31,7 @@ export function ManagementSections<Key extends string>({ items, value, onChange,
 }) {
   const { t } = useLocale();
   if (items.length < 2) return null;
-  return <div className={styles.sections} role="group" aria-label={t(label)}>
+  return <div data-ui="tabs" className={styles.sections} role="group" aria-label={t(label)}>
     {items.map(({ key, title, count }) => <button key={key} type="button" className="quiet"
       aria-pressed={value === key} disabled={disabled} onClick={() => onChange(key)}>
       {t(title)}{count !== undefined && <small>{count}</small>}
@@ -40,7 +40,7 @@ export function ManagementSections<Key extends string>({ items, value, onChange,
 }
 
 export function ManagementAction({ href, children }: { href: string; children: ReactNode }) {
-  return <Link className={styles.action} href={href}>{children} <span aria-hidden="true">→</span></Link>;
+  return <Link data-ui="view" className={styles.action} href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
 export function ConfirmManagementAction({ label, description, confirmLabel, disabled, onConfirm }: {

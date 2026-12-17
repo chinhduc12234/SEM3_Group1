@@ -1,3 +1,4 @@
+import { toast } from "@/shared/ui/feedback";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import type { CampaignManagementModel } from "@/features/campaigns/management/hooks/useCampaignManagement";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
@@ -12,7 +13,6 @@ type Props = Pick<
   | "busy"
   | "mediaPreviews"
   | "publishedEditable"
-  | "setMessage"
   | "setSelected"
 > & { selected: NonNullable<CampaignManagementModel["selected"]> };
 
@@ -22,7 +22,6 @@ export default function CampaignAttachments({
   mediaPreviews,
   publishedEditable,
   selected,
-  setMessage,
   setSelected,
 }: Props) {
   return (
@@ -99,7 +98,7 @@ export default function CampaignAttachments({
                     body: f,
                   }),
                 );
-                setMessage("Đã tải tệp lên.");
+                toast.success("Đã tải tệp lên.");
               });
             }}
           >

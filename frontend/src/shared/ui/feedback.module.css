@@ -1,0 +1,44 @@
+.layer:global(.swal2-container) {
+  z-index: 100000;
+  font-family: inherit;
+  --swal2-backdrop: rgb(12 29 27 / 42%);
+}
+.layer :is(.modal, .toast) {
+  border-radius: 18px;
+  background: white;
+  color: #182422;
+  box-shadow: 0 16px 60px #102d2829, 0 2px 6px #102d2812;
+  overflow-wrap: anywhere;
+}
+.layer .modal {
+  width: min(26rem, 100%);
+  padding: 26px 24px 22px;
+}
+.modal :global(.swal2-icon) { margin: 0 auto; zoom: .7; }
+.layer .modal :global(.swal2-title) { margin: 0; padding: 16px 0 0; font-size: 21px; font-weight: 700; }
+.modal :global(.swal2-html-container) { padding: 10px 0 0; color: #52615f; font-size: 15px; line-height: 1.6; }
+.modal .actions { gap: 10px; width: 100%; margin: 24px 0 0; }
+.layer .actions button {
+  flex: 1;
+  min-height: 42px;
+  margin: 0;
+  padding: 9px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  transition: filter .18s, transform .18s;
+}
+.layer .actions button.cancel { background: #f2f5f4 !important; color: #283c36 !important; border: 1px solid #dee6e3; }
+.layer .actions button.confirm { background: #126949 !important; color: white !important; border: 0; }
+.layer .actions button.danger { background: #bd2838 !important; color: white !important; border: 0; }
+.layer .actions button:hover { filter: brightness(.94); transform: translateY(-1px); }
+.layer .actions button:focus-visible { outline: 3px solid #489981; outline-offset: 2px; }
+.layer .toast:global(.swal2-toast) { padding: 14px; border: 1px solid #e3eae7; border-radius: 14px; }
+.layer .toast :global(.swal2-title) { font-size: 14px; font-weight: 600; line-height: 1.5; }
+.layer .toast :global(.swal2-close) { background: transparent; padding: 0; color: #65736f; min-height: 0; }
+.layer .toast :global(.swal2-timer-progress-bar) { background: #16876055; }
+@media (prefers-reduced-motion: reduce) {
+  .layer, .layer * { animation: none !important; transition: none !important; }
+}

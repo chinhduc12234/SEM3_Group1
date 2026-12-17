@@ -1,6 +1,6 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
-import NotificationPreferencesPanel from "@/features/notifications/components/NotificationPreferencesPanel";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -14,7 +14,6 @@ export default function OwnerAccountScreen() {
   const [email, setEmail] = useState(user?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   useEffect(() => {
     setName(user?.fullName ?? "");
     setEmail(user?.email ?? "");
@@ -31,14 +30,13 @@ export default function OwnerAccountScreen() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const account = await api<Account>("/api/auth/profile", {
         method: "PUT",
         body: JSON.stringify({ fullName: name.trim(), email: email.trim() }),
       });
       updateUser(account);
-      setMessage("Hồ sơ tài khoản đã được cập nhật.");
+      toast.success("Hồ sơ tài khoản đã được cập nhật.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -50,7 +48,6 @@ export default function OwnerAccountScreen() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    setMessage("");
     const form = new FormData(event.currentTarget);
     const newPassword = String(form.get("newPassword") ?? "");
     if (newPassword !== String(form.get("confirmPassword") ?? "")) {
@@ -74,13 +71,13 @@ export default function OwnerAccountScreen() {
   return (
     <LocalizedTree>
       <div className={workspaceStyles.ownerAccountPage}>
-        <header className={workspaceStyles.ownerAccountHero}>
+        <header data-ui="hero" className={workspaceStyles.ownerAccountHero}>
           <div>
             <p className="eyebrow">TÀI KHOẢN & BẢO MẬT</p>
             <h1>Hồ sơ tài khoản Owner</h1>
             <p>Quản lý thông tin đăng nhập và bảo mật cho tài khoản của bạn.</p>
           </div>
-          <div className={workspaceStyles.ownerAccountHeroMark} aria-hidden="true">
+          <div data-ui="mark" className={workspaceStyles.ownerAccountHeroMark} aria-hidden="true">
             <span />
           </div>
         </header>
@@ -190,9 +187,7 @@ export default function OwnerAccountScreen() {
             </form>
           </section>
         </div>
-        <NotificationPreferencesPanel />
         {error && <p className="notice error" role="alert">{error}</p>}
-        {message && <p className="notice success" role="status">{message}</p>}
       </div>
     </LocalizedTree>
   );

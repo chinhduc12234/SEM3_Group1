@@ -1,9 +1,9 @@
 "use client";
+import { confirmAction, toast } from "@/shared/ui/feedback";
 import notificationsStyles from "./NotificationInbox.module.css";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import Protected from "@/features/auth/components/Protected";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { api } from "@/shared/api/api";
@@ -12,6 +12,7 @@ import type { InboxItem, InboxPage } from "@/features/notifications/types";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
+import { WorkspaceContext } from "@/features/organizations/workspace/WorkspaceContext";
 
 import { inboxDestination } from "./inboxDestination";
 
@@ -40,6 +41,7 @@ export default function NotificationInboxScreen() {
 }
 function Inbox() {
   const { user } = useAuth();
+  const workspace = useContext(WorkspaceContext);
   const { t, locale } = useLocale();
   const router = useRouter();
   const { revision, connected, pushEnabled, pushOptIn, pushState, busy, enablePush, disablePush, refresh } =
@@ -53,6 +55,13 @@ function Inbox() {
   const [pushAction, setPushAction] = useState<"enable" | "disable" | null>(null);
   const listKey = `${user?.id ?? ""}:${filter}:${page}`;
   const result = loaded?.key === listKey ? loaded.data : null;
+  const ownerWorkspace = !!workspace?.data.roles.includes("OWNER");
+  const visibleItems = result?.items.filter((item) =>
+    !(ownerWorkspace && item.kind === "DONATION_CONFIRMED"),
+  ) ?? [];
+  const hiddenUnreadCount = result?.items.filter((item) =>
+    ownerWorkspace && item.kind === "DONATION_CONFIRMED" && !item.readAt,
+  ).length ?? 0;
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams({ page: String(page) });
@@ -86,6 +95,7 @@ function Inbox() {
       if (destination) router.push(destination);
       void refresh();
     } catch (ex) {
+      toast.error((ex as Error).message);
       setError((ex as Error).message);
     } finally {
       setWorking(false);
@@ -103,13 +113,14 @@ function Inbox() {
       toast.success(t("Đã đánh dấu tất cả đã đọc."));
       await refresh();
     } catch (ex) {
+      toast.error((ex as Error).message);
       setError((ex as Error).message);
     } finally {
       setWorking(false);
     }
   }
   async function deleteItem(item: InboxItem) {
-    if (!window.confirm(t("Bạn có muốn xóa thông báo này?"))) return;
+    if (!await confirmAction(t("Bạn có muốn xóa thông báo này?"), true)) return;
     setWorking(true);
     setError("");
     try {
@@ -129,6 +140,7 @@ function Inbox() {
       toast.success(t("Đã xóa thông báo."));
       await refresh();
     } catch (ex) {
+      toast.error((ex as Error).message);
       setError((ex as Error).message);
     } finally {
       setWorking(false);
@@ -153,26 +165,26 @@ function Inbox() {
   }
   return (
     <LocalizedTree>
-      <section className={notificationsStyles.inbox}>
-        <div className={notificationsStyles.inboxHero}>
+      <section data-ui="inbox" className={notificationsStyles.inbox}>
+        <div data-ui="hero" className={notificationsStyles.inboxHero}>
           <div>
             <h1>Thông báo</h1>
             <div className={notificationsStyles.inboxLabels}>
-              {result && <StatusPill tone={result.unreadCount ? "info" : "neutral"}>{result.unreadCount} chưa đọc</StatusPill>}
+              {result && <StatusPill tone={result.unreadCount > hiddenUnreadCount ? "info" : "neutral"}>{Math.max(0, result.unreadCount - hiddenUnreadCount)} chưa đọc</StatusPill>}
               {result && !connected && <span className={notificationsStyles.connectionStatus}>Đang kết nối lại. Bạn vẫn có thể tải lại danh sách.</span>}
             </div>
           </div>
           <button
             className="secondary"
             onClick={readAll}
-            disabled={working || !result?.unreadCount}
+            disabled={working || !result || result.unreadCount <= hiddenUnreadCount}
           >
             Đánh dấu tất cả đã đọc
           </button>
         </div>
         <div className={notificationsStyles.toolbar}>
           <div className={notificationsStyles.actions}>
-            <div className={notificationsStyles.filters} role="group" aria-label={t("Lọc thông báo")}>
+            <div data-ui="tabs" className={notificationsStyles.filters} role="group" aria-label={t("Lọc thông báo")}>
               {filters.map(({ value, label }) => (
                 <button key={value} type="button" aria-pressed={filter === value}
                   onClick={() => {
@@ -234,7 +246,7 @@ function Inbox() {
         {result && (
           <>
             <ul className={notificationsStyles.list}>
-              {result.items.map((item) => {
+              {visibleItems.map((item) => {
                 const destination = inboxDestination(item);
                 const canOpen = Boolean(destination || !item.readAt);
                 const Content = canOpen ? "button" : "div";
@@ -269,8 +281,8 @@ function Inbox() {
                 );
               })}
             </ul>
-            {!result.items.length && (
-              <p className={notificationsStyles.empty}>
+            {!visibleItems.length && (
+              <p data-ui="empty" className={notificationsStyles.empty}>
                 {t(filter === "read" ? "Chưa có thông báo đã đọc."
                   : filter === "unread" ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo.")}
               </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction, toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "@/features/account/Account.module.css";
@@ -30,8 +31,6 @@ const pledgeTone = (status: string) => status === "RECEIVED" ? "positive" : stat
 
 const paymentRestrictions: Partial<Record<ParticipationCampaignStatus, string>> = {
   POSTPONED: "Chiến dịch đang tạm hoãn. Giao dịch tạm dừng.",
-  SUSPENDED: "Chiến dịch đang tạm dừng. Giao dịch tạm dừng.",
-  TERMINATED: "Chiến dịch đã kết thúc sớm. Giao dịch đã dừng.",
   CANCELLED: "Chiến dịch đã hủy. Giao dịch đã dừng.",
   CLOSED: "Chiến dịch đã kết thúc.",
 };
@@ -99,13 +98,14 @@ function Payments() {
 
   async function update(change: boolean, event?: FormEvent) {
     event?.preventDefault();
-    if (!pledge || busy || (!change && !window.confirm(t("Bạn muốn hủy phần hiện vật chưa giao?")))) return;
+    if (!pledge || busy || (!change && !await confirmAction(t("Bạn muốn hủy phần hiện vật chưa giao?"), true))) return;
     setBusy(true);
     setDetailError("");
     try {
       setPledge(await api<Pledge>("/api/donations/in-kind/appointments/" + pledge.id, {
         method: change ? "PUT" : "DELETE", body: change ? JSON.stringify({ scheduledAt: appointmentTime(date, timezone) }) : undefined,
       }));
+      toast.success(change ? "Đã đổi lịch giao hiện vật" : "Đã hủy lịch giao hiện vật");
       setEdit(false);
       goods.reload();
     } catch (reason) {
@@ -157,8 +157,6 @@ function Payments() {
         {point && <span>{[point.address, point.receivingHours, point.contact].filter(Boolean).join(" · ")}</span>}
         {lifecycle?.status === "POSTPONED" && <p>Lịch giao đang tạm dừng vì chiến dịch hoãn.</p>}
         {lifecycle?.status === "CANCELLED" && <p>Chiến dịch đã hủy. Lịch này được giữ để tra cứu.</p>}
-        {lifecycle?.status === "SUSPENDED" && <p>Chiến dịch đang tạm dừng. Chờ thông báo trước khi giao hiện vật.</p>}
-        {lifecycle?.status === "TERMINATED" && <p>Chiến dịch đã kết thúc sớm. Bạn có thể tra cứu số hiện vật đã giao.</p>}
         {scheduled && allowAppointment && <InKindAppointmentCode id={pledge.id} />}
         <Link href={`/chien-dich/${pledge.campaignId}`}>Mở chiến dịch</Link>
         {canEditAppointment && allowAppointment && <button disabled={busy} onClick={() => { setEdit(!edit); setDate(""); }}>

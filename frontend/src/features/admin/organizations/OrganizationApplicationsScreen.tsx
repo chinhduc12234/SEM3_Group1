@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import adminStyles from "@/features/admin/Admin.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
@@ -34,7 +35,6 @@ function Administration() {
   const [selected, setSelected] = useState<Result["items"][number] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [deleted, setDeleted] = useState(false);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -82,7 +82,7 @@ function Administration() {
     try {
       await api<void>(`/api/organizations/${selected.id}`, { method: "DELETE" });
       deleteDialog.current?.close();
-      setDeleted(true);
+      toast.success("Đã xóa tổ chức.");
       setLoading(true);
       setRefresh((value) => value + 1);
       heading.current?.focus();
@@ -106,11 +106,8 @@ function Administration() {
             Làm mới
           </button>
         </div>
-        {deleted && (
-          <p className="notice success" role="status">Đã xóa tổ chức.</p>
-        )}
-        <section className={adminStyles.directory}>
-          <div className={adminStyles.statusTabs} role="group" aria-label="Lọc theo trạng thái">
+        <section data-ui="surface" className={adminStyles.directory}>
+          <div data-ui="tabs" className={adminStyles.statusTabs} role="group" aria-label="Lọc theo trạng thái">
             {[["", "Tất cả"], ...Object.entries(statuses)].map(([key, label]) => (
               <button
                 key={key}
@@ -125,7 +122,7 @@ function Administration() {
             ))}
           </div>
           <form
-            className={adminStyles.searchForm}
+            data-ui="search" className={adminStyles.searchForm}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               setPage(1);
@@ -213,18 +210,17 @@ function Administration() {
                           <td>
                             <div className={adminStyles.organizationActions}>
                               <Link
-                                className={adminStyles.viewOrganization}
+                                data-ui="view" className={adminStyles.viewOrganization}
                                 href={"/admin/organizations/" + item.id}
                               >
                                 Xem hồ sơ <Icon name="arrow" size={16} />
                               </Link>
                               <button
                                 type="button"
-                                className={adminStyles.deleteOrganization}
+                                data-ui="delete" className={adminStyles.deleteOrganization}
                                 aria-haspopup="dialog"
                                 onClick={() => {
                                   setSelected(item);
-                                  setDeleted(false);
                                   setDeleteError("");
                                 }}
                               >

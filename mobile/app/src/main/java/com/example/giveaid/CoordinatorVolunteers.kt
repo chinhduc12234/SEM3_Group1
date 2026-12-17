@@ -1,6 +1,7 @@
 package com.example.giveaid
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -24,7 +25,7 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
     LaunchedEffect(reviewed) {
         if (reviewed) { kotlinx.coroutines.delay(3000); reviewed = false }
     }
-    if (reviewed) Text("Đã lưu kết quả xét duyệt.", color = MaterialTheme.colorScheme.primary)
+    AnimatedVisibility(reviewed) { Box(Modifier.padding(bottom = 8.dp)) { CoordinatorPill("Đã lưu kết quả xét duyệt.") } }
     Load(root, fetch = { api.get("$root/groups") as JSONObject }) { view, refresh ->
         val groups = view.rows("groups")
         if (applicant.isNotEmpty()) {
@@ -40,12 +41,11 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
                 }
             }
         } else {
-            Row {
-                Text(workCopy(view.text("campaignTitle")), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                TextButton(refresh) { Text("Tải lại") }
+            CoordinatorBanner(workCopy(view.text("campaignTitle")), "Tình nguyện viên") {
+                CoordinatorPill(copy("{0} đã duyệt · {1} chờ duyệt",
+                    view.optInt("approvedVolunteers"), view.optInt("pendingRegistrations")))
             }
-            Text(copy("{0} đã duyệt · {1} chờ duyệt", view.optInt("approvedVolunteers"), view.optInt("pendingRegistrations")),
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp))
+            TextButton(refresh) { Text("Tải lại") }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 mapOf("" to "Nhóm", "PENDING" to "Chờ duyệt", "WAITLISTED" to "Danh sách chờ",
                     "APPROVED" to "Đã xếp nhóm", "REJECTED" to "Đã từ chối").forEach { (value, label) ->
@@ -53,22 +53,28 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
                 }
             }
             if (status.isEmpty()) LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (groups.isEmpty()) item { Text("Chưa có nhóm để phân công.") }
+                if (groups.isEmpty()) item { CoordinatorEmpty("Chưa có nhóm để phân công.") }
                 items(groups, key = { it.getString("id") }) { group ->
                     val id = group.getString("id")
-                    Card({ expanded = if (expanded == id) "" else id }, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    OutlinedCard({ expanded = if (expanded == id) "" else id }, Modifier.fillMaxWidth(),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(workCopy(group.text("name")), fontWeight = FontWeight.Bold)
-                            Text(copy("{0}/{1} đã xếp · {2} đã xác nhận", group.optInt("assignedCount"),
+                            CoordinatorIdentity(workCopy(group.text("name")), "") { Text(if (expanded == id) "−" else "+") }
+                            CoordinatorPill(copy("{0}/{1} đã xếp · {2} đã xác nhận", group.optInt("assignedCount"),
                                 group.optInt("target"), group.optInt("confirmedCount")))
+                            val target = group.optInt("target")
+                            if (target > 0) {
+                                val progress by androidx.compose.animation.core.animateFloatAsState(
+                                    (group.optInt("assignedCount").toFloat() / target).coerceIn(0f, 1f), label = "Group progress")
+                                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+                            }
                             Text(listOf(group.text("teamName"), group.text("teamLeaderName"), group.text("date"))
                                 .filter(String::isNotBlank).joinToString(" · "))
                             if (expanded == id) Load(id, fetch = { api.get("$root/groups/$id/members").rows() }) { members, _ ->
                                 if (members.isEmpty()) Text("Chưa có thành viên.")
                                 members.forEach { member ->
                                     HorizontalDivider()
-                                    Text(member.text("fullName"))
-                                    Text(member.text("phoneNumber").ifBlank { member.text("email") })
+                                    CoordinatorIdentity(member.text("fullName"), member.text("phoneNumber").ifBlank { member.text("email") })
                                 }
                             }
                         }
@@ -77,13 +83,14 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
             } else Load(status, page, fetch = {
                 api.get("$root/registrations?status=$status&page=$page&pageSize=12") as JSONObject
             }) { result, _ ->
-                LazyColumn {
-                    if (result.rows("items").isEmpty()) item { Text("Không có hồ sơ ở trạng thái này.") }
-                    items(result.rows("items")) { row ->
-                        ListItem(headlineContent = { Text(row.text("fullName")) },
-                            supportingContent = { Text(row.text("email")) }, trailingContent = { Text("›") },
-                            modifier = Modifier.clickable { applicant = row.getString("id") })
-                        HorizontalDivider()
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                    if (result.rows("items").isEmpty()) item { CoordinatorEmpty("Không có hồ sơ ở trạng thái này.") }
+                    items(result.rows("items"), key = { it.getString("id") }) { row ->
+                        OutlinedCard({ applicant = row.getString("id") }, Modifier.fillMaxWidth().animateItem()) {
+                            Box(Modifier.padding(14.dp)) {
+                                CoordinatorIdentity(row.text("fullName"), row.text("email")) { Text("›") }
+                            }
+                        }
                     }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -106,29 +113,34 @@ private fun Review(api: Gateway, path: String, detail: JSONObject, groups: List<
     var decision by remember { mutableStateOf("") }
     val status = detail.text("status")
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Section(detail.text("fullName"), detail.text("email"))
-        Text(detail.text("phoneNumber"))
-        mapOf("skills" to "Kỹ năng", "experience" to "Kinh nghiệm", "motivation" to "Động lực",
-            "reviewNote" to "Ghi chú", "rejectionReason" to "Lý do từ chối").forEach { (key, label) ->
-            if (detail.text(key).isNotBlank()) {
-                Text(label, fontWeight = FontWeight.Bold)
+        CoordinatorBanner(detail.text("fullName"), "Hồ sơ đăng ký") {
+            Text(detail.text("email"), color = androidx.compose.ui.graphics.Color.White)
+            if (detail.text("phoneNumber").isNotBlank()) Text(detail.text("phoneNumber"), color = androidx.compose.ui.graphics.Color.White)
+        }
+        val fields = mapOf("skills" to "Kỹ năng", "experience" to "Kinh nghiệm", "motivation" to "Động lực",
+            "reviewNote" to "Ghi chú", "rejectionReason" to "Lý do từ chối").filterKeys { detail.text(it).isNotBlank() }
+        if (fields.isNotEmpty()) CoordinatorPanel {
+            fields.forEach { (key, label) ->
+                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(workCopy(detail.text(key)))
             }
         }
         if (status != "REJECTED") {
-            Text("Phân công nhóm", style = MaterialTheme.typography.titleMedium)
-            groups.forEach { group ->
-                val id = group.getString("id")
-                val preferred = detail.rows("groupPreferences").any { it.text("groupId") == id }
-                val label = workCopy(group.text("name")) + if (preferred) copy(" · Nguyện vọng") else ""
-                if (group.optInt("remaining") <= 0 && id !in active) Text(label + copy(" · Đã đủ"))
-                else Check(label, id in chosen) { chosen = if (it) chosen + id else chosen - id }
+            CoordinatorPanel {
+                Text("Phân công nhóm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                groups.forEach { group ->
+                    val id = group.getString("id")
+                    val preferred = detail.rows("groupPreferences").any { it.text("groupId") == id }
+                    val label = workCopy(group.text("name")) + if (preferred) copy(" · Nguyện vọng") else ""
+                    if (group.optInt("remaining") <= 0 && id !in active) Text(label + copy(" · Đã đủ"))
+                    else Check(label, id in chosen) { chosen = if (it) chosen + id else chosen - id }
+                }
             }
             Field("Ghi chú / lý do từ chối", note, { note = it.take(2000) }, multiline = true)
             Feedback(state)
             Primary(if (status == "APPROVED") "Cập nhật nhóm" else "Duyệt và phân nhóm", !state.busy && chosen.isNotEmpty()) { decision = "APPROVE" }
             if (status != "APPROVED") {
-                OutlinedButton({ decision = "WAITLIST" }, enabled = !state.busy) { Text("Đưa vào danh sách chờ") }
+                OutlinedButton({ decision = "WAITLIST" }, Modifier.fillMaxWidth(), enabled = !state.busy) { Text("Đưa vào danh sách chờ") }
                 TextButton({ decision = "REJECT" }, enabled = !state.busy && note.isNotBlank()) { Text("Từ chối") }
             }
         }

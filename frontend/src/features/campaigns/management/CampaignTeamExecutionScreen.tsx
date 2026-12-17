@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { api, ApiError } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { Legend, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";

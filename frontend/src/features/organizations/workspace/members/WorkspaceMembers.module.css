@@ -170,21 +170,30 @@
   border-radius: 16px;
   box-shadow: 0 24px 72px #071d1480;
 }
+.directory .dialog {
+  width: min(760px, calc(100% - 28px));
+  max-width: min(760px, calc(100% - 28px));
+  margin: auto;
+  border: 1px solid #dce7de !important;
+  border-radius: 20px !important;
+  background: #fff !important;
+  box-shadow: 0 28px 90px #071d1466 !important;
+}
 .dialog::backdrop { background: #102e24aa; }
 .dialog form { margin: 0; }
 .dialogHead {
   align-items: center;
   padding: 22px 26px;
-  border-bottom: 1px solid #246347;
+  border-bottom: 1px solid #e6eee8;
   background:
-    radial-gradient(ellipse at 92% 0%, rgb(106 182 125 / 30%), transparent 36%),
-    linear-gradient(112deg, #0e4a35, #176442);
+    radial-gradient(ellipse at 95% 0%, rgb(176 214 174 / 42%), transparent 40%),
+    linear-gradient(112deg, #f2f8f2, #eaf4eb);
 }
-.dialogHead h2 { margin: 0; color: #f3fff5 !important; font-size: 23px; letter-spacing: -.025em; }
+.dialogHead h2 { margin: 0; color: #173e2e !important; font-size: 23px; letter-spacing: -.025em; }
 .dialogEyebrow {
   display: block;
   margin-bottom: 5px;
-  color: #b8dec2;
+  color: #568166;
   font-size: 10px;
   font-weight: 750;
   letter-spacing: .15em;
@@ -196,10 +205,10 @@
   height: 40px;
   min-height: 40px;
   padding: 0;
-  border: 1px solid #ffffff55;
+  border: 1px solid #d8e6da;
   border-radius: 12px;
-  background: #ffffff14;
-  color: #fff;
+  background: #fff;
+  color: #355d45;
   font-size: 20px;
   line-height: 1;
 }
@@ -276,6 +285,7 @@
 .selectedRoles button { font-size: 12px; padding: 5px 8px; }
 .dialog :global(.notice) { margin: 0 22px 16px; }
 .dialogActions { justify-content: flex-end; padding: 15px 22px; border-top: 1px solid var(--line); }
+.directory .dialogActions { padding: 15px 22px; background: #fafcfa; }
 .detailBody { padding: 20px 22px; }
 .detailBody { padding: 24px 26px; }
 .detailProfileHero {
@@ -412,6 +422,7 @@
 .ownerDirectory .pagination { border-top: 1px solid #eef2ee; }
 .ownerDirectory .tableWrap:focus-visible { outline-offset: -3px; }
 @media (max-width: 650px) {
+  .directory .dialog { width: calc(100% - 24px); max-width: calc(100% - 24px); border-radius: 16px !important; }
   .listHeader { padding-inline: 14px; }
   .ownerDirectory .table { font-size: .8rem; }
   .ownerDirectory .table :is(th, td) { padding-inline: 8px; }

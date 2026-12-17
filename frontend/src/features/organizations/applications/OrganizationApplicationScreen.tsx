@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction, toast } from "@/shared/ui/feedback";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -30,8 +31,9 @@ function Detail() {
   async function review(decision: string) {
     if (
       !data ||
-      !window.confirm(
+      !await confirmAction(
         `${t("Xác nhận xử lý hồ sơ:")} ${t(({ APPROVE: "Phê duyệt", REJECT: "Từ chối", REQUEST_CHANGES: "Yêu cầu bổ sung" } as Record<string, string>)[decision] || decision)}?`,
+        decision === "REJECT",
       )
     )
       return;
@@ -44,6 +46,7 @@ function Detail() {
           body: JSON.stringify({ decision, reason, version: data.version }),
         }),
       );
+      toast.success("Đã lưu kết quả xét duyệt.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {

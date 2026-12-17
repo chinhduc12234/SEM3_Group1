@@ -1,12 +1,12 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { Legend, ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
-import { toast } from "sonner";
 import ActivityFieldWorkPanel, { type PendingActivityTask } from "./operations/ActivityFieldWorkPanel";
 import ExecutionChangesPanel from "./ExecutionChangesPanel";
 import base from "./CampaignReadinessScreen.module.css";

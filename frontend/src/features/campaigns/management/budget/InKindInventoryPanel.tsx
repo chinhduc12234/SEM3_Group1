@@ -1,7 +1,7 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { ProgressTrack } from "@/shared/ui/StatusVisuals";

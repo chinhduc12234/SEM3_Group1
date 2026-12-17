@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -61,6 +62,7 @@ export default function InKindDonationPanel({ campaign }: { campaign: Campaign }
           scheduledAt: appointmentTime(date, timezone), quantity: Number(quantity) }),
       });
       setResult({ accountId, appointment });
+      toast.success("Đã đặt lịch giao hiện vật.");
       window.dispatchEvent(new Event("giveaid-notifications-changed"));
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }

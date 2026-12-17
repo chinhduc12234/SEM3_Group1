@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import managementStyles from "@/features/campaigns/management/CampaignManagement.module.css";
@@ -15,7 +16,6 @@ import wizardStyles from "./CampaignWizard.module.css";
 import CampaignConceptDetails from "./components/CampaignConceptDetails";
 import CampaignFinalReview from "./review/CampaignFinalReview";
 import CampaignAssignmentPanel from "./components/CampaignAssignmentPanel";
-import CampaignHandoverPanel from "./components/CampaignHandoverPanel";
 import CampaignOperationsOverview from "./operations/CampaignOperationsOverview";
 import CampaignExtraDayApprovals from "./review/CampaignExtraDayApprovals";
 import CampaignBudgetOverview from "./budget/CampaignBudgetOverview";
@@ -60,7 +60,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
     id,
     manager,
     mediaPreviews,
-    message,
     note,
     campaignsPath,
     linkedCampaign,
@@ -80,7 +79,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
     setCreating,
     setBusy,
     setEditingSelected,
-    setMessage,
     setNote,
     setPage,
     setSearch,
@@ -116,11 +114,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
   return (
     <LocalizedTree>
       <>
-        {(createPage || campaignId) && message && (
-          <p className="notice success" role="status">
-            {message}
-          </p>
-        )}
         {campaignId && <>
           {error && <p className="notice error" role="alert">{error}</p>}
           {!selected && !error && <p role="status">Đang tải hồ sơ…</p>}
@@ -149,11 +142,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
             {error && !editingSelected && (
               <p className="notice error" role="alert">
                 {error}
-              </p>
-            )}
-            {message && !editingSelected && (
-              <p className="notice success" role="status">
-                {message}
               </p>
             )}
             {linkedCampaign && !error && <p role="status">Đang mở hồ sơ…</p>}
@@ -244,19 +232,17 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
               {workflowPage && selected && (owner || canSubmitFinal) &&
                 ["PLANNING", "PENDING_FINAL_REVIEW", "FINAL_APPROVED", "FINAL_REJECTED", "PUBLISHED"].includes(selected.status) &&
                 <CampaignFinalReview key={selected.id} campaign={selected} owner={owner} canSubmit={canSubmitFinal}
-                  busy={busy} action={action} onUpdate={(campaign, message) => { setSelected(campaign); setMessage(message); }} />}
+                  busy={busy} action={action} onUpdate={(campaign, message) => { setSelected(campaign); toast.success(message); }} />}
               {workflowPage && selected?.status === "PUBLISHED" &&
                 <p><Link href={`/chien-dich/${selected.id}`}>Xem trang công khai</Link></p>}
               {workflowPage && owner && selected && ["CONCEPT_APPROVED", "PLANNING"].includes(selected.status) && (
                 <CampaignAssignmentPanel key={selected.version} campaign={selected} busy={busy} onSave={assignCampaign} />
               )}
-              {owner && selected?.status === "PUBLISHED" && (workflowPage || (detailPage && activeTab === "assignments")) &&
-                <CampaignHandoverPanel key={selected.id} campaignId={selected.id} />}
               {workflowPage && owner && selected?.status === "PLANNING" && <CampaignExtraDayApprovals
                 campaignId={selected.id} version={selected.version} busy={busy} action={action}
                 onApproved={(version) => {
                   setSelected({ ...selected, version });
-                  setMessage("Đã duyệt ngày bổ sung.");
+                  toast.success("Đã duyệt ngày bổ sung.");
                 }}
               />}
               {detailPage && selected && activeTab === "assignments" && (

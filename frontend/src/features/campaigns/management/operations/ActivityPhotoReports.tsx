@@ -1,3 +1,4 @@
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useRef, useState } from "react";
 import { api, apiBlob } from "@/shared/api/api";
 import { formatCampaignDate } from "../../formatCampaignDate";
@@ -84,7 +85,6 @@ export function ActivityPhotoComposer({ campaignId, activityId, onSent, expanded
   const [reportId, setReportId] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const preview = usePreview(file);
 
@@ -109,7 +109,6 @@ export function ActivityPhotoComposer({ campaignId, activityId, onSent, expanded
 
   async function openCamera() {
     setError("");
-    setMessage("");
     setCamera("loading");
     const request = ++cameraRequest.current;
     try {
@@ -129,7 +128,6 @@ export function ActivityPhotoComposer({ campaignId, activityId, onSent, expanded
 
   function choose(next: File) {
     setError("");
-    setMessage("");
     if (!["image/png", "image/jpeg"].includes(next.type) || next.size > 5 * 1024 * 1024) {
       setError("Chọn ảnh JPG hoặc PNG có dung lượng tối đa 5 MB.");
       return;
@@ -167,7 +165,7 @@ export function ActivityPhotoComposer({ campaignId, activityId, onSent, expanded
       onSent(await api<Report>(`/api/campaigns/${campaignId}/operations/activities/${activityId}/photo-reports`, { method: "POST", body }));
       setFile(null);
       setNote("");
-      setMessage("Đã gửi báo cáo ảnh cho Owner.");
+      toast.success("Đã gửi báo cáo ảnh cho Owner.");
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -204,7 +202,6 @@ export function ActivityPhotoComposer({ campaignId, activityId, onSent, expanded
       </div>
     </>}
     {error && <p className="notice error" role="alert">{error}</p>}
-    {message && <p className="notice success" role="status">{message}</p>}
   </div>;
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import { FormEvent, useEffect, useState } from "react";
 import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContext";
@@ -12,7 +13,6 @@ export default function WorkspaceProfileScreen() {
   const [profile, setProfile] = useState<WorkspaceProfile>(data.profile);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   useEffect(() => {
     setProfile(data.profile);
   }, [data.profile]);
@@ -21,14 +21,13 @@ export default function WorkspaceProfileScreen() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await api(`/api/organizations/${data.id}/workspace/profile`, {
         method: "PUT",
         body: JSON.stringify(profile),
       });
       await reload();
-      setMessage("Đã cập nhật thông tin tổ chức.");
+      toast.success("Đã cập nhật thông tin tổ chức.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -38,7 +37,6 @@ export default function WorkspaceProfileScreen() {
   async function upload(kind: string, file: File) {
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const form = new FormData();
       form.append("file", file);
@@ -48,7 +46,7 @@ export default function WorkspaceProfileScreen() {
         body: form,
       });
       await reload();
-      setMessage("Đã cập nhật ảnh.");
+      toast.success("Đã cập nhật ảnh.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -58,7 +56,6 @@ export default function WorkspaceProfileScreen() {
   return (
     <LocalizedTree>
       <>
-        <p className="eyebrow">NHẬN DIỆN & HOẠT ĐỘNG</p>
         <h1>Thông tin tổ chức</h1>
         <p className="muted">
           Thông tin giới thiệu và liên hệ. Tên pháp lý, số đăng ký và thông tin đại diện chỉ thay
@@ -67,7 +64,7 @@ export default function WorkspaceProfileScreen() {
         {!data.canEdit && (
           <p className="notice">Chỉ chủ tổ chức và quản lý tổ chức được cập nhật phần này.</p>
         )}
-        <form onSubmit={save}>
+        <form data-ui="profile" onSubmit={save}>
           <section className="panel">
             <h2>Giới thiệu và liên hệ</h2>
             <fieldset disabled={!data.canEdit || busy} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -206,11 +203,6 @@ export default function WorkspaceProfileScreen() {
         {error && (
           <p className="notice error" role="alert">
             {error}
-          </p>
-        )}
-        {message && (
-          <p className="notice success" role="status">
-            {message}
           </p>
         )}
       </>

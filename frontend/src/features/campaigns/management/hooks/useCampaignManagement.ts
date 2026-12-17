@@ -1,3 +1,4 @@
+import { toast } from "@/shared/ui/feedback";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -29,7 +30,6 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
   const [creating, setCreating] = useState(createPage);
   const [editingSelected, setEditingSelected] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const publishedEditTrigger = useRef<HTMLButtonElement>(null);
   const [note, setNote] = useState("");
@@ -89,7 +89,6 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
   async function action(work: () => Promise<void>, refresh = true) {
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await work();
       if (refresh && !createPage && !campaignId) await load();
@@ -107,7 +106,6 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
     setCreating(true);
     setEditingSelected(false);
     setError("");
-    setMessage("");
   }
 
   useEffect(() => {
@@ -133,7 +131,6 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
     if (busy) return;
     setEditingSelected(false);
     setError("");
-    setMessage("");
   }
 
   function deleteCampaign(campaignId: string) {
@@ -143,6 +140,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
         method: "DELETE",
         body: JSON.stringify({ version: campaign.version }),
       });
+      toast.success("Đã xóa bản nháp.");
       if (selected?.id === campaignId) setSelected(null);
       if (rows?.items.length === 1 && page > 1) setPage(page - 1);
     });
@@ -158,9 +156,9 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
       setSelected(reviewed);
       setNote("");
       if (reviewed.status === "CONCEPT_APPROVED") {
-        setMessage("Đã chấp thuận chủ trương. Hãy phân công người phụ trách.");
+        toast.success("Đã chấp thuận chủ trương. Hãy phân công người phụ trách.");
       } else {
-        setMessage("Đã lưu kết quả duyệt ý tưởng.");
+        toast.success("Đã lưu kết quả duyệt ý tưởng.");
       }
     });
   }
@@ -172,7 +170,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
         method: "PUT",
         body: JSON.stringify({ version: selected.version, assignments }),
       }));
-      setMessage("Đã lưu phân công.");
+      toast.success("Đã lưu phân công.");
     });
   }
 
@@ -183,7 +181,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
     }
     setSelected(campaign);
     setCreating(false);
-    setMessage(submitted ? "Đã gửi ý tưởng cho Owner xét duyệt." : "Đã lưu bản nháp.");
+    toast.success(submitted ? "Đã gửi ý tưởng cho Owner xét duyệt." : "Đã lưu bản nháp.");
   }
 
   async function save(e: FormEvent<HTMLFormElement>) {
@@ -200,7 +198,7 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
         }),
       }));
       setEditingSelected(false);
-      setMessage("Đã cập nhật nội dung chiến dịch công khai.");
+      toast.success("Đã cập nhật nội dung chiến dịch công khai.");
     });
   }
 
@@ -213,10 +211,10 @@ export function useCampaignManagement(createPage: boolean, campaignId?: string) 
 
   return {
     action, actorId, assignedOnly, setAssignedOnly, assignCampaign, canList, canViewDetails, busy, canReviewSelected, creating, editingSelected, error, id, manager, operations, finance,
-    campaignsPath, linkedCampaign, mediaPreviews, message, note, editCampaign, closePublishedEditor, deleteCampaign, reviewCampaign,
+    campaignsPath, linkedCampaign, mediaPreviews, note, editCampaign, closePublishedEditor, deleteCampaign, reviewCampaign,
     finishDraft, owner, page, pageSize, publishedEditable, router, rows, save,
     search, selected, setBusy, setCreating, setEditingSelected,
-    setMessage, setNote, setPage, setSearch, setSelected, setStatusFilter, statusFilter, setTypeFilter, typeFilter,
+    setNote, setPage, setSearch, setSelected, setStatusFilter, statusFilter, setTypeFilter, typeFilter,
     submittedDetails, submittedSchedules, submittedStops,
   };
 }

@@ -72,7 +72,7 @@ export default function OrganizationDirectoryScreen() {
         </div>
         <section className={adminStyles.panel}>
           <form
-            className="form-grid"
+            data-ui="filters" className="form-grid"
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               setPage(1);
@@ -112,6 +112,7 @@ export default function OrganizationDirectoryScreen() {
           <h2 style={{ marginTop: 24 }}>
             {result ? `${result.totalCount} tổ chức đang hoạt động` : "Đang tải tổ chức…"}
           </h2>
+          <div data-directory-grid="">
           {result?.items.map((item) => (
             <article className={`panel ${workspaceStyles.directoryCard}`} key={item.id}>
               <h3 translate="no">{item.legalName}</h3>
@@ -140,6 +141,7 @@ export default function OrganizationDirectoryScreen() {
               </div>
             </article>
           ))}
+          </div>
           {result?.totalCount === 0 && (
             <p>Chưa có tổ chức phù hợp. Hồ sơ chờ duyệt nằm ở mục Quản trị tổ chức.</p>
           )}

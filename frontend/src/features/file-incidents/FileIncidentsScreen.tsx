@@ -1,4 +1,6 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
+import { Button, Empty } from "antd";
 
 import Link from "next/link";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
@@ -72,7 +74,7 @@ export default function FileIncidentsScreen({ admin = false }: { admin?: boolean
     try {
       await api("/api/auth/profile/avatar", { method: "PUT", body });
       window.dispatchEvent(new Event("giveaid-profile-avatar-updated"));
-      setMessage("Đã thay ảnh đại diện.");
+      toast.success("Đã thay ảnh đại diện.");
       setReload((value) => value + 1);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Chưa thay được ảnh đại diện. Vui lòng thử lại.");
@@ -83,21 +85,21 @@ export default function FileIncidentsScreen({ admin = false }: { admin?: boolean
 
   return (
     <LocalizedTree>
-      <section className={styles.panel}>
+      <section data-ui="files" className={styles.panel}>
         <h1>{admin ? "Tệp bị chặn" : "Thông báo về tệp"}</h1>
-        {admin && <form className={styles.filters} onSubmit={filter}>
+        {admin && <form data-ui="filters" className={styles.filters} onSubmit={filter}>
           <label>Nguồn tệp <select value={service} onChange={(event) => { setService(event.target.value); setPage(1); }}>
             <option value="">Tất cả</option>
             {Object.entries(services).map(([value, name]) => <option value={value} key={value}>{name}</option>)}
           </select></label>
           <label>Mã hồ sơ <input value={scopeInput} onChange={(event) => setScopeInput(event.target.value)}
             pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" /></label>
-          <button type="submit">Lọc</button>
+          <Button type="primary" htmlType="submit">Lọc</Button>
         </form>}
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>Thử lại</button></p>}
         {!error && !data && <p role="status">Đang tải…</p>}
-        {data && !data.items.length && <p>Chưa có tệp nào được ghi nhận.</p>}
+        {data && !data.items.length && <Empty description={null} image={Empty.PRESENTED_IMAGE_SIMPLE}>Chưa có tệp nào được ghi nhận.</Empty>}
         {data && data.items.length > 0 && <ul className={styles.list}>
           {data.items.map((row) => <li key={row.id}>
             <div>
@@ -113,7 +115,7 @@ export default function FileIncidentsScreen({ admin = false }: { admin?: boolean
               </label> : <Link href={row.replacePath}>Mở hồ sơ xử lý</Link>)}
           </li>)}
         </ul>}
-        {data && data.total > data.pageSize && <nav className={styles.filters} aria-label="Phân trang tệp bị chặn">
+        {data && data.total > data.pageSize && <nav data-ui="filters" className={styles.filters} aria-label="Phân trang tệp bị chặn">
           <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button>
           <span>Trang {page} / {Math.ceil(data.total / data.pageSize)}</span>
           <button type="button" disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Trang sau</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -51,7 +52,6 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
   const [tasks, setTasks] = useState<Task[]>();
   const [candidates, setCandidates] = useState<Candidate[]>();
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const endpoint = `/api/volunteers/campaigns/${program.id}/activities/${shift.activityId}/groups/${group.id}`;
@@ -74,7 +74,6 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
     const values = new FormData(form);
     setBusy(true);
     setError("");
-    setSuccess("");
     try {
       await api("/api/volunteers/tasks", { method: "POST", body: JSON.stringify({
         campaignId: program.id, activityId: shift.activityId, groupId: group.id,
@@ -82,7 +81,7 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
         requiredVolunteers: Number(values.get("required")), priority: "MEDIUM",
       }) });
       form.reset();
-      setSuccess("Đã tạo nhiệm vụ.");
+      toast.success("Đã tạo nhiệm vụ.");
       setRevision((value) => value + 1);
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(false); }
@@ -93,7 +92,6 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
     if (busy || readOnly) return;
     const ids = new FormData(event.currentTarget).getAll("registration");
     const remaining = task.requiredVolunteers - task.assignedVolunteers;
-    setSuccess("");
     if (!ids.length || ids.length > remaining) {
       setError(ids.length ? "Số người đã chọn vượt số chỗ còn lại." : "Hãy chọn ít nhất một tình nguyện viên.");
       return;
@@ -105,7 +103,7 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
         method: "POST", body: JSON.stringify({ registrationIds: ids }),
       });
       setTasks((rows) => rows?.map((item) => item.id === updated.id ? updated : item));
-      setSuccess("Đã giao nhiệm vụ.");
+      toast.success("Đã giao nhiệm vụ.");
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(false); }
   }
@@ -159,7 +157,6 @@ function TeamTasks({ program, shift, group, onClose }: Selection & { onClose: ()
     </header>
     {readOnly && <p className={work.note}>{t("Bạn đang xem lịch sử nhiệm vụ. Các thao tác cập nhật đã đóng.")}</p>}
     {error && <p className="notice error" role="alert">{error} <button onClick={() => { setError(""); setRevision((value) => value + 1); }}>Tải lại</button></p>}
-    {success && <p className="notice success" role="status">{t(success)}</p>}
     {!tasks ? !error && <WorkspaceLoading>Đang tải nhiệm vụ…</WorkspaceLoading> : <>
       {!tasks.length && <WorkspaceEmpty title="Chưa có nhiệm vụ." icon="work" compact />}
       {open.length > 0 && <section className={work.taskGroup}>
@@ -298,7 +295,7 @@ export default function WorkspaceFieldWorkScreen() {
     </table></div>;
   }
 
-  return <LocalizedTree><div className={styles.workDashboard}>
+  return <LocalizedTree><div data-ui="assignments" className={styles.workDashboard}>
     <header className={styles.workPageHeading}><h1>Công việc của tôi</h1><p>Chọn chương trình để xem lịch, điểm danh hoặc cập nhật kết quả.</p></header>
     {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet" onClick={() => setRetry((value) => value + 1)}>Tải lại</button></p>}
     {!data && !error && <WorkspaceLoading>Đang tải phân công…</WorkspaceLoading>}

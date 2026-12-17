@@ -3,7 +3,7 @@ import type { Locale } from "./translate";
 export const translationVersion = "bilingual-2";
 
 const englishWords = new Set("a an and are as at be been before can could does during for from had has have how if in is it its may must of on or our please should that the their them there these they this those through to until was we were when where which will with would you your".split(" "));
-const englishDescription = new Set("about activity application books campaign center centre children community demo description donation finding group hand help location people reading receive registration schedule session simulated support testing tomorrow volunteer ward".split(" "));
+const englishDescription = new Set("about access activities active activity application assigned assignments assistance available clean development education environment food fundraising health healthcare information local management members organization organizations projects programs relief safe school services training water workspace books campaign center centre children community demo description donation finding group hand help location people reading receive registration schedule session simulated support testing tomorrow volunteer ward".split(" "));
 const vietnameseWords = new Set("bạn buổi các cần cho chưa chúng chiến của cộng có dịch đóng được đây đến địa đã để điểm đang giao góp gửi hồ hoặc khi không là mọi một nguyện ngày người những nhóm nội này nơi phải rồi sau sẽ sơ sách số tham tháng theo thể thực trên trong trước tuyển tình và với về xem xử yêu".split(" "));
 
 // Require several signals so proper names, brands and shared words can remain unchanged.

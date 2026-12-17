@@ -13,7 +13,6 @@ export default function WorkspaceLegalScreen() {
   return (
     <LocalizedTree>
       <>
-        <p className="eyebrow">MINH BẠCH & XÁC THỰC</p>
         <h1>Hồ sơ pháp lý</h1>
         <OrganizationLegalChanges id={data.id} canRequest />
       </>

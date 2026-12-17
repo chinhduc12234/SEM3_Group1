@@ -1,4 +1,5 @@
 "use client";
+import Frame from "@/shared/dashboard/Frame";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -98,15 +99,11 @@ function Shell({ children }: { children: ReactNode }) {
     ["/legal", "Pháp lý", "file", isOwner],
     ["/activity", "Nhật ký", "clock", isOwner],
     ["/calendar", "Lịch hoạt động tổ chức", "calendar", isOwner],
-    ["/feedback", "Phản hồi và khiếu nại", "file", isOwner || data.roles.includes("ORGANIZATION_MANAGER")],
+    ["/feedback", "Phản hồi và khiếu nại", "file", isOwner || data?.roles.includes("ORGANIZATION_MANAGER")],
     ["/reports", "Báo cáo", "file", isOwner],
     ["/notifications", "Thông báo", "file", isOwner],
     ["/account", "Tài khoản và bảo mật", "people", isOwner],
   ];
-  const visibleItems = navItems.filter(([, , , visible]) => visible);
-  const administrationOrder = ["", "/work", "/campaigns", "/finance", "/volunteer-oversight", "/members", "/calendar", "/reports",
-    "/feed", "/feedback", "/field-work", "/operations", "/volunteers", "/budget"];
-  const systemOrder = ["/profile", "/legal", "/activity", "/notifications", "/account"];
   const currentSection = navItems.find(([suffix, , , visible]) =>
     visible && (path === root + suffix || (suffix && path.startsWith(root + suffix + "/")) ||
       (path === root && !isOwner && suffix === (isMemberOnly ? "/field-work" : "/work")) ||
@@ -115,13 +112,14 @@ function Shell({ children }: { children: ReactNode }) {
   const sectionLabel = path === root + "/notifications" ? "Thông báo" : currentSection?.[1];
   const initials = user?.fullName?.trim().split(/\s+/).slice(-2).map((part) => part.charAt(0)).join("").toUpperCase();
   const fieldTimeline = isMemberOnly && path.startsWith(root + "/campaigns/") && path.endsWith("/team-execution");
-  function navLink([suffix, label, icon]: (typeof navItems)[number]) {
-    return <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}
-      onNavigate={() => setNavigationOpen(false)}>
-      <WorkspaceIcon name={icon} /><span>{t(label)}</span>
-    </Link>;
-  }
 
+  if (isOwner) return (
+    <Frame activeHref={currentSection ? root + currentSection[0] : path} root={root} organization={data.profile.displayName} role={data.roles.map(role => t(labelsForRoles([role]))).join(" · ")}
+      links={navItems.filter(item=>item[3]).map(([suffix,label,icon])=>({href:root+suffix,label,icon:<WorkspaceIcon name={icon}/>}))}>
+      {error && <div role="alert">{error}<button onClick={retryWorkspace}>{t("Tải lại")}</button></div>}
+      <WorkspaceContext.Provider value={{data,reload}}>{children}</WorkspaceContext.Provider>
+    </Frame>
+  );
   if (fieldTimeline) return (
     <div className="ga-dashboard">
       <main className={workspaceStyles.fieldTimeline} data-ow-content="">
@@ -157,11 +155,13 @@ function Shell({ children }: { children: ReactNode }) {
           {t(navigationOpen ? "Đóng điều hướng" : "Mở điều hướng")}
         </button>
         <nav id="workspace-navigation" aria-label={t("Quản lý tổ chức")}>
-          {isOwner ? ([[administrationOrder, "Quản trị"], [systemOrder, "Hệ thống"]] as const).map(([routes, label]) =>
-            <div key={label} className={workspaceStyles.navigationGroup} role="group" aria-label={t(label)}>
-              <span aria-hidden="true">{t(label)}</span>
-              {routes.map(route => visibleItems.find(item => item[0] === route)).map(item => item && navLink(item))}
-            </div>) : visibleItems.map(navLink)}
+          {navItems.filter(([, , , visible]) => visible).map(([suffix, label, icon]) => (
+            <Link key={suffix} href={root + suffix} aria-current={currentSection?.[0] === suffix ? "page" : undefined}
+              onNavigate={() => setNavigationOpen(false)}>
+              <WorkspaceIcon name={icon} />
+              <span>{t(label)}</span>
+            </Link>
+          ))}
         </nav>
         <div id="workspace-sidebar-actions" className={workspaceStyles.sidebarFooter}>
           <LanguageSwitch />

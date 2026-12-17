@@ -8,14 +8,13 @@ import InKindReceiptForm from "./InKindReceiptForm";
 import css from "./CampaignDonationsTab.module.css";
 import InKindInventoryPanel from "./InKindInventoryPanel";
 import type { BudgetView } from "./budget";
-import { ConfirmManagementForm } from "../components/ManagementFlow";
 
 type Donation = { id: string; donorName: string; donorEmail: string; targetName: string; payerAccountLast4: string | null; amount: number; status: string; reference: string; createdAt: string; confirmedAt: string | null };
 type Pledge = { id: string; budgetItemId: string; donorName: string; donorEmail: string; targetName: string; quantity: number; receivedQuantity: number; unit: string; note: string | null; status: string; createdAt: string; reviewedAt: string | null; completedAt: string | null; scheduledAt?: string | null };
 type ManagerView = { summary: { targetAmount: number; donatedAmount: number; remainingAmount: number; confirmedDonationCount: number; targets: Target[]; inKindTargets: InKindTarget[]; isClosed: boolean }; pendingCount: number; donations: Donation[]; page: number; totalCount: number };
 const donationStatuses: Record<string, string> = { CONFIRMED: "Đã xác nhận OTP", OTP_PENDING: "Chờ OTP", PENDING: "Chờ thanh toán", EXPIRED: "Hết hạn" };
 const pledgeStatuses: Record<string, string> = { RESCHEDULE_REQUIRED: "Cần chọn lịch mới", PENDING: "Chờ duyệt", APPROVED: "Chờ giao", RECEIVED: "Đã nhận đủ", REJECTED: "Từ chối", CANCELLED: "Đã hủy", EXPIRED: "Hết hạn" };
-type InKindView = { targets: InKindTarget[]; pledges: Pledge[]; page: number; pageSize: number; totalCount: number; lifecycleStatus?: string | null };
+type InKindView = { targets: InKindTarget[]; pledges: Pledge[]; page: number; pageSize: number; totalCount: number };
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 const time = (value: string) => new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 const PAGE_SIZE = 5;
@@ -80,10 +79,10 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
     return () => controller.abort();
   }, [campaignId, inKindPage, inKindFilters, inKindReload, retry]);
 
-  async function reviewPledge(id: string, decision: "APPROVE" | "REJECT" | "CANCEL_REMAINDER", note?: string) {
+  async function reviewPledge(id: string, decision: "APPROVE" | "REJECT") {
     setActing(id); setActionError("");
     try {
-      await api(`/api/donations/in-kind/${id}/review`, { method: "POST", body: JSON.stringify({ decision, note }) });
+      await api(`/api/donations/in-kind/${id}/review`, { method: "POST", body: JSON.stringify({ decision }) });
       setRetry((n) => n + 1);
     } catch (failure) { setActionError((failure as Error).message); }
     finally { setActing(""); }
@@ -196,25 +195,16 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
                 {pledgeStatuses[row.status] ?? row.status}
               </StatusPill>
                 {row.scheduledAt && <small>{time(row.scheduledAt)} · {row.id}</small>}
-                {!readOnly && inKind.lifecycleStatus !== "TERMINATED" && row.status === "PENDING" && <div className={css.rowActions}>
-                  <button type="button" className={css.approveButton} disabled={!!acting || !!inKind.lifecycleStatus} onClick={() => void reviewPledge(row.id, "APPROVE")}><span aria-hidden="true">✓</span> Duyệt</button>
+                {!readOnly && row.status === "PENDING" && <div className={css.rowActions}>
+                  <button type="button" className={css.approveButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "APPROVE")}><span aria-hidden="true">✓</span> Duyệt</button>
                   <button type="button" className={css.rejectButton} disabled={!!acting} onClick={() => void reviewPledge(row.id, "REJECT")}><span aria-hidden="true">×</span> Từ chối</button>
                 </div>}
-                {!readOnly && !inKind.lifecycleStatus && row.status === "APPROVED" && row.scheduledAt && <button type="button" className={css.receiveButton}
+                {!readOnly && row.status === "APPROVED" && row.scheduledAt && <button type="button" className={css.receiveButton}
                   onClick={() => setSelectedAppointment({ id: row.id })}>Nhận theo lịch này</button>}
-                {!readOnly && !inKind.lifecycleStatus && row.status === "APPROVED" && !row.scheduledAt && <div className={css.rowActions}>
+                {!readOnly && row.status === "APPROVED" && !row.scheduledAt && <div className={css.rowActions}>
                   <input aria-label={`Số lượng thực nhận ${row.targetName}`} type="number" min="0" max={row.quantity - row.receivedQuantity} step="0.01" value={receiveQuantities[row.id] ?? "0"} onChange={(event) => setReceiveQuantities((current) => ({ ...current, [row.id]: event.target.value }))} />
                   <button type="button" className={css.receiveButton} disabled={!!acting || Number(receiveQuantities[row.id] ?? 0) <= 0 || Number(receiveQuantities[row.id]) > row.quantity - row.receivedQuantity} onClick={() => void receivePledge(row.id)}><span aria-hidden="true">↓</span> Ghi nhận nhận hàng</button>
                 </div>}
-                {!readOnly && inKind.lifecycleStatus === "TERMINATED" && ["PENDING", "APPROVED", "RESCHEDULE_REQUIRED"].includes(row.status) &&
-                  <details><summary>Hủy phần hiện vật chưa giao</summary>
-                    <ConfirmManagementForm label="Xác nhận hủy phần chưa giao"
-                      description="Người ủng hộ sẽ nhận thông báo hủy lịch. Số đã nhận vẫn còn trong sổ hiện vật."
-                      disabled={!!acting} onConfirm={form =>
-                        void reviewPledge(row.id, "CANCEL_REMAINDER", String(new FormData(form).get("reason")))}>
-                      <label>Lý do đối soát<textarea name="reason" required minLength={10} maxLength={1000} /></label>
-                    </ConfirmManagementForm>
-                  </details>}
               </td>
             </tr>)}</tbody>
           </table>
@@ -222,9 +212,9 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
         {inKind && !inKindLoading && !inKindError && <Pagination page={inKind.page}
           pages={Math.max(1, Math.ceil(inKind.totalCount / inKind.pageSize))} total={inKind.totalCount} onChange={setInKindPage} />}
       </section>
-      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly} receivingHeld={!!inKind.lifecycleStatus}
+      {!!inKind?.targets.length && <InKindReceiptForm campaignId={campaignId} targets={inKind.targets} readOnly={readOnly}
         selectedAppointment={selectedAppointment} onReceived={() => setRetry(value => value + 1)} />}
-      {!!inKind?.targets.length && <InKindInventoryPanel campaignId={campaignId} activities={activities} refresh={retry} readOnly={readOnly || !!inKind.lifecycleStatus} />}
+      {!!inKind?.targets.length && <InKindInventoryPanel campaignId={campaignId} activities={activities} refresh={retry} readOnly={readOnly} />}
     </div>}
   </section>;
 }

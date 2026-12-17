@@ -68,7 +68,7 @@ export default function OwnerProfilesScreen() {
             Làm mới
           </button>
         </div>
-        <section className={adminStyles.ownerIntro}>
+        <section data-ui="intro" className={adminStyles.ownerIntro}>
           <div className={adminStyles.ownerIntroIcon}>
             <Icon name="shield" size={24} />
           </div>
@@ -84,9 +84,9 @@ export default function OwnerProfilesScreen() {
             <small>Chủ tổ chức</small>
           </span>
         </section>
-        <section className={`${adminStyles.directory} ${adminStyles.ownerDirectory}`}>
+        <section data-ui="surface" className={`${adminStyles.directory} ${adminStyles.ownerDirectory}`}>
           <form
-            className={adminStyles.searchForm}
+            data-ui="search" className={adminStyles.searchForm}
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
               setPage(1);

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -38,6 +39,7 @@ function SaveControl({ campaignId }: { campaignId: string }) {
     try {
       await api<void>(endpoint, { method: saved ? "DELETE" : "PUT" });
       setSaved(!saved);
+      toast.success(saved ? "Đã bỏ lưu chiến dịch." : "Đã lưu chiến dịch");
     } catch { setFailed(true); }
     finally { setBusy(false); }
   }

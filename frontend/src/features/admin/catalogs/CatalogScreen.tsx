@@ -1,8 +1,9 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
+import { Button } from "antd";
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { api, ApiError } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
@@ -118,16 +119,16 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
   const pages = result ? Math.max(1, Math.ceil(result.totalCount / result.pageSize)) : 1;
   return <section className={styles.catalog}>
     <h1>{t("Danh mục dùng chung")}</h1>
-    <nav aria-label={t("Danh mục dùng chung")} className={styles.tabs}>
+    <nav aria-label={t("Danh mục dùng chung")} data-ui="tabs" className={styles.tabs}>
       {Object.entries(catalogs).map(([key, tab]) =>
         <Link key={key} href={`/admin/catalogs?tab=${key}`} aria-current={key === kind ? "page" : undefined}>
           {t(tab.title)}
         </Link>)}
     </nav>
-    <div className={styles.panel}>
+    <div data-ui="surface" className={styles.panel}>
       <header className={styles.sectionHeading}>
         <div><h2>{t(catalogs[kind].title)}</h2><p>{t(catalogs[kind].description)}</p></div>
-        <button type="button" className="primary" disabled={busy || !!editor} onClick={() => openEditor()}>{t("Thêm mục")}</button>
+        <Button type="primary" disabled={busy || !!editor} onClick={() => openEditor()}>＋ {t("Thêm mục")}</Button>
       </header>
       {editor && <form ref={editorRef} onSubmit={submit} className={styles.editor} aria-label={t(editor.version ? "Sửa mục danh mục" : "Thêm mục danh mục")}>
         <h3>{t(editor.version ? "Sửa mục danh mục" : "Thêm mục danh mục")}</h3>
@@ -145,7 +146,7 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
           <button type="button" className="secondary" disabled={busy} onClick={() => setEditor(undefined)}>{t("Hủy")}</button>
         </div>
       </form>}
-      <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search.trim()); }}>
+      <form data-ui="filters" className={styles.filters} onSubmit={(event) => { event.preventDefault(); setPage(1); setQuery(search.trim()); }}>
         <label>{t("Tìm theo mã hoặc tên")}<input type="search" value={search} maxLength={120}
           onChange={(event) => { setSearch(event.target.value); if (!event.target.value) { setQuery(""); setPage(1); } }} /></label>
         <label>{t("Trạng thái")}<select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
@@ -156,7 +157,7 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
       </form>
       {listError && <p role="alert" className="notice error">{listError} <button type="button" className="secondary"
         onClick={() => setRevision((value) => value + 1)}>{t("Tải lại")}</button></p>}
-      <div className={styles.tableWrap} aria-busy={loading} tabIndex={0} role="region" aria-label={t(catalogs[kind].title)}>
+      <div data-ui="scroll" className={styles.tableWrap} aria-busy={loading} tabIndex={0} role="region" aria-label={t(catalogs[kind].title)}>
         <table>
           <thead><tr><th scope="col">{t("Mã")}</th><th scope="col">{t("Tên hiển thị")}</th>
             <th scope="col">{t("Trạng thái")}</th><th scope="col">{t("Thao tác")}</th></tr></thead>

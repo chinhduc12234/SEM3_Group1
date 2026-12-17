@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useState } from "react";
 import { FeedPostForm } from "@/features/public-site/feed/FeedDialogs";
@@ -23,7 +24,7 @@ function PublisherWorkspace({ id, name }: { id: string; name: string }) {
   const { t } = useLocale();
   const [revision, setRevision] = useState(0);
   return <div className={styles.page}>
-    <header className={styles.banner}>
+    <header data-ui="hero" className={styles.banner}>
       <div>
         <h1>{t("Bảng tin")}</h1>
         <p>{t("Chia sẻ hoạt động và tin mới của tổ chức với cộng đồng Give-AID.")}</p>
@@ -34,19 +35,19 @@ function PublisherWorkspace({ id, name }: { id: string; name: string }) {
     </header>
 
     <div className={styles.columns}>
-      <section className={styles.panel} aria-labelledby="workspace-feed-write">
+      <section data-ui="surface" className={styles.panel} aria-labelledby="workspace-feed-write">
         <h2 id="workspace-feed-write">{t("Soạn bài viết")}</h2>
-        <div className={styles.publisher}>
+        <div data-ui="publisher" className={styles.publisher}>
           <span className={styles.avatar}><WorkspaceIcon name="building" /></span>
           <div>
             <strong translate="no">{name}</strong>
             <small>{t("Bài viết sẽ hiển thị công khai.")}</small>
           </div>
         </div>
-        <FeedPostForm publishers={[{ id, legalName: name }]} onPublish={() => setRevision((value) => value + 1)} />
-        {revision > 0 && <p key={revision} className={styles.success} role="status">
-          <WorkspaceIcon name="check" /> {t("Đã đăng bài trên Bảng tin.")}
-        </p>}
+        <FeedPostForm publishers={[{ id, legalName: name }]} onPublish={() => {
+          setRevision((value) => value + 1);
+          toast.success("Đã đăng bài trên Bảng tin.");
+        }} />
       </section>
 
       <PublishedPosts key={revision} organizationId={id} />
@@ -57,7 +58,7 @@ function PublisherWorkspace({ id, name }: { id: string; name: string }) {
 function PublishedPosts({ organizationId }: { organizationId: string }) {
   const { t, locale } = useLocale();
   const posts = useFeedPages<Post>(`${feedPath}?organizationId=${encodeURIComponent(organizationId)}`);
-  return <section className={styles.panel} aria-labelledby="workspace-feed-published">
+  return <section data-ui="surface" className={styles.panel} aria-labelledby="workspace-feed-published">
     <h2 id="workspace-feed-published">{t("Bài đã đăng")}</h2>
     {posts.loading && <WorkspaceLoading>{t("Đang tải…")}</WorkspaceLoading>}
     {posts.error && <div className="notice error" role="alert">

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Protected from "@/features/auth/components/Protected";
@@ -40,6 +41,7 @@ function SavedList() {
     setBusy(true);
     try {
       await api<void>(`/api/campaigns/saved/${id}`, { method: "DELETE" });
+      toast.success("Đã bỏ lưu chiến dịch.");
       setLoading(true);
       setRevision((value) => value + 1);
     } catch { setError("Chưa bỏ lưu được chiến dịch."); }

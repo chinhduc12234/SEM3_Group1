@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -19,12 +20,10 @@ const appointmentStatuses: Record<string, string> = {
 
 type ReceiptLine = { id: number; budgetItemId: string; quantity: string; pledgeId: string };
 
-export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false,
-  receivingHeld = false, selectedAppointment }: {
-  campaignId: string; targets: Target[]; onReceived: () => void; allowReversal?: boolean; readOnly?: boolean; receivingHeld?: boolean;
+export default function InKindReceiptForm({ campaignId, targets, onReceived, allowReversal = true, readOnly = false, selectedAppointment }: {
+  campaignId: string; targets: Target[]; onReceived: () => void; allowReversal?: boolean; readOnly?: boolean;
   selectedAppointment?: { id: string };
 }) {
-  const canReceive = !readOnly && !receivingHeld;
   const { locale } = useLocale();
   const [point, setPoint] = useState<InKindPoint>();
   const [lines, setLines] = useState<ReceiptLine[]>([{ id: 0, budgetItemId: "", quantity: "", pledgeId: "" }]);
@@ -37,7 +36,6 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
   const formSection = useRef<HTMLElement>(null);
   const lookupInput = useRef<HTMLInputElement>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reverseId, setReverseId] = useState("");
@@ -93,12 +91,12 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
   }, [endpoint, addAppointmentLine]);
 
   useEffect(() => {
-    if (!selectedAppointment || !canReceive) return;
+    if (!selectedAppointment || readOnly) return;
     setCode(selectedAppointment.id);
     void lookup(selectedAppointment.id, true);
     formSection.current?.scrollIntoView({ block: "start" });
     lookupInput.current?.focus({ preventScroll: true });
-  }, [selectedAppointment, canReceive, lookup]);
+  }, [selectedAppointment, readOnly, lookup]);
 
   const onScan = useCallback((value: string) => {
     setScanning(false);
@@ -133,14 +131,14 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
       quantity: Number(line.quantity), pledgeId: line.pledgeId.trim() || null })) };
     const body = JSON.stringify(payload);
     if (attempt.current?.body !== body) attempt.current = { body, requestId: crypto.randomUUID() };
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError("");
     try {
       const receipt = await api<Receipt>(`${endpoint}/receipts`, { method: "POST",
         body: JSON.stringify({ ...payload, requestId: attempt.current.requestId }) });
       setReceipts(current => [receipt, ...current.filter(item => item.id !== receipt.id)].slice(0, 20));
       setLines([{ id: nextLine.current++, budgetItemId: "", quantity: "", pledgeId: "" }]);
       attempt.current = undefined;
-      setMessage(`Đã ghi nhận ${receipt.lines.length} dòng thực nhận.`);
+      toast.success(`Đã ghi nhận ${receipt.lines.length} dòng thực nhận.`);
       onReceived();
       if (appointment && receipt.lines.some((line) => line.pledgeId === appointment.id))
         void lookup(appointment.id);
@@ -154,7 +152,7 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
     const reason = String(new FormData(event.currentTarget).get("reason"));
     const body = JSON.stringify({ reverseId, reason });
     if (adjustment.current?.body !== body) adjustment.current = { body, requestId: crypto.randomUUID() };
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError("");
     try {
       const receipt = await api<Receipt>(`${endpoint}/receipts/${reverseId}/reverse`, { method: "POST",
         body: JSON.stringify({ reason, requestId: adjustment.current.requestId }) });
@@ -162,7 +160,7 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
         .map((item) => item.id === reverseId ? { ...item, isReversed: true } : item)].slice(0, 20));
       setReverseId("");
       adjustment.current = undefined;
-      setMessage("Đã điều chỉnh toàn bộ phiếu. Có thể lập phiếu mới với số thực nhận đúng.");
+      toast.success("Đã điều chỉnh toàn bộ phiếu. Có thể lập phiếu mới với số thực nhận đúng.");
       onReceived();
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
@@ -170,12 +168,11 @@ export default function InKindReceiptForm({ campaignId, targets, onReceived, all
 
   return <section ref={formSection} className={css.receiptSurface} aria-labelledby="receipt-heading">
     <header className={css.receiptHeading}>
-      <div><h4 id="receipt-heading">{canReceive ? "Ghi nhận hiện vật theo lô" : "Phiếu tiếp nhận hiện vật"}</h4>{point && <p>{point.address}</p>}</div>
-      {canReceive && <StatusPill tone="info">{lines.length} dòng đang nhập</StatusPill>}
+      <div><h4 id="receipt-heading">{readOnly ? "Phiếu tiếp nhận hiện vật" : "Ghi nhận hiện vật theo lô"}</h4>{point && <p>{point.address}</p>}</div>
+      {!readOnly && <StatusPill tone="info">{lines.length} dòng đang nhập</StatusPill>}
     </header>
     {error && <p role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
-    {canReceive && <><form className={css.filters} onSubmit={(event) => { event.preventDefault(); void lookup(code); }}>
+    {!readOnly && <><form className={css.filters} onSubmit={(event) => { event.preventDefault(); void lookup(code); }}>
       <label>Mã lịch giao<input ref={lookupInput} value={code} maxLength={36} onChange={(event) => {
         lookupRequest.current?.abort();
         setLookingUp(false); setAppointment(undefined); setLookupError(""); setCode(event.target.value);

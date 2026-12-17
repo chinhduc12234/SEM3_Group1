@@ -186,7 +186,8 @@ export function AutomaticTranslation() {
         const translated = parts.map(({ text, translate }) => {
           if (!translate) return text;
           const needsTranslation = containsSourceLanguage(text, from);
-          if (locale === "vi" && !needsTranslation && containsSourceLanguage(text, locale)) return text;
+          // Avoid sending existing Vietnamese or English interface text through the opposite model.
+          if (!needsTranslation && (locale === "vi" || !/[ăâđêôơưà-öø-ÿạ-ỹ]/iu.test(text))) return text;
           const translation = resolveText(text);
           if (translation === null) {
             if (needsTranslation) failed = true;

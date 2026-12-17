@@ -12,7 +12,7 @@ export default function PublishedCampaignEditDialog({ model, selected }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const { busy, error, message, publishedEditable, closePublishedEditor, save } = model;
+  const { busy, error, publishedEditable, closePublishedEditor, save } = model;
 
   useEffect(() => {
     const element = dialog.current;
@@ -42,7 +42,6 @@ export default function PublishedCampaignEditDialog({ model, selected }: {
           </button>
         </header>
         {error && <p className={`notice error ${styles.publishedEditFeedback}`} role="alert">{error}</p>}
-        {message && <p className={`notice success ${styles.publishedEditFeedback}`} role="status">{message}</p>}
         <div className={styles.publishedEditContent}>
           {publishedEditable && <p className="notice">
             Chiến dịch đã được duyệt: được sửa tên và mô tả; các thông tin quan trọng đã khóa.
@@ -58,7 +57,6 @@ export default function PublishedCampaignEditDialog({ model, selected }: {
             mediaPreviews={model.mediaPreviews}
             publishedEditable={publishedEditable}
             selected={selected}
-            setMessage={model.setMessage}
             setSelected={model.setSelected}
           />
         </div>

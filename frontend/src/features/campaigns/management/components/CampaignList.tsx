@@ -1,3 +1,4 @@
+import { confirmAction } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -62,7 +63,7 @@ export default function CampaignList({
   return (
     <LocalizedTree>
       <section className={`panel ${managementStyles.campaignList}`}>
-        <div className={managementStyles.campaignListHead}>
+        <div data-ui="lead" className={managementStyles.campaignListHead}>
           <div>
             <h2>{assignedOnly ? "Chiến dịch được phân công" : "Danh sách chiến dịch"}</h2>
             <p>{assignedOnly ? "Các hồ sơ đang nằm trong phạm vi công việc của bạn." : "Tìm nhanh hồ sơ theo tên, loại hoặc trạng thái xử lý."}</p>
@@ -71,7 +72,7 @@ export default function CampaignList({
             {rows ? `${rows.totalCount.toLocaleString("vi-VN")} hồ sơ` : "Đang tải…"}
           </span>
         </div>
-        <div className={managementStyles.campaignFilters} role="search" aria-label="Lọc chiến dịch">
+        <div data-ui="filters" className={managementStyles.campaignFilters} role="search" aria-label="Lọc chiến dịch">
             {(owner || manager) && <label className={managementStyles.campaignFilterField}>
               <span>Phạm vi</span>
               <select aria-label="Phạm vi hồ sơ" value={assignedOnly ? "assigned" : "all"}
@@ -148,8 +149,8 @@ export default function CampaignList({
                 {campaign.status === "PUBLISHED" && !campaign.legacyPublished &&
                   <Link href={`/chien-dich/${campaign.id}`}>Xem trang công khai</Link>}
                 {editableDraft && campaign.status === "DRAFT" && <button type="button" className="quiet"
-                  disabled={busy} onClick={() => {
-                    if (window.confirm(t("Xóa bản nháp này?"))) void deleteCampaign(campaign.id);
+                  disabled={busy} onClick={async () => {
+                    if (await confirmAction(t("Xóa bản nháp này?"), true)) void deleteCampaign(campaign.id);
                   }}>Xóa bản nháp</button>}
               </div></td>
             </tr>;

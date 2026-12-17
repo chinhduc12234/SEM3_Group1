@@ -1,6 +1,6 @@
 "use client";
 import adminStyles from "@/features/admin/Admin.module.css";
-import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
+import s from "@/shared/dashboard/dashboard.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -21,29 +21,27 @@ export default function AdminOrganizationOverview() {
   }, []);
   return (
     <LocalizedTree>
-      <section className={adminStyles.panel} style={{ marginBottom: 24 }}>
-        <div className={adminStyles.panelHeading}>
-          <div>
-            <p className={adminStyles.eyebrow}>GIÁM SÁT TỔ CHỨC</p>
-            <h2>Tổ chức đang vận hành</h2>
-          </div>
-          <Link className={adminStyles.inlineLink} href="/admin/organization-directory">
-            Xem danh bạ tổ chức →
-          </Link>
-        </div>
-        <div className={workspaceStyles.metrics}>
+      <section className={s.panel}>
+        <h2>Tổ chức đang vận hành</h2>
+        <div className={s.rows}>
           {[
             ["Tổ chức hoạt động", data?.activeOrganizations],
             ["Lượt thành viên hoạt động", data?.activeMemberships],
             ["Số người riêng biệt", data?.uniquePeople],
             ["Thay đổi pháp lý chờ duyệt", data?.pendingLegalChanges],
           ].map(([label, value]) => (
-            <div key={label} className="panel">
+            <div key={label} className={s.row}>
               <span className="muted">{label}</span>
               <strong>{value ?? "—"}</strong>
             </div>
           ))}
         </div>
+        <Link
+          className={adminStyles.inlineLink}
+          href="/admin/organization-directory"
+        >
+          Xem danh bạ tổ chức →
+        </Link>
         {error && <p className="notice error">{error}</p>}
       </section>
     </LocalizedTree>

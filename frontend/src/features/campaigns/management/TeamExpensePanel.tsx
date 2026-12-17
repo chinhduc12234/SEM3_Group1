@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
-import { toast } from "sonner";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
 import TeamEvidence from "./TeamEvidence";
 import styles from "./CampaignTeamExecutionScreen.module.css";

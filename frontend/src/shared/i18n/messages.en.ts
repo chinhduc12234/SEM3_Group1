@@ -1,6 +1,8 @@
 // Vietnamese is the source copy. Keep reviewed English equivalents here so every
 // surface uses the same terminology and users never see mixed-language chrome.
 export const en: Record<string, string> = Object.fromEntries([
+  ["Phân bố trạng thái", "Status breakdown"],
+  ["Mở việc cần xử lý →", "Open tasks →"],
   ["Bảng tin", "Feed"],
   ["Chưa tải được danh sách chiến dịch.", "Campaigns could not be loaded."],
   ["Chưa có chiến dịch công khai.", "No public campaigns yet."],

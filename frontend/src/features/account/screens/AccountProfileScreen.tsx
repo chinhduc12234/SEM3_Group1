@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import accountStyles from "@/features/account/Account.module.css";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
@@ -24,7 +25,6 @@ function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
   const loadAvatar = useCallback(async () => {
@@ -76,7 +76,6 @@ function AccountPage() {
     if (!profile) return;
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const updated = await api<UserProfile>("/api/auth/profile/details", {
         method: "PUT",
@@ -91,7 +90,7 @@ function AccountPage() {
       setProfile(updated);
       if (user)
         updateUser({ ...user, fullName: updated.fullName, email: updated.email ?? user.email });
-      setMessage("Thông tin cá nhân đã được cập nhật.");
+      toast.success("Thông tin cá nhân đã được cập nhật.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -104,7 +103,6 @@ function AccountPage() {
     event.target.value = "";
     if (!file) return;
     setError("");
-    setMessage("");
     if (file.size > 5 * 1024 * 1024) {
       setError("Ảnh cần có dung lượng dưới 5 MB.");
       return;
@@ -121,7 +119,7 @@ function AccountPage() {
       await loadAvatar();
       setProfile((current) => (current ? { ...current, hasAvatar: true } : current));
       window.dispatchEvent(new Event("giveaid-profile-avatar-updated"));
-      setMessage("Ảnh đại diện đã được cập nhật.");
+      toast.success("Ảnh đại diện đã được cập nhật.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -132,7 +130,6 @@ function AccountPage() {
   async function removeAvatar() {
     setAvatarBusy(true);
     setError("");
-    setMessage("");
     try {
       await api("/api/auth/profile/avatar", { method: "DELETE" });
       setAvatarUrl((current) => {
@@ -141,7 +138,7 @@ function AccountPage() {
       });
       setProfile((current) => (current ? { ...current, hasAvatar: false } : current));
       window.dispatchEvent(new Event("giveaid-profile-avatar-updated"));
-      setMessage("Đã gỡ ảnh đại diện.");
+      toast.success("Đã gỡ ảnh đại diện.");
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -314,11 +311,6 @@ function AccountPage() {
         {error && (
           <p className={`${accountStyles.userProfileAlert} error`} role="alert">
             {error}
-          </p>
-        )}
-        {message && (
-          <p className={`${accountStyles.userProfileAlert} success`} role="status">
-            {message}
           </p>
         )}
       </div>

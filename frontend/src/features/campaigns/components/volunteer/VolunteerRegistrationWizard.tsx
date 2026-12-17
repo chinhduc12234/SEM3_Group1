@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/shared/ui/feedback";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -185,6 +186,7 @@ export default function VolunteerRegistrationWizard({ campaign, active, onDonate
         setSubmittedId(result.id);
         setSubmittedStatus(result.status);
         setSubmission("sent");
+        toast.success("Đã gửi hồ sơ tình nguyện");
         onProgressChanged?.();
       } catch (failure) {
         if (!(failure instanceof ApiError) || failure.status !== 409 ||

@@ -10,16 +10,16 @@ const maxBatchLength = 12000;
 
 // The local VI→EN model copies bracketed identifiers literally. Keep dates,
 // amounts and client placeholders out of the model's prose tokenizer.
-async function localEnglish(url: string, source: string) {
-  const exact = reviewed.get(source);
+async function localTranslation(url: string, source: string, locale: "vi" | "en") {
+  const exact = locale === "en" && reviewed.get(source);
   if (exact) return exact;
   const { parts, protectedText } = prepareTranslation(source);
-  const reviewedValue = reviewed.get(parts.map(part => part.text).join(""));
+  const reviewedValue = locale === "en" && reviewed.get(parts.map(part => part.text).join(""));
   if (reviewedValue) return restoreProtectedText(reviewedValue, protectedText);
 
   // Preserve multi-word place names in addresses, translating administrative labels.
   const address = source.split(/([,;]\s*)/u);
-  if (address.length > 1 && address.every((part, index) => index % 2 ||
+  if (locale === "en" && address.length > 1 && address.every((part, index) => index % 2 ||
       /^\p{Lu}\p{L}*(?:\s+\p{Lu}\p{L}*)*$/u.test(part.replace(/^(?:xã|phường|huyện|tỉnh|thành phố|quận|TP)\s+/iu, "")))) {
     const units = new Map(Object.entries({ "xã": "Commune", "phường": "Ward", "huyện": "District",
       "tỉnh": "Province", "thành phố": "City", "quận": "District", "tp": "City" }));
@@ -38,7 +38,7 @@ async function localEnglish(url: string, source: string) {
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, locale }),
       signal: AbortSignal.timeout(18000),
       cache: "no-store",
     });
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const resolved = new Map(texts.map((text) => [text, cache.get(cacheKey(text))]));
   if (missing.length) {
     const apiKey = process.env.OPENAI_API_KEY;
-    const local = locale === "en" && process.env.FEED_TRANSLATOR_URL;
+    const local = process.env.FEED_TRANSLATOR_URL;
     if (!local && !apiKey)
       return NextResponse.json({ code: "TRANSLATION_NOT_CONFIGURED", error: "Automatic translation is not configured." }, { status: 503 });
 
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
       async function worker(url: string) {
         while (pending.length) {
           const text = pending.shift()!;
-          const value = await localEnglish(url, text).catch(() => undefined);
+          const value = await localTranslation(url, text, locale as "vi" | "en").catch(() => undefined);
           if (!value || !hasSameProtectedTokens(text, value) || containsSourceLanguage(value, from)) continue;
           resolved.set(text, value);
           if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
