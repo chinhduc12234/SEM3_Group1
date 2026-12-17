@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
+
 import { useEffect, useState } from "react";
 import { api, apiBlob } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -87,7 +89,7 @@ export default function OwnerFinanceScreen() {
   const actual = reports?.flatMap(row => row.costs).reduce((sum, cost) => sum + cost.actual, 0);
 
   return <div className={styles.metrics}>
-    <header className={workspace.ownerSectionHeading}><h1>{t("Giám sát tài chính")}</h1></header>
+    <DashboardHeading title={t("Giám sát tài chính")} />
     <form className={styles.filters} onSubmit={event => { event.preventDefault(); setFilters(draft); }}>
       <label>{t("Từ ngày")}<input type="date" value={draft.from} max={draft.to || undefined} required={!!draft.to}
         onChange={event => setDraft({ ...draft, from: event.target.value, campaignId: "" })} /></label>

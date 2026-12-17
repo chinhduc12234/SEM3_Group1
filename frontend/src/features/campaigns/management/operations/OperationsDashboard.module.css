@@ -12,9 +12,11 @@
 .heroLink, .cardLink { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-weight: 750; }
 [data-ow-shell]:global(.ga-dashboard) a.heroLink { color: #173d2f; background: #e3f4d6; border-radius: 9px; padding: .5rem .8rem; font-size: .86rem; }
 .surface { background: #fff; border: 1px solid var(--ops-border); border-radius: 18px; padding: clamp(1rem, 2.4vw, 1.65rem); min-width: 0; box-shadow: var(--workspace-shadow); }
+.surface:focus-within { border-color: #9fc6ac; box-shadow: 0 12px 32px #123b3112; }
 .listLink { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 .surface h2, .surface h3, .surface p { overflow-wrap: anywhere; }
 .listHeader, .panelHeader, .cardTop, .actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .85rem; }
+.listHeader { padding: .15rem 0 1rem; border-bottom: 1px solid var(--ops-border); }
 .dashboard :is(.listHeader, .panelHeader) h2 { margin: 0; color: var(--ops-ink); font-size: clamp(1.25rem, 2vw, 1.55rem); font-weight: 750; }
 .listHeader p, .panelHeader p { margin: .3rem 0 0; }
 .listHeader label { width: min(100%, 16rem); }
@@ -49,10 +51,13 @@
 .saveBar p { margin: 0; color: var(--ops-muted); }
 .actions { justify-content: flex-start; }
 .cards + .actions { margin-top: 1rem; }
-.dashboard :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid #167450; outline-offset: 3px; }
+.dashboard :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #167450; outline-offset: 3px; }
 .dashboard :is(input, select, textarea) { border-radius: .65rem; }
 @media (max-width: 540px) {
   .tabs button { flex: 1 1 10rem; justify-content: flex-start; }
   .tabs button span { margin-inline-start: auto; }
   .saveBar .actions > button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard *, .dashboard *::before, .dashboard *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }

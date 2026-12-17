@@ -199,7 +199,7 @@ export default function CampaignBudgetPanel({ campaign }: { campaign: Campaign }
   const coverage = totals.estimated > 0 ? Math.floor(totals.confirmedFunding / totals.estimated * 100) : 0;
   const visibleTabs = tabs.filter(([key]) => view?.canEdit || key === "overview" || key === "actuals" || (key === "donations" && view?.canViewDonations));
   const [, activeTabLabel, activeTabHelp] = tabs.find(([key]) => key === tab) ?? tabs[0];
-  return <section className={finance.editor} aria-labelledby="budget-title">
+  return <section data-ui="surface" className={finance.editor} aria-labelledby="budget-title">
     <header className={finance.sectionHeader}>
       <div><h2 id="budget-title">Quản lý ngân sách</h2>
         {view && <BudgetStatus confirmedAt={view.confirmedAt} needsReview={view.needsReview} />}</div>

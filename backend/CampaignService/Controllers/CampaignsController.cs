@@ -17,9 +17,10 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     [HttpGet] public Task<object> Public([Range(1, 100000)] int page = 1, [MaxLength(200)] string? search = null, [MaxLength(50)] string? cause = null, CancellationToken ct = default)
         => service.List(null, null, page, search, cause, ct);
     [HttpGet("nearby")]
-    public Task<object> Nearby([FromQuery(Name = "province")] int[] provinces, bool online = false,
+    public Task<object> Nearby([FromQuery(Name = "province")] int[] provinces,
+        [FromQuery(Name = "provinceName")] string[] provinceNames, bool online = false,
         [Range(1, 100000)] int page = 1, CancellationToken ct = default)
-        => service.Nearby(provinces, online, page, ct);
+        => service.Nearby(provinces, provinceNames, online, page, ct);
 
     [HttpGet("participation-summaries")]
     public Task<CampaignParticipationSummary[]> ParticipationSummaries(

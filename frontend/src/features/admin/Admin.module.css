@@ -37,7 +37,10 @@
 }
 :global(.ga-site) .content {
   width: min(100%, 1680px);
-  padding: clamp(22px, 3.3vw, 44px);
+  padding: clamp(24px, 3.1vw, 46px);
+  display: grid;
+  align-content: start;
+  gap: clamp(18px, 2vw, 26px);
 }
 :global(.ga-site) .content .directory,
 :global(.ga-site) .content .panel,
@@ -568,9 +571,10 @@
   color: #78877b;
 }
 .stat > strong {
-  font: 600 33px/1.2 Arial;
+  font: 700 clamp(28px, 3vw, 36px)/1.1 "Segoe UI", Arial, sans-serif;
   margin: 8px 0;
   color: #274a36;
+  font-variant-numeric: tabular-nums;
 }
 .stat small {
   font-size: 10px;
@@ -586,9 +590,10 @@
 .panel {
   background: #fff;
   border: 1px solid var(--ad-border);
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 24px;
   min-width: 0;
+  box-shadow: 0 8px 24px #193d2a08;
 }
 .panelHeading {
   display: flex;
@@ -900,7 +905,7 @@
   white-space: nowrap;
 }
 .table th {
-  background: #f7faf5;
+  background: #f1f6f1;
   color: #899880;
   font-size: 10px;
   padding: 16px 24px;
@@ -909,6 +914,11 @@
   padding: 17px 24px;
   font-size: 12px;
 }
+.table th, .table td { border-bottom: 1px solid #e7eee7; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr { transition: background-color .15s ease; }
+.table tbody tr:hover td { background: #f7faf7; }
+.panel :is(a, button, input, select, textarea):focus-visible { outline: 3px solid #7ca78a; outline-offset: 3px; }
 .orgCell {
   display: flex;
   align-items: center;
@@ -1878,5 +1888,12 @@
   .ownerIntroIcon {
     width: 35px;
     height: 35px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.ga-site) .content *, :global(.ga-site) .content *::before, :global(.ga-site) .content *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "antd";
+import { DashboardAction, DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { Metrics, Ring, Timeline } from "@/shared/dashboard/Insights";
 import s from "@/shared/dashboard/dashboard.module.css";
 import adminStyles from "@/features/admin/Admin.module.css";
@@ -101,29 +102,15 @@ export default function AdminDashboardScreen() {
   return (
     <LocalizedTree>
       <>
-        <header className={s.heading}>
-          <div>
-            <h1>Tổng quan</h1>
-            <p>
-              Chào mừng trở lại, <span translate="no">{user?.fullName}</span>.
-            </p>
-          </div>
-          <div className={s.actions}>
-            <Button
-              loading={!data && !error}
-              onClick={() => setRefresh((x) => x + 1)}
-              icon={<Icon name="refresh" size={16} />}
-            >
-              Làm mới
-            </Button>
-            <Link
-              className={s.primary}
-              href="/admin/organizations?status=PENDING_REVIEW"
-            >
-              Đến trang quản trị <Icon name="arrow" size={16} />
-            </Link>
-          </div>
-        </header>
+        <DashboardHeading title="Tổng quan"
+          description={<>Chào mừng trở lại, <span translate="no">{user?.fullName}</span>.</>}
+          actions={<>
+            <Button loading={!data && !error} onClick={() => setRefresh((x) => x + 1)}
+              icon={<Icon name="refresh" size={16} />}>Làm mới</Button>
+            <DashboardAction primary href="/admin/organizations?status=PENDING_REVIEW">
+              Hồ sơ chờ xét duyệt <Icon name="arrow" size={16} />
+            </DashboardAction>
+          </>} />
         {error && (
           <p className="notice error" role="alert">
             {error}{" "}

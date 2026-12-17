@@ -168,6 +168,7 @@
 .campaignPage h2 {
   padding-right: 48px;
 }
+.campaignPage > header:first-child { margin-bottom: 15px; }
 [data-ow-shell]:global(.ga-dashboard) [data-ow-content]:has(.campaignPage) {
   max-width: none;
   width: 100%;

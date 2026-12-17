@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { toast } from "@/shared/ui/feedback";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import { FormEvent, useEffect, useState } from "react";
@@ -56,11 +58,8 @@ export default function WorkspaceProfileScreen() {
   return (
     <LocalizedTree>
       <>
-        <h1>Thông tin tổ chức</h1>
-        <p className="muted">
-          Thông tin giới thiệu và liên hệ. Tên pháp lý, số đăng ký và thông tin đại diện chỉ thay
-          đổi qua xét duyệt.
-        </p>
+        <DashboardHeading title="Thông tin tổ chức"
+          description="Thông tin giới thiệu và liên hệ. Tên pháp lý, số đăng ký và thông tin đại diện chỉ thay đổi qua xét duyệt." />
         {!data.canEdit && (
           <p className="notice">Chỉ chủ tổ chức và quản lý tổ chức được cập nhật phần này.</p>
         )}

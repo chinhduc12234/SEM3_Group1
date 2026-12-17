@@ -128,10 +128,8 @@ export default function CampaignCloseoutScreen() {
             onClick={() => void send("begin", {}, "Đã mở tổng kết.")}>{t("Mở tổng kết")}</button>)}
         {view.status === "SUMMARIZING" && view.canManage && <Link className={closeout.actionLink} href="#closeout-draft">
           {t("Điền bản tổng kết")}</Link>}
-        {view.canDecide && view.submission && <Link className={closeout.actionLink} href="#closeout-submission">
+        {(view.canDecide || view.status === "CLOSED") && view.submission && <Link className={closeout.actionLink} href="#closeout-submission">
           {t("Xem bản tổng kết đã gửi")}</Link>}
-        {view.status === "CLOSED" && <Link className={closeout.actionLink} href={`/chien-dich/${campaignId}#ket-qua`}>
-          {t("Xem kết quả công khai")}</Link>}
         <div className={base.nextSteps}>
           <ProcessSteps labels={[t("Chốt hoạt động"), t("Lập tổng kết"), t("Owner duyệt"), t("Công bố kết quả")]}
             current={stageIndex[view.status]} finished={view.status === "CLOSED"} />

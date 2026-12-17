@@ -3,6 +3,7 @@ import { confirmAction, toast } from "@/shared/ui/feedback";
 import notificationsStyles from "./NotificationInbox.module.css";
 import { useContext, useEffect, useState } from "react";
 import Image from "next/image";
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { useRouter } from "next/navigation";
 import Protected from "@/features/auth/components/Protected";
 import { useAuth } from "@/features/auth/components/AuthProvider";
@@ -32,14 +33,14 @@ function actionLabel(destination: string) {
   return "Xem chi tiết";
 }
 
-export default function NotificationInboxScreen() {
+export default function NotificationInboxScreen({ dashboard = false }: { dashboard?: boolean }) {
   return (
     <Protected>
-      <Inbox />
+      <Inbox dashboard={dashboard} />
     </Protected>
   );
 }
-function Inbox() {
+function Inbox({ dashboard }: { dashboard: boolean }) {
   const { user } = useAuth();
   const workspace = useContext(WorkspaceContext);
   const { t, locale } = useLocale();
@@ -86,12 +87,18 @@ function Inbox() {
       active = false;
     };
   }, [page, filter, revision, listKey]);
+  function destinationFor(item: InboxItem) {
+    const destination = inboxDestination(item);
+    if (workspace && destination && !/^\/organizations\/[0-9a-f-]{36}\/manage(?:[/?#]|$)/i.test(destination)) return null;
+    return destination;
+  }
+
   async function open(item: InboxItem) {
     setWorking(true);
     setError("");
     try {
       await api(`/api/notifications/${item.id}/read`, { method: "PUT" });
-      const destination = inboxDestination(item);
+      const destination = destinationFor(item);
       if (destination) router.push(destination);
       void refresh();
     } catch (ex) {
@@ -163,25 +170,24 @@ function Inbox() {
       setRefreshing(false);
     }
   }
+
+  const inboxLabels = <div className={notificationsStyles.inboxLabels}>
+    {result && <StatusPill tone={result.unreadCount > hiddenUnreadCount ? "info" : "neutral"}>{Math.max(0, result.unreadCount - hiddenUnreadCount)} chưa đọc</StatusPill>}
+    {result && !connected && <span className={notificationsStyles.connectionStatus}>Đang kết nối lại. Bạn vẫn có thể tải lại danh sách.</span>}
+  </div>;
+  const markRead = <button className="secondary" onClick={readAll}
+    disabled={working || !result || result.unreadCount <= hiddenUnreadCount}>
+    Đánh dấu tất cả đã đọc
+  </button>;
   return (
     <LocalizedTree>
-      <section data-ui="inbox" className={notificationsStyles.inbox}>
-        <div data-ui="hero" className={notificationsStyles.inboxHero}>
-          <div>
-            <h1>Thông báo</h1>
-            <div className={notificationsStyles.inboxLabels}>
-              {result && <StatusPill tone={result.unreadCount > hiddenUnreadCount ? "info" : "neutral"}>{Math.max(0, result.unreadCount - hiddenUnreadCount)} chưa đọc</StatusPill>}
-              {result && !connected && <span className={notificationsStyles.connectionStatus}>Đang kết nối lại. Bạn vẫn có thể tải lại danh sách.</span>}
-            </div>
-          </div>
-          <button
-            className="secondary"
-            onClick={readAll}
-            disabled={working || !result || result.unreadCount <= hiddenUnreadCount}
-          >
-            Đánh dấu tất cả đã đọc
-          </button>
-        </div>
+      <section data-ui="inbox" data-dashboard-inbox={dashboard ? "" : undefined} className={notificationsStyles.inbox}>
+        {dashboard
+          ? <DashboardHeading title="Thông báo" description={inboxLabels} actions={markRead} />
+          : <div data-ui="hero" className={notificationsStyles.inboxHero}>
+            <div><h1>Thông báo</h1>{inboxLabels}</div>
+            {markRead}
+          </div>}
         <div className={notificationsStyles.toolbar}>
           <div className={notificationsStyles.actions}>
             <div data-ui="tabs" className={notificationsStyles.filters} role="group" aria-label={t("Lọc thông báo")}>
@@ -247,7 +253,7 @@ function Inbox() {
           <>
             <ul className={notificationsStyles.list}>
               {visibleItems.map((item) => {
-                const destination = inboxDestination(item);
+                const destination = destinationFor(item);
                 const canOpen = Boolean(destination || !item.readAt);
                 const Content = canOpen ? "button" : "div";
                 return (

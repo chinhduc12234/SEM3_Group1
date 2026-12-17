@@ -2,6 +2,7 @@
   display: grid;
   gap: .9rem;
   min-width: 0;
+  padding: clamp(12px, 1.6vw, 22px);
 }
 
 .programGroup > h2 {

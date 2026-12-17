@@ -66,11 +66,12 @@
   box-shadow: 0 8px 28px #123b3109;
   min-inline-size: 0;
 }
+.surface:focus-within, .editor:focus-within { border-color: #9fc6ac; box-shadow: 0 12px 32px #123b3112; }
 .sectionHeader :is(h2, h3), .record h3, .itemHeader h4 { margin: 0; }
 .sectionHeader h3 { font-size: 1.2rem; }
 .sectionHeader > div { display: grid; gap: .5rem; justify-items: start; }
 .sectionHeader p { margin: 0; color: var(--muted); }
-.sectionHeader label { min-inline-size: min(100%, 15rem); }
+.sectionHeader label { display: grid; gap: .4rem; min-inline-size: min(100%, 15rem); color: var(--muted); font-size: .83rem; font-weight: 650; }
 .dashboard :is(label, fieldset, section) { min-inline-size: 0; }
 .dashboard :is(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid #15744f;
@@ -233,4 +234,7 @@
   .figures > div:first-child { grid-column: 1 / -1; }
   .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .saveBar > * { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard *, .dashboard *::before, .dashboard *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }

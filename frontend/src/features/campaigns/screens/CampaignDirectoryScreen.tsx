@@ -11,6 +11,8 @@ import { useCampaignCauses } from "@/features/campaigns/hooks/useCampaignCauses"
 
 import NearbyCampaigns from "../components/NearbyCampaigns";
 
+const fallbackCover = "/images/organization-outreach.png";
+
 export default function CampaignDirectoryScreen() {
   const catalog = useCampaignCauses();
   const causeOptions = catalog.loading || catalog.failed
@@ -20,6 +22,7 @@ export default function CampaignDirectoryScreen() {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState({ search: "", cause: "" });
   const [error, setError] = useState("");
+  const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
   useEffect(() => {
     let active = true;
     setError("");
@@ -168,17 +171,20 @@ export default function CampaignDirectoryScreen() {
                   aria-label={`Xem chi tiết ${campaign.title}`}
                   data-public-translation="attributes"
                 >
-                  {campaign.coverMediaId ? (
-                    <img
-                      src={`/api/campaigns/${campaign.id}/media/${campaign.coverMediaId}`}
-                      alt={`Ảnh đại diện chiến dịch ${campaign.title}`}
-                      loading={index === 0 ? "eager" : "lazy"}
-                    />
-                  ) : (
-                    <span className={campaignStyles.imagePlaceholder} aria-hidden="true">
-                      ✳
-                    </span>
-                  )}
+                  <img
+                    src={!campaign.coverMediaId || failedCovers[campaign.id]
+                      ? fallbackCover
+                      : campaign.coverMediaId
+                      ? `/api/campaigns/${campaign.id}/media/${campaign.coverMediaId}`
+                      : fallbackCover}
+                    alt={campaign.coverMediaId && !failedCovers[campaign.id]
+                      ? `Ảnh đại diện chiến dịch ${campaign.title}`
+                      : `Ảnh minh họa cho chiến dịch ${campaign.title}`}
+                    loading={index === 0 ? "eager" : "lazy"}
+                    onError={() => setFailedCovers((current) => ({ ...current, [campaign.id]: true }))}
+                  />
+                  {(!campaign.coverMediaId || failedCovers[campaign.id]) &&
+                    <span className={campaignStyles.imageFallbackLabel} data-public-translation="">Ảnh minh họa</span>}
                   <span className={campaignStyles.cardCategory}>
                     {catalog.label(campaign.cause)}
                   </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { DashboardAction, DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { useId, useRef, type ReactNode } from "react";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import styles from "./ManagementFlow.module.css";
@@ -13,13 +13,8 @@ export function ManagementHeader({ title, description, context, back, children }
   children?: ReactNode;
 }) {
   const { t } = useLocale();
-  return <header className={styles.header}>
-    {back && <Link className={styles.back} href={back.href}>← {t(back.label)}</Link>}
-    <div className={styles.heading}>
-      <div>{context && <div className={styles.context}>{context}</div>}<h1>{t(title)}</h1>{description && <p>{t(description)}</p>}</div>
-      {children && <div className={styles.actions}>{children}</div>}
-    </div>
-  </header>;
+  return <DashboardHeading title={t(title)} description={description && t(description)}
+    back={back && { href: back.href, label: t(back.label) }} context={context} actions={children} />;
 }
 
 export function ManagementSections<Key extends string>({ items, value, onChange, label, disabled }: {
@@ -40,7 +35,7 @@ export function ManagementSections<Key extends string>({ items, value, onChange,
 }
 
 export function ManagementAction({ href, children }: { href: string; children: ReactNode }) {
-  return <Link data-ui="view" className={styles.action} href={href}>{children} <span aria-hidden="true">→</span></Link>;
+  return <DashboardAction href={href} primary>{children} <span aria-hidden="true">→</span></DashboardAction>;
 }
 
 export function ConfirmManagementAction({ label, description, confirmLabel, disabled, onConfirm }: {

@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { toast } from "@/shared/ui/feedback";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
@@ -71,16 +73,8 @@ export default function OwnerAccountScreen() {
   return (
     <LocalizedTree>
       <div className={workspaceStyles.ownerAccountPage}>
-        <header data-ui="hero" className={workspaceStyles.ownerAccountHero}>
-          <div>
-            <p className="eyebrow">TÀI KHOẢN & BẢO MẬT</p>
-            <h1>Hồ sơ tài khoản Owner</h1>
-            <p>Quản lý thông tin đăng nhập và bảo mật cho tài khoản của bạn.</p>
-          </div>
-          <div data-ui="mark" className={workspaceStyles.ownerAccountHeroMark} aria-hidden="true">
-            <span />
-          </div>
-        </header>
+        <DashboardHeading title="Hồ sơ tài khoản Owner"
+          description="Quản lý thông tin đăng nhập và bảo mật cho tài khoản của bạn." />
 
         <section className={`panel ${workspaceStyles.ownerAccountIdentity}`}>
           <div className={workspaceStyles.ownerAccountAvatar} aria-hidden="true">
@@ -97,7 +91,6 @@ export default function OwnerAccountScreen() {
         <div className={workspaceStyles.ownerAccountGrid}>
           <section className={`panel ${workspaceStyles.ownerAccountPanel}`}>
             <div className={workspaceStyles.ownerAccountSectionHeading}>
-              <span>01</span>
               <div>
                 <h2>Thông tin tài khoản</h2>
                 <p>Email được dùng để đăng nhập và nhận thông báo quan trọng.</p>
@@ -136,7 +129,6 @@ export default function OwnerAccountScreen() {
 
           <section className={`panel ${workspaceStyles.ownerAccountPanel} ${workspaceStyles.ownerSecurityPanel}`}>
             <div className={workspaceStyles.ownerAccountSectionHeading}>
-              <span>02</span>
               <div>
                 <h2>Đổi mật khẩu</h2>
                 <p>Mật khẩu không được hiển thị. Các phiên đăng nhập sẽ kết thúc sau khi đổi.</p>

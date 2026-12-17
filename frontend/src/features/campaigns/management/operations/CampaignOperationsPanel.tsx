@@ -136,7 +136,7 @@ export default function CampaignOperationsPanel({ campaign, groupsOnly = false }
     volunteerGroups: ["Nhóm tình nguyện", "Gắn nhóm với đội và các hoạt động cần tình nguyện viên."],
   } as const;
 
-  return <LocalizedTree><section className={ops.surface} aria-labelledby="operations-title">
+  return <LocalizedTree><section data-ui="surface" className={ops.surface} aria-labelledby="operations-title">
     <header className={ops.panelHeader}>
       <div><h2 id="operations-title">{groupsOnly ? "Cấu hình nhóm tình nguyện" : "Kế hoạch vận hành"}</h2>
         {startDate && endDate && <p className="muted">{formatCampaignDate(startDate)} – {formatCampaignDate(endDate)}</p>}

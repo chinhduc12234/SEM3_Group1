@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { toast } from "@/shared/ui/feedback";
 import adminStyles from "@/features/admin/Admin.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
@@ -95,17 +97,11 @@ function Administration() {
   return (
     <LocalizedTree>
       <>
-        <div className={adminStyles.pageHeading}>
-          <div>
-            <p className={adminStyles.eyebrow}>KẾT NỐI & ĐỒNG HÀNH</p>
-            <h1 ref={heading} tabIndex={-1}>Quản trị tổ chức</h1>
-            <p>Xem hồ sơ, đối chiếu giấy tờ và gửi phản hồi đến tổ chức.</p>
-          </div>
-          <button className="secondary" disabled={loading} onClick={() => setRefresh((x) => x + 1)}>
-            <Icon name="refresh" size={17} />
-            Làm mới
-          </button>
-        </div>
+        <DashboardHeading title="Quản trị tổ chức" titleRef={heading}
+          description="Xem hồ sơ, đối chiếu giấy tờ và gửi phản hồi đến tổ chức."
+          actions={<button className="secondary" disabled={loading} onClick={() => setRefresh(x => x + 1)}>
+            <Icon name="refresh" size={17} /> Làm mới
+          </button>} />
         <section data-ui="surface" className={adminStyles.directory}>
           <div data-ui="tabs" className={adminStyles.statusTabs} role="group" aria-label="Lọc theo trạng thái">
             {[["", "Tất cả"], ...Object.entries(statuses)].map(([key, label]) => (

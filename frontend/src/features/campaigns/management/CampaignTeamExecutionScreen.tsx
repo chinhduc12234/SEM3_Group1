@@ -355,7 +355,7 @@ export default function CampaignTeamExecutionScreen() {
         </StatusPill>
         {view.canViewSummary && view.startedAt && <Link className={styles.backLink} href={base + "/execution/summary"}>{t("Tổng kết chương trình")}</Link>}
         {view.canViewSummary && view.startedAt && !legacyExecution && <a className={styles.backLink} href="#execution-changes">{t("Xem đề nghị thay đổi")}</a>}
-        <Link className={styles.backLink} href={`/chien-dich/${campaignId}`}>{t("Thông tin chương trình")}</Link>
+        {view.canViewSummary && <Link className={styles.backLink} href={base + "?tab=information"}>{t("Thông tin chương trình")}</Link>}
       </div>}
     </header>
     {error && <p className="notice error" role="alert">{t(error)} <button type="button" className="secondary" disabled={loading || busy} onClick={() => { setError(""); reload(); }}>{t("Tải lại")}</button></p>}

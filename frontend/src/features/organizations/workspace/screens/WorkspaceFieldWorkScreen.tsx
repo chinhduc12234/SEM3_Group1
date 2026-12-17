@@ -2,6 +2,7 @@
 
 import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/api";
@@ -296,7 +297,7 @@ export default function WorkspaceFieldWorkScreen() {
   }
 
   return <LocalizedTree><div data-ui="assignments" className={styles.workDashboard}>
-    <header className={styles.workPageHeading}><h1>Công việc của tôi</h1><p>Chọn chương trình để xem lịch, điểm danh hoặc cập nhật kết quả.</p></header>
+    <DashboardHeading title="Công việc của tôi" description="Chọn chương trình để xem lịch, điểm danh hoặc cập nhật kết quả." />
     {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet" onClick={() => setRetry((value) => value + 1)}>Tải lại</button></p>}
     {!data && !error && <WorkspaceLoading>Đang tải phân công…</WorkspaceLoading>}
     {data?.items.length === 0 && <WorkspaceEmpty title="Chưa có ca được phân công." detail="Ca và nhiệm vụ sẽ xuất hiện khi tổ chức công bố kế hoạch." icon="calendar" />}
@@ -306,11 +307,11 @@ export default function WorkspaceFieldWorkScreen() {
         <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Đóng</button></header>
         <AssignedIntake campaignId={intake.id} readOnly={intake.operationalWritesClosed} /></>}
     </dialog>
-    {active.length > 0 && <section className={work.programGroup} aria-labelledby="field-actionable">
+    {active.length > 0 && <section data-ui="surface" className={work.programGroup} aria-labelledby="field-actionable">
       <h2 id="field-actionable">Chương trình đang phụ trách</h2>
       {programTable(active, "field-actionable")}
     </section>}
-    {other.length > 0 && <section className={work.programGroup} aria-labelledby="field-other">
+    {other.length > 0 && <section data-ui="surface" className={work.programGroup} aria-labelledby="field-other">
       <h2 id="field-other">{t(active.length ? "Phân công khác" : "Lịch và phân công")}</h2>
       {programTable(other, "field-other")}
     </section>}

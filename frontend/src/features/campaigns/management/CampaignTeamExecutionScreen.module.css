@@ -1,26 +1,22 @@
 .timelineShell {
-  --line: #dce5eb;
-  --ink: #0f172a;
-  --muted: #506176;
-  --green: #047857;
-  --light-green: #ecfdf5;
-  min-height: 100dvh;
+  --line: var(--dashboard-line, #dfe7e2);
+  --ink: var(--dashboard-ink, #182521);
+  --muted: var(--dashboard-muted, #596864);
+  --green: var(--dashboard-accent, #11645a);
+  --light-green: var(--dashboard-tint, #e8f5f1);
   color: var(--ink);
-  background: radial-gradient(ellipse 80% 50% at 50% -10%, #10b9811f, transparent), linear-gradient(#f0f4f8, #e8f0eb);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--dashboard-font, system-ui);
 }
 .timelineHeader {
-  position: sticky;
-  top: 0;
-  z-index: 8;
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 16px max(20px, calc((100% - 1272px) / 2));
-  background: #fffffff0;
-  border-bottom: 1px solid #eff4f2;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 4px 24px #0f172a0d;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: clamp(14px, 2.4vw, 25px);
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-radius, 14px);
+  background: linear-gradient(112deg, #fff 42%, #f1f8f4);
+  box-shadow: var(--dashboard-shadow);
 }
 .headerInfo { min-width: 0; flex: 1; }
 .headerInfo > p, .panelHeader p { margin: 0; font-size: .74rem; color: var(--green); font-weight: 750; }
@@ -58,14 +54,14 @@
   gap: clamp(1rem, 2vw, 1.5rem);
   align-items: start;
 }
-.timelineSidebar { position: sticky; top: 108px; display: grid; gap: 1rem; min-width: 0; }
+.timelineSidebar { position: sticky; top: 84px; display: grid; gap: 1rem; min-width: 0; }
 .timelineMain { display: grid; gap: 1rem; min-width: 0; }
 .ringCard, .stepNav, .timelinePanel, .teamPicker {
   min-width: 0;
-  border: 1px solid #fff;
-  border-radius: 1.2rem;
-  background: #fffffff0;
-  box-shadow: 0 8px 30px #0f172a11;
+  border: 1px solid var(--dashboard-line, #dfe7e2);
+  border-radius: var(--dashboard-radius, 14px);
+  background: #fff;
+  box-shadow: var(--dashboard-shadow);
 }
 .ringCard { padding: 1.15rem; text-align: center; }
 .ringCard > p { margin: .6rem 0 0; color: var(--muted); font-size: .85rem; }

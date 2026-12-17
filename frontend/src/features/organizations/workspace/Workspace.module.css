@@ -77,7 +77,10 @@
 }
 .shell:global(.ga-dashboard) .content {
   max-width: 1320px;
-  padding: clamp(22px, 4vw, 42px);
+  padding: clamp(24px, 3.4vw, 44px);
+  display: grid;
+  align-content: start;
+  gap: clamp(18px, 2.2vw, 26px);
 }
 .shell:global(.ga-dashboard) .content :global(.panel),
 .shell:global(.ga-dashboard) .content :global(.card) {
@@ -197,10 +200,17 @@
 .metrics :global(.panel) {
   display: grid;
   gap: 12px;
+  align-content: start;
+  min-height: 132px;
+  border-top: 3px solid #7eae91;
+  background: linear-gradient(145deg, #fff 65%, #f1f7f2);
+  transition: transform .18s ease, box-shadow .18s ease;
 }
+.metrics :global(.panel):hover { transform: translateY(-2px); box-shadow: 0 12px 28px #193d2a12; }
 .metrics strong {
   font-size: 25px;
   color: #17583c;
+  font-variant-numeric: tabular-nums;
 }
 .tags {
   display: flex;
@@ -1450,6 +1460,8 @@
   min-width: 0; padding: clamp(1rem, 2.4vw, 1.65rem); background: #fff;
   border: 1px solid var(--workspace-line); border-radius: 18px; box-shadow: var(--workspace-shadow);
 }
+.workPanel:focus-within { border-color: #9fc5aa; box-shadow: 0 12px 34px #193d2a12; }
+.workListHeading { padding-bottom: .9rem; margin-bottom: 1rem; border-bottom: 1px solid var(--workspace-line); }
 .shell:global(.ga-dashboard) .workPanel h2 { margin: 0; font-size: clamp(1.2rem, 2.5vw, 1.48rem); font-weight: 750; }
 .workFilters {
   display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem;
@@ -1464,6 +1476,7 @@
   border-color: #d7e7dd; background: #fff; color: #14583f; box-shadow: 0 2px 4px #163b3112;
 }
 .workPagination { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+.workPagination > span { color: #53695e; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .workEmpty { display: grid; gap: .85rem; justify-items: center; }
 .workEmpty > div { width: 100%; }
 .workListHeading, .workCardMeta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; justify-content: space-between; }
@@ -1539,4 +1552,8 @@
   .breadcrumb:has(strong) > span { display: none; }
   .workspaceUser strong { max-width: 1px; position: absolute; clip-path: inset(50%); }
   .workFilters button { flex: 1 1 9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metrics :global(.panel) { transition: none !important; }
+  .metrics :global(.panel):hover { transform: none; }
 }

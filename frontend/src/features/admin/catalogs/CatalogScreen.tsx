@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { toast } from "@/shared/ui/feedback";
 import { Button } from "antd";
 
@@ -118,7 +120,7 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
 
   const pages = result ? Math.max(1, Math.ceil(result.totalCount / result.pageSize)) : 1;
   return <section className={styles.catalog}>
-    <h1>{t("Danh mục dùng chung")}</h1>
+    <DashboardHeading title={t("Danh mục dùng chung")} />
     <nav aria-label={t("Danh mục dùng chung")} data-ui="tabs" className={styles.tabs}>
       {Object.entries(catalogs).map(([key, tab]) =>
         <Link key={key} href={`/admin/catalogs?tab=${key}`} aria-current={key === kind ? "page" : undefined}>
@@ -158,16 +160,16 @@ export default function CatalogScreen({ kind }: { kind: CatalogKind }) {
       {listError && <p role="alert" className="notice error">{listError} <button type="button" className="secondary"
         onClick={() => setRevision((value) => value + 1)}>{t("Tải lại")}</button></p>}
       <div data-ui="scroll" className={styles.tableWrap} aria-busy={loading} tabIndex={0} role="region" aria-label={t(catalogs[kind].title)}>
-        <table>
-          <thead><tr><th scope="col">{t("Mã")}</th><th scope="col">{t("Tên hiển thị")}</th>
-            <th scope="col">{t("Trạng thái")}</th><th scope="col">{t("Thao tác")}</th></tr></thead>
-          <tbody>
-            {loading && <tr><td colSpan={4} role="status">{t("Đang tải danh mục…")}</td></tr>}
-            {!loading && !listError && !result?.items.length && <tr><td colSpan={4}>{t("Không có mục phù hợp.")}</td></tr>}
-            {!loading && !listError && result?.items.map((item) => <tr key={item.code}>
-              <td><code>{item.code}</code></td><td>{item.name}</td>
-              <td><StatusPill tone={item.isActive ? "positive" : "neutral"}>{t(item.isActive ? "Đang sử dụng" : "Ngừng sử dụng")}</StatusPill></td>
-              <td><div className={styles.actions}>
+        <table role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t("Mã")}</th><th role="columnheader" scope="col">{t("Tên hiển thị")}</th>
+            <th role="columnheader" scope="col">{t("Trạng thái")}</th><th role="columnheader" scope="col">{t("Thao tác")}</th></tr></thead>
+          <tbody role="rowgroup">
+            {loading && <tr role="row"><td colSpan={4} role="cell"><span role="status">{t("Đang tải danh mục…")}</span></td></tr>}
+            {!loading && !listError && !result?.items.length && <tr role="row"><td colSpan={4} role="cell">{t("Không có mục phù hợp.")}</td></tr>}
+            {!loading && !listError && result?.items.map((item) => <tr role="row" className={styles.catalogRow} key={item.code}>
+              <td role="cell"><code>{item.code}</code></td><td role="cell">{item.name}</td>
+              <td role="cell"><StatusPill tone={item.isActive ? "positive" : "neutral"}>{t(item.isActive ? "Đang sử dụng" : "Ngừng sử dụng")}</StatusPill></td>
+              <td role="cell"><div className={styles.actions}>
                 <button className="secondary" type="button" disabled={busy || !!editor}
                   aria-label={t("Sửa mục danh mục") + " " + item.name} onClick={() => openEditor(item)}>{t("Sửa")}</button>
                 <button className="quiet" type="button" disabled={busy || !!editor}

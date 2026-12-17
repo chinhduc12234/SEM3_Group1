@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DashboardAction, DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useWorkspace } from "@/features/organizations/workspace/WorkspaceContext";
@@ -85,28 +86,14 @@ export default function WorkspaceOverviewScreen() {
   return (
     <LocalizedTree>
       <>
-        <header className={s.heading}>
-          <div>
-            <h1>Tổng quan tổ chức</h1>
-            <div className={s.identity}>
-              {data.profile.hasLogo && (
-                <WorkspaceImage
-                  id={data.id}
-                  kind="logo"
-                  version={data.profile.version}
-                />
-              )}
-              <span translate="no">{data.profile.displayName}</span>
-              <span className={s.live}>Đang hoạt động</span>
-            </div>
-          </div>
-          <div className={s.actions}>
-            <Link href={`${root}/campaigns`}>Xem tất cả chương trình</Link>
-            <Link className={s.primary} href={`${root}/work`}>
-              Mở việc cần xử lý →
-            </Link>
-          </div>
-        </header>
+        <DashboardHeading title="Tổng quan tổ chức" description={<span className={s.identity}>
+          {data.profile.hasLogo && <WorkspaceImage id={data.id} kind="logo" version={data.profile.version} />}
+          <span translate="no">{data.profile.displayName}</span>
+          <span className={s.live}>Đang hoạt động</span>
+        </span>} actions={<>
+          <DashboardAction href={`${root}/campaigns`}>Xem tất cả chương trình</DashboardAction>
+          <DashboardAction primary href={`${root}/work`}>Mở việc cần xử lý <span aria-hidden="true">→</span></DashboardAction>
+        </>} />
         <Metrics
           items={[
             {

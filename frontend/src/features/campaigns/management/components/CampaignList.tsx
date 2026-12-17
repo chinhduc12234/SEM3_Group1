@@ -146,8 +146,6 @@ export default function CampaignList({
                     : <ManagementAction href={detail}>Xem hồ sơ</ManagementAction>}
                 {manager && campaign.legacyPublished && <button type="button" className="quiet" aria-haspopup="dialog"
                   disabled={busy} onClick={(event) => void editCampaign(campaign.id, event.currentTarget)}>Chỉnh sửa</button>}
-                {campaign.status === "PUBLISHED" && !campaign.legacyPublished &&
-                  <Link href={`/chien-dich/${campaign.id}`}>Xem trang công khai</Link>}
                 {editableDraft && campaign.status === "DRAFT" && <button type="button" className="quiet"
                   disabled={busy} onClick={async () => {
                     if (await confirmAction(t("Xóa bản nháp này?"), true)) void deleteCampaign(campaign.id);

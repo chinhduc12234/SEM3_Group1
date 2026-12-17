@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import adminStyles from "@/features/admin/Admin.module.css";
 import type { PageResult } from "@/shared/api/pagination";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
@@ -57,17 +59,11 @@ export default function OwnerProfilesScreen() {
   return (
     <LocalizedTree>
       <>
-        <div className={`${adminStyles.pageHeading} ${adminStyles.ownerHeading}`}>
-          <div>
-            <p className={adminStyles.eyebrow}>TÀI KHOẢN & QUYỀN SỞ HỮU</p>
-            <h1>Hồ sơ Owner</h1>
-            <p>Tra cứu tài khoản Owner và các hồ sơ tổ chức được liên kết.</p>
-          </div>
-          <button className="secondary" disabled={loading} onClick={() => setRefresh((x) => x + 1)}>
-            <Icon name="refresh" size={17} />
-            Làm mới
-          </button>
-        </div>
+        <DashboardHeading title="Hồ sơ Owner"
+          description="Tra cứu tài khoản Owner và các hồ sơ tổ chức được liên kết."
+          actions={<button className="secondary" disabled={loading} onClick={() => setRefresh(x => x + 1)}>
+            <Icon name="refresh" size={17} /> Làm mới
+          </button>} />
         <section data-ui="intro" className={adminStyles.ownerIntro}>
           <div className={adminStyles.ownerIntroIcon}>
             <Icon name="shield" size={24} />

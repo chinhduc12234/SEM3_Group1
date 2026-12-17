@@ -5,7 +5,6 @@ import managementStyles from "@/features/campaigns/management/CampaignManagement
 import { downloadDocument } from "@/shared/api/api";
 import { api } from "@/shared/api/api";
 import type { Campaign } from "@/features/campaigns/types/campaigns";
-import Link from "next/link";
 
 type Props = Pick<
   CampaignManagementModel,
@@ -134,11 +133,6 @@ export default function CampaignAttachments({
             </label>
             <button disabled={busy}>Tải tệp lên</button>
           </form>
-        )}
-        {selected.status === "PUBLISHED" && (
-          <p>
-            <Link href={`/chien-dich/${selected.id}`}>Xem trang công khai →</Link>
-          </p>
         )}
         <h3>Lịch sử</h3>
         {selected.reviews.map((r, i) => (

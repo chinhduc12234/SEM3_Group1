@@ -109,10 +109,10 @@ export default function CampaignDepartmentScreen({ workspace = "operations" }: {
       {error && <p className="notice error" role="alert">{error} <button type="button" className="quiet"
         onClick={() => setRetry((value) => value + 1)}>Tải lại</button></p>}
       {campaignId ? campaign ? budget ? <CampaignBudgetPanel key={campaign.id} campaign={campaign} />
-        : isVolunteerWorkspace && published ? <div className={ops.surface}><VolunteerManagementPanel key={campaign.id} campaignId={campaign.id} /></div>
+        : isVolunteerWorkspace && published ? <div data-ui="surface" className={ops.surface}><VolunteerManagementPanel key={campaign.id} campaignId={campaign.id} /></div>
           : <CampaignOperationsPanel key={campaign.id} campaign={campaign} groupsOnly={isVolunteerWorkspace} />
         : !error && <WorkspaceLoading>Đang tải hồ sơ…</WorkspaceLoading>
-        : <section className={budget ? finance.surface : ops.surface} aria-labelledby="department-programs">
+        : <section data-ui="surface" className={budget ? finance.surface : ops.surface} aria-labelledby="department-programs">
           <header className={ops.listHeader}>
             <div><h2 id="department-programs">Chương trình được phân công</h2>
               {list && <p role="status">{list.totalCount} hồ sơ</p>}</div>

@@ -73,7 +73,8 @@ export default function WorkspaceWorkScreen() {
   }, [allowed, id, name, queue, page, revision]);
 
   return <LocalizedTree><div className={styles.workDashboard}>
-    <ManagementHeader title="Việc của tôi" description="Chọn loại công việc, rồi mở chương trình cần xử lý." />
+    <ManagementHeader title={data.roles.includes("OWNER") ? "Trung tâm phê duyệt" : "Việc của tôi"}
+      description="Chọn loại công việc, rồi mở chương trình cần xử lý." />
     {!queue ? <p className="notice">Vai trò hiện tại không có hàng đợi chiến dịch. <Link href={root + "/members"}>Mở danh bạ nội bộ</Link></p>
       : <section data-ui="surface" className={styles.workPanel} aria-labelledby="work-queue">
         <ManagementSections items={allowed.map((item) => ({ key: item.name, title: item.name }))} value={queue.name}

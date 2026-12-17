@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { Segmented, Tooltip, Skeleton, Card, Empty } from "antd";
 import Link from "next/link";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
@@ -24,12 +24,12 @@ export function Metrics({
         const card = (
           <Card
             className={s.tile}
-            style={{ "--accent": colors[i] } as React.CSSProperties}
+            style={{ "--metric-color": colors[i % colors.length] } as CSSProperties}
           >
-            <div className={s.icon}>{icon}</div>
+            <div className={s.icon} aria-hidden="true">{icon}</div>
             <div>{t(label)}</div>
             <strong>{value ?? "—"}</strong>
-            <small>{typeof note === "string" ? t(note) : note}</small>
+            {note != null && <small>{typeof note === "string" ? t(note) : note}</small>}
           </Card>
         );
         return href ? (
@@ -80,7 +80,7 @@ export function Ring({
                   r="41"
                   pathLength="100"
                   fill="none"
-                  stroke={colors[i]}
+                  stroke={colors[i % colors.length]}
                   strokeWidth="15"
                   strokeDasharray={size + " 100"}
                   strokeDashoffset={-start}
@@ -94,7 +94,7 @@ export function Ring({
         <div>
           {rows.map(({ label, value }, i) => (
             <div key={label} className={s.legend}>
-              <i style={{ background: colors[i] }} />
+              <i style={{ background: colors[i % colors.length] }} />
               {t(label)}
               <b>{value}</b>
             </div>

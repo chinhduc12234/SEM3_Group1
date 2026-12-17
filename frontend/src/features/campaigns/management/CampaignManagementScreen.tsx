@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
+
 import { toast } from "@/shared/ui/feedback";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -12,7 +14,6 @@ import OwnerReviewPanel from "./review/OwnerReviewPanel";
 import PublishedCampaignEditDialog from "./components/PublishedCampaignEditDialog";
 import SubmittedCampaignDetails, { SubmittedCampaignBudget, SubmittedCampaignSchedule } from "./components/SubmittedCampaignDetails";
 import CampaignWizard from "./CampaignWizard";
-import wizardStyles from "./CampaignWizard.module.css";
 import CampaignConceptDetails from "./components/CampaignConceptDetails";
 import CampaignFinalReview from "./review/CampaignFinalReview";
 import CampaignAssignmentPanel from "./components/CampaignAssignmentPanel";
@@ -207,16 +208,12 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                 </button>
               )}
               {creating && createPage ? (
-                <header className={wizardStyles.pageHeader}>
-                  <button type="button" className={`quiet ${wizardStyles.back}`} disabled={busy} onClick={() => router.push(`/organizations/${id}/manage/campaigns`)}>
-                    <span aria-hidden="true">← </span>Chiến dịch và sự kiện
-                  </button>
-                  <div className={wizardStyles.titleGroup}>
-                    <p className={wizardStyles.eyebrow}>ĐỀ XUẤT MỚI <span aria-hidden="true">·</span> 5 BƯỚC</p>
-                    <h2 id="campaign-create-title">Tạo chiến dịch hoặc sự kiện</h2>
-                    <p className={wizardStyles.intro}>Chia sẻ ý tưởng của bạn. Hoàn thiện từng bước để gửi đề xuất đến Owner xét duyệt.</p>
-                  </div>
-                </header>
+                <DashboardHeading title="Tạo chiến dịch hoặc sự kiện" titleId="campaign-create-title"
+                  description="Chia sẻ ý tưởng của bạn. Hoàn thiện từng bước để gửi đề xuất đến Owner xét duyệt."
+                  actions={<button type="button" className="secondary" disabled={busy}
+                    onClick={() => router.push(campaignsPath)}>
+                    <span aria-hidden="true">← </span> Chiến dịch và sự kiện
+                  </button>} />
               ) : (!campaignId || creating) && (
               <h2 id={creating ? "campaign-create-title" : undefined}>
                 {creating
@@ -224,7 +221,7 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                   : selected?.title || "Đề xuất chưa có tên"}
               </h2>
               )}
-              {detailPage && selected && <nav aria-label="Nội dung hồ sơ" className={managementStyles.detailTabs}>
+              {detailPage && selected && <nav data-ui="tabs" aria-label="Nội dung hồ sơ" className={managementStyles.detailTabs}>
                 {detailTabs.map(([tab, label]) => <Link key={tab}
                   href={`${campaignsPath}/${selected.id}?tab=${tab}`}
                   scroll={false} aria-current={tab === activeTab ? "page" : undefined}>{label}</Link>)}
@@ -233,8 +230,6 @@ export default function CampaignManagementScreen({ createPage = false, campaignI
                 ["PLANNING", "PENDING_FINAL_REVIEW", "FINAL_APPROVED", "FINAL_REJECTED", "PUBLISHED"].includes(selected.status) &&
                 <CampaignFinalReview key={selected.id} campaign={selected} owner={owner} canSubmit={canSubmitFinal}
                   busy={busy} action={action} onUpdate={(campaign, message) => { setSelected(campaign); toast.success(message); }} />}
-              {workflowPage && selected?.status === "PUBLISHED" &&
-                <p><Link href={`/chien-dich/${selected.id}`}>Xem trang công khai</Link></p>}
               {workflowPage && owner && selected && ["CONCEPT_APPROVED", "PLANNING"].includes(selected.status) && (
                 <CampaignAssignmentPanel key={selected.version} campaign={selected} busy={busy} onSave={assignCampaign} />
               )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "@/shared/ui/feedback";
-import Link from "next/link";
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { useState } from "react";
 import { FeedPostForm } from "@/features/public-site/feed/FeedDialogs";
 import { feedDate, feedPath, imagePath, useFeedPages, type Post } from "@/features/public-site/feed/feedApi";
@@ -24,15 +24,7 @@ function PublisherWorkspace({ id, name }: { id: string; name: string }) {
   const { t } = useLocale();
   const [revision, setRevision] = useState(0);
   return <div className={styles.page}>
-    <header data-ui="hero" className={styles.banner}>
-      <div>
-        <h1>{t("Bảng tin")}</h1>
-        <p>{t("Chia sẻ hoạt động và tin mới của tổ chức với cộng đồng Give-AID.")}</p>
-      </div>
-      <Link className="secondary" href="/bang-tin">
-        {t("Xem bảng tin công khai")} <WorkspaceIcon name="arrow" />
-      </Link>
-    </header>
+    <DashboardHeading title={t("Bảng tin")} description={t("Chia sẻ hoạt động và tin mới của tổ chức với cộng đồng Give-AID.")} />
 
     <div className={styles.columns}>
       <section data-ui="surface" className={styles.panel} aria-labelledby="workspace-feed-write">

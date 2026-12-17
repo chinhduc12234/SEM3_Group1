@@ -1,4 +1,6 @@
 "use client";
+
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import workspaceStyles from "@/features/organizations/workspace/Workspace.module.css";
 import adminStyles from "@/features/admin/Admin.module.css";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
@@ -60,17 +62,10 @@ export default function OrganizationDirectoryScreen() {
   return (
     <LocalizedTree>
       <>
-        <div className={workspaceStyles.adminHeading}>
-          <div>
-            <p className={adminStyles.eyebrow}>GIÁM SÁT & MINH BẠCH</p>
-            <h1>Danh bạ tổ chức</h1>
-            <p>Thông tin vận hành và người phụ trách của các tổ chức đã được phê duyệt.</p>
-          </div>
-          <button className="secondary" onClick={() => setRefresh(refresh + 1)}>
-            Làm mới
-          </button>
-        </div>
-        <section className={adminStyles.panel}>
+        <DashboardHeading title="Danh bạ tổ chức"
+          description="Thông tin vận hành và người phụ trách của các tổ chức đã được phê duyệt."
+          actions={<button className="secondary" onClick={() => setRefresh(value => value + 1)}>Làm mới</button>} />
+        <section data-ui="surface" className={adminStyles.panel}>
           <form
             data-ui="filters" className="form-grid"
             onSubmit={(e: FormEvent) => {

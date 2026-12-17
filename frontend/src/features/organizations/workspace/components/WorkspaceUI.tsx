@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DashboardHeading } from "@/shared/dashboard/DashboardUI";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import styles from "./WorkspaceUI.module.css";
 
@@ -35,20 +36,15 @@ export function WorkspaceIcon({ name }: { name: WorkspaceIconName }) {
 export function WorkspaceHero({ title, description, icon, children }: {
   title: string; description: string; icon: WorkspaceIconName; children?: ReactNode;
 }) {
-  return <LocalizedTree><header data-ui="hero" className={styles.hero}>
-    <div className={styles.heroCopy}>
-      <h1>{title}</h1>
-      <p>{description}</p>
-      {children && <div data-ui="hero-actions" className={styles.heroActions}>{children}</div>}
-    </div>
-    <span data-ui="mark" className={styles.heroMark}><WorkspaceIcon name={icon} /></span>
-  </header></LocalizedTree>;
+  return <LocalizedTree><DashboardHeading title={title} description={description}
+    icon={<WorkspaceIcon name={icon} />}
+    actions={children} /></LocalizedTree>;
 }
 
 export function WorkspaceEmpty({ title, detail, icon = "inbox", compact = false }: {
   title: string; detail?: string; icon?: WorkspaceIconName; compact?: boolean;
 }) {
-  return <LocalizedTree><div data-ui="empty" className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
+  return <LocalizedTree><div data-ui="empty" data-compact={compact ? "" : undefined} className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
     <span className={styles.iconTile}><WorkspaceIcon name={icon} /></span>
     <strong>{title}</strong>
     {detail && <p>{detail}</p>}

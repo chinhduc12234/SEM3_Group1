@@ -1,4 +1,19 @@
 {
+  "Chiến dịch gần bạn": "Campaigns near you",
+  "Chưa có chiến dịch đã công bố trong khu vực này.": "No published campaigns in this area yet.",
+  "Chưa tải được chiến dịch trong khu vực.": "Campaigns in this area could not be loaded.",
+  "Chưa xác định đăng ký": "Registration status unavailable",
+  "Chỉ dùng vị trí để chọn tỉnh; Give-AID không lưu tọa độ của bạn.": "Your location is only used to choose a province; Give-AID does not store your coordinates.",
+  "DANH SÁCH KHU VỰC": "CAMPAIGNS IN THIS AREA",
+  "KHÁM PHÁ THEO KHU VỰC": "EXPLORE BY AREA",
+  "Một số trạng thái đăng ký chưa tải được.": "Some registration statuses could not be loaded.",
+  "Trang chiến dịch trong khu vực": "Campaigns in this area",
+  "Vị trí của tôi": "My location",
+  "Xem tất cả chiến dịch đã công bố theo vị trí của bạn hoặc khu vực đã chọn.": "See all published campaigns near you or in the area you select.",
+  "{0} chiến dịch": "{0} campaigns",
+  "Đang mở đăng ký": "Registration open",
+  "Đang tìm chiến dịch trong khu vực…": "Finding campaigns in this area…",
+  "Đã đóng đăng ký": "Registration closed",
   "Đã bỏ lưu chiến dịch.": "Campaign removed from saved items.",
   "Đã xóa bản nháp.": "Draft deleted.",
   "Đã gửi hồ sơ tổ chức.": "Organization application submitted.",
@@ -2700,5 +2715,7 @@
   "Thu hẹp bộ lọc để xuất tối đa 2.000 bản ghi.": "Narrow your filters to export up to 2,000 records.",
   "Chọn minh chứng hiện trường thuộc phạm vi sự cố.": "Choose field evidence related to the incident.",
   "Trang này dành cho Owner.": "This page is for organization owners.",
-  "Đề nghị đã đóng hoặc đã nhận đủ.": "The request is closed or fully received."
+  "Đề nghị đã đóng hoặc đã nhận đủ.": "The request is closed or fully received.",
+  "Ảnh minh họa": "Illustration",
+  "Ảnh minh họa cho chiến dịch {0}": "Illustration for campaign {0}"
 }

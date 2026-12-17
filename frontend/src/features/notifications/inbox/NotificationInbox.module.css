@@ -13,6 +13,7 @@
   gap: .6rem 1rem;
 }
 .toolbar .actions { margin: 0; }
+.inbox[data-dashboard-inbox] .toolbar { margin-top: 14px; }
 .inbox .actions > .reloadButton {
   display: grid;
   place-items: center;

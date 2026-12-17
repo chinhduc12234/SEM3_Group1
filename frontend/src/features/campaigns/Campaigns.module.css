@@ -251,6 +251,19 @@
   display: block;
   transition: transform 0.3s;
 }
+.imageFallbackLabel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 6px 10px;
+  border: 1px solid #ffffffa6;
+  border-radius: 999px;
+  background: #173d2ecc;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
 .cardImage:hover img {
   transform: scale(1.03);
 }
