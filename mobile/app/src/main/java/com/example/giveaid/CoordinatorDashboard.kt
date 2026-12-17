@@ -12,9 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,7 +33,7 @@ internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: Lis
     val scope = rememberCoroutineScope()
     val language = LocalLanguage.current
     val api = model.gateway
-    CoordinatorTheme {
+    Box {
         Column(Modifier.fillMaxSize().background(pine).safeDrawingPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -62,26 +60,28 @@ internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: Lis
                     }
                 }
             }
-            Surface(Modifier.fillMaxSize(), color = CoordinatorCanvas, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    if (language.hasFailures || language.translatingOnDevice) {
-                        FilledTonalButton(language::retry, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !language.translatingOnDevice) {
-                            Text(if (language.translatingOnDevice) "Đang chuẩn bị bản dịch…" else "Đang hiển thị một phần bản gốc. Thử dịch lại")
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 14.dp)) {
+                        if (language.hasFailures || language.translatingOnDevice) {
+                            FilledTonalButton(language::retry, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !language.translatingOnDevice) {
+                                Text(if (language.translatingOnDevice) "Đang chuẩn bị bản dịch…" else "Đang hiển thị một phần bản gốc. Thử dịch lại")
+                            }
                         }
-                    }
-                    if (language.showsDeviceTranslation) Image(painterResource(R.drawable.google_translate_attribution),
-                        "Google Translate", Modifier.padding(top = 6.dp).width(118.dp))
-                    key(org.text("id")) {
-                        var selected by rememberSaveable { mutableStateOf("") }
-                        val programs = rememberServerData(live = false) { coordinatorPrograms(api, org.getString("id")) }
-                        ServerContent(programs) { rows, refresh ->
-                            if (rows.isEmpty()) {
-                                Spacer(Modifier.height(32.dp))
-                                CoordinatorPanel {
-                                    Section("Chưa có chiến dịch được giao", "Lịch và các đội sẽ xuất hiện khi bạn được phân công điều phối.")
-                                    OutlinedButton(refresh) { Text("Tải lại") }
-                                }
-                            } else Programs(api, rows, selected, { selected = it }, refresh)
+                        if (language.showsDeviceTranslation) Image(painterResource(R.drawable.google_translate_attribution),
+                            "Google Translate", Modifier.padding(top = 6.dp).width(118.dp))
+                        key(org.text("id")) {
+                            var selected by rememberSaveable { mutableStateOf("") }
+                            val programs = rememberServerData(live = false) { coordinatorPrograms(api, org.getString("id")) }
+                            ServerContent(programs) { rows, refresh ->
+                                if (rows.isEmpty()) {
+                                    Spacer(Modifier.height(32.dp))
+                                    CoordinatorPanel {
+                                        Section("Chưa có chiến dịch được giao", "Lịch và các đội sẽ xuất hiện khi bạn được phân công điều phối.")
+                                        OutlinedButton(refresh) { Text("Tải lại") }
+                                    }
+                                } else Programs(api, rows, selected, { selected = it }, refresh)
+                            }
                         }
                     }
                 }
@@ -117,13 +117,19 @@ private fun Programs(api: Gateway, rows: List<JSONObject>, selected: String,
         BackHandler(stage != null) { close() }
         BackHandler(volunteers) { volunteers = false }
         if (stage == null && !volunteers) {
-            FlowRow(Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button({ picker = true }) { Text(copy("Chiến dịch ({0})  ▾", rows.size)) }
-                if (program.text("status") == "PUBLISHED") {
-                    FilledTonalButton({ volunteers = true }) { Text("Tình nguyện viên") }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton({ picker = true }, Modifier.weight(1f)) {
+                    Text(copy("Chiến dịch ({0})  ▾", rows.size))
                 }
                 OutlinedButton(refresh) { Text("Tải lại") }
+            }
+            if (program.text("status") == "PUBLISHED") {
+                OutlinedButton({ volunteers = true }, Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                    shape = MaterialTheme.shapes.medium) {
+                    Text("Tình nguyện viên", Modifier.weight(1f))
+                    Text("›")
+                }
             }
         } else {
             TextButton({ if (volunteers) volunteers = false else close() }, Modifier.padding(vertical = 5.dp)) {
@@ -142,10 +148,10 @@ private fun Programs(api: Gateway, rows: List<JSONObject>, selected: String,
     }
     if (picker) AlertDialog({ picker = false }, title = { Text("Chọn chiến dịch") }, text = {
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
-            items(rows) { row ->
+            items(rows, key = { it.getString("id") }) { row ->
                 OutlinedCard(onClick = { select(row.getString("id")); picker = false },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         CoordinatorPill(if (row.text("status") == "PLANNING") "Lập kế hoạch" else "Đã công bố")
                         Text(workCopy(row.text("title")), fontWeight = FontWeight.Bold)
                     }
@@ -170,13 +176,14 @@ private fun Timeline(program: JSONObject, board: Schedule, open: (Stage) -> Unit
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
         item {
             Summary(workCopy(program.text("title")), board)
-            if (pending > 0) Text(copy("{0} đề xuất chờ duyệt", pending), Modifier.padding(top = 8.dp),
-                color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+            if (pending > 0) Box(Modifier.padding(top = 8.dp)) {
+                AidLabel(copy("{0} đề xuất chờ duyệt", pending), warm = true)
+            }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Lịch điều phối", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(copy("{0} chặng", visible.size), style = MaterialTheme.typography.labelLarge)
+                Text("Lịch điều phối", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                AidLabel(copy("{0} chặng", visible.size))
             }
             if (days.isEmpty()) CoordinatorEmpty("Chưa có hoạt động trong kế hoạch.")
             LazyRow(state = scroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,8 +214,8 @@ private fun Timeline(program: JSONObject, board: Schedule, open: (Stage) -> Unit
                     Text(if (done) "✓" else (i + 1).toString(), color = if (done || active) colors.onPrimary else colors.onSurface,
                         fontWeight = FontWeight.Bold)
                 }
-                Surface({ open(stage) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = tint,
-                    border = BorderStroke(1.dp, CoordinatorLine)) {
+                Surface({ open(stage) }, Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = tint,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stage.time.ifBlank { copy("Chưa chốt giờ") }, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -218,7 +225,7 @@ private fun Timeline(program: JSONObject, board: Schedule, open: (Stage) -> Unit
                         if (stage.place.isNotBlank()) Text(stage.place, style = MaterialTheme.typography.bodySmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stage.team?.text("name") ?: stage.work.text("leadName"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                            Text(if (active && stage.work.optBoolean("canOperate") && !waiting) "Xong  ›" else "Chi tiết  ›",
+                            Text("Chi tiết  ›",
                                 color = colors.primary, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -241,41 +248,31 @@ private fun Summary(title: String, board: Schedule) {
     val done = stages.count { it.status == "COMPLETED" }
     val cancelled = stages.count { it.status == "CANCELLED" }
     val count = stages.size - cancelled
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(done, count) { progress.animateTo(done.toFloat() / count.coerceAtLeast(1), tween(850)) }
-    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(pine, Color(0xFF237264))), RoundedCornerShape(24.dp))) {
-        Canvas(Modifier.matchParentSize()) {
-            val center = Offset(size.width - 54.dp.toPx(), size.height - 54.dp.toPx())
-            val radius = 34.dp.toPx()
-            drawCircle(Color.White.copy(.16f), radius, center, style = Stroke(6.dp.toPx()))
-            drawArc(gold, -90f, progress.value * 360, false, center - Offset(radius, radius),
-                androidx.compose.ui.geometry.Size(radius*2, radius*2), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
-            repeat(6) {
-                val y = size.height - it * 6.dp.toPx()
-                val w = size.width
-                drawPath(Path().apply { moveTo(0f, y); cubicTo(w*.25f,y-90,w*.33f,y+90,w*.63f,y-45) },
-                    Color.White.copy(.065f), style = Stroke(1.dp.toPx()))
+    val status = when {
+        board.planning -> "Lập kế hoạch"
+        board.running -> "Đang diễn ra"
+        board.view.text("status") == "PENDING_REVIEW" -> "Chờ duyệt tổng kết"
+        board.view.text("status") == "CLOSED" -> "Đã kết thúc"
+        board.view.text("startedAt").isBlank() -> "Chưa bắt đầu"
+        else -> "Đang tổng kết"
+    }
+    val colors = MaterialTheme.colorScheme
+    AidPanel {
+        AidLabel(status, warm = !board.running)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        HorizontalDivider(Modifier.padding(vertical = 3.dp), color = colors.outlineVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(copy("{0}/{1} chặng đã xong", done, count), style = MaterialTheme.typography.titleMedium)
+                Text(copy("{0} báo cáo ảnh", board.reports.size), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
             }
+            Text(if (count == 0) "–" else "${done * 100 / count}%", color = colors.primary,
+                style = MaterialTheme.typography.headlineSmall)
         }
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(when {
-                board.planning -> "Lập kế hoạch"
-                board.running -> "Đang diễn ra"
-                board.view.text("status") == "PENDING_REVIEW" -> "Chờ duyệt tổng kết"
-                board.view.text("status") == "CLOSED" -> "Đã kết thúc"
-                board.view.text("startedAt").isBlank() -> "Chưa bắt đầu"
-                else -> "Đang tổng kết"
-            }, Modifier.background(Color.White.copy(alpha = .12f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
-                color = gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Column(Modifier.padding(end = 80.dp).heightIn(min = 78.dp), verticalArrangement = Arrangement.Center) {
-                Text(copy("{0}/{1} chặng đã xong", done, count), color = Color.White, fontWeight = FontWeight.Bold)
-                Text(copy("{0} báo cáo ảnh", board.reports.size), color = Color(0xFFC5E7D9), style = MaterialTheme.typography.bodySmall)
-                if (cancelled > 0) Text(copy("{0} chặng đã hủy", cancelled), color = gold, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Box(Modifier.align(Alignment.BottomEnd).size(108.dp), contentAlignment = Alignment.Center) {
-            Text(if (count == 0) "–" else "${done * 100 / count}%", color = Color.White, style = MaterialTheme.typography.titleMedium)
-        }
+        AidMeter(done.toFloat() / count.coerceAtLeast(1))
+        if (cancelled > 0) Text(copy("{0} chặng đã hủy", cancelled), color = colors.tertiary,
+            style = MaterialTheme.typography.bodySmall)
     }
 }

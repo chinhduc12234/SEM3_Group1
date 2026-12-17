@@ -13,7 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,7 +53,7 @@ import java.util.TimeZone
 internal const val feedPath = "/api/organizations/feed"
 
 @Composable
-internal fun feedSurface() = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surface else Color(0xFFFFFEFC)
+internal fun feedSurface() = MaterialTheme.colorScheme.background
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +72,7 @@ internal fun CommunityFeed(gateway: Gateway, userId: String?, login: () -> Unit)
                     Modifier.tabIndicatorOffset(if (following) 1 else 0, matchContentSize = true)
                         .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
                     height = 3.dp,
-                    color = if (isSystemInDarkTheme()) Apricot else Color(0xFFDE863D)
+                    color = colors.primary
                 )
             },
             divider = { HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f)) }
@@ -82,7 +82,7 @@ internal fun CommunityFeed(gateway: Gateway, userId: String?, login: () -> Unit)
                 Tab(
                     selected = active,
                     onClick = { following = index == 1 },
-                    selectedContentColor = colors.tertiary,
+                    selectedContentColor = colors.primary,
                     unselectedContentColor = colors.onSurfaceVariant,
                     text = { Text(title, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium) }
                 )
@@ -610,8 +610,10 @@ private fun FeedCard(
         if (liked) heartScale.animateTo(1f, spring(dampingRatio = .48f))
     }
 
-    Column(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
+    Surface(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        shape = MaterialTheme.shapes.large, color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 7.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 FeedAvatar(organization)
@@ -695,7 +697,6 @@ private fun FeedCard(
                 }
             }
         }
-        FeedDivider()
     }
 }
 
@@ -749,4 +750,3 @@ private fun feedTime(value: String, now: Long): String {
         else -> SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).format(date)
     }
 }
-

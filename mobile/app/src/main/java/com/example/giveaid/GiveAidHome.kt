@@ -108,17 +108,17 @@ internal fun GiveAidHome(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(19.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
-            item("hero") {
-                HomeHero(gateway, content?.rows("slides").orEmpty().ifEmpty { listOf(fallback) }, refresh) { support("") }
-            }
             item("actions") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionTile("Ủng hộ", 5, Modifier.weight(1f), warm = true) { support("") }
                     ActionTile("Bảng tin", 2, Modifier.weight(1f), action = openFeed)
                 }
+            }
+            item("hero") {
+                HomeHero(gateway, content?.rows("slides").orEmpty().ifEmpty { listOf(fallback) }, refresh) { support("") }
             }
             if (categories.isNotEmpty()) item("causes") {
                 HomePhotoRail(gateway, "Chung tay vì điều bạn tin tưởng", categories, "image", "name", refresh) {
@@ -127,8 +127,10 @@ internal fun GiveAidHome(
             }
             item("campaign-heading") {
                 Column {
-                    HomeHeading("Chiến dịch mới")
-                    TextButton({ support("") }) { Text("Xem tất cả chiến dịch →") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { HomeHeading("Chiến dịch mới") }
+                        TextButton({ support("") }) { Text("Xem tất cả chiến dịch →") }
+                    }
                     if (campaignError) {
                         Text(if (campaigns == null) "Chưa tải được chiến dịch." else "Đang hiển thị danh sách đã tải gần nhất.")
                         TextButton({ refreshing = true; refresh++ }) { Text("Thử lại") }
@@ -170,7 +172,7 @@ internal fun GiveAidHome(
 
 @Composable
 private fun HomeHeading(title: String) {
-    Text(title, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -194,7 +196,7 @@ private fun HomeHero(gateway: Gateway, slides: List<JSONObject>, refresh: Int, s
     }
 
     Column {
-        HorizontalPager(state = pager, modifier = Modifier.clip(RoundedCornerShape(30.dp)), beyondViewportPageCount = 1) { index ->
+        HorizontalPager(state = pager, modifier = Modifier.clip(MaterialTheme.shapes.extraLarge), beyondViewportPageCount = 1) { index ->
             val slide = slides[index]
             Box(Modifier.fillMaxWidth().background(Color(0xFF203C30))) {
                 WebHomePhoto(gateway, slide.text("src"), slide.text("alt"), refresh, Modifier.matchParentSize().graphicsLayer {
@@ -205,16 +207,14 @@ private fun HomeHero(gateway: Gateway, slides: List<JSONObject>, refresh: Int, s
                 })
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x240A2015), Color(0xED0A2015)))))
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 316.dp).padding(20.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 248.dp).padding(17.dp),
                     verticalArrangement = Arrangement.Bottom
                 ) {
-                    Text(publicCopy(slide.text("title")), color = Color.White, fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
-                    Text(publicCopy(slide.text("accent")), color = Color(0xFFFFDA9B), fontFamily = FontFamily.Serif,
-                        fontStyle = FontStyle.Italic, style = MaterialTheme.typography.headlineMedium)
+                    Text(publicCopy(slide.text("title")), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                    Text(publicCopy(slide.text("accent")), color = Color(0xFFFFDA9B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(14.dp))
                     Button(support, colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFAF3E1), contentColor = Color(0xFF18352B)
+                        containerColor = Color(0xFFE4F5EA), contentColor = Color(0xFF104336)
                     )) { Text("Ủng hộ chiến dịch →", fontWeight = FontWeight.SemiBold) }
                 }
             }

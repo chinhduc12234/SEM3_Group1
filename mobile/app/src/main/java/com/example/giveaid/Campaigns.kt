@@ -2,6 +2,7 @@ package com.example.giveaid
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -113,6 +114,7 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
             else EditorialBanner("Tìm chiến dịch phù hợp", "Tìm theo tên hoặc lọc theo chủ đề bạn quan tâm.")
             OutlinedTextField(search, { search = it.take(200) }, Modifier.fillMaxWidth(),
                 label = { Text("Tìm chiến dịch") }, singleLine = true,
+                leadingIcon = { TabIcon(1) }, shape = MaterialTheme.shapes.medium,
                 trailingIcon = {
                     Box {
                         IconButton(onClick = { filtersOpen = true },
@@ -132,7 +134,7 @@ internal fun CampaignFeed(gateway: Gateway, initialCause: String, support: Boole
                         Section("Trang này chưa có chiến dịch đang nhận tình nguyện viên", "Thử đổi bộ lọc hoặc xem trang tiếp theo nếu còn.")
                     else if (support && onlyAccepting)
                         Section("Trang này chưa có chiến dịch đang nhận ủng hộ", "Thử đổi bộ lọc hoặc xem trang tiếp theo nếu còn.")
-                    else Section("Chưa có chiến dịch", "Thử đổi từ khóa hoặc chủ đề.")
+                    else AidEmpty("Chưa có chiến dịch", "Thử đổi từ khóa hoặc chủ đề.", icon = 1)
                 }
                 cards.forEach { (campaign, donation) ->
                     key(campaign.text("id")) {
@@ -249,10 +251,11 @@ internal fun CampaignTile(
     val title = publicCopy(campaign.text("title"))
     val location = publicCopy(campaign.text("location"))
     val category = catalog[campaign.text("cause")]
-    ElevatedCard(onClick = { open(id) }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    OutlinedCard(onClick = { open(id) }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         val cover = campaign.text("coverMediaId")
-        Box(Modifier.fillMaxWidth().height(if (cover.isEmpty()) 76.dp else 184.dp)
+        Box(Modifier.fillMaxWidth().height(if (cover.isEmpty()) 65.dp else 172.dp)
             .background(Brush.horizontalGradient(listOf(Forest, Color(0xFF3B6D51))))) {
             if (cover.isNotEmpty()) RemotePhoto(gateway, "/api/campaigns/$id/media/$cover", title, Modifier.matchParentSize(), imageRevision)
             else BrandMark(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(34.dp))
@@ -274,7 +277,7 @@ internal fun CampaignTile(
                 if (goal > 0) {
                     Text(copy("Đã quyên góp ") + currency(raised) + " / " + currency(goal),
                         style = MaterialTheme.typography.labelMedium)
-                    LinearProgressIndicator({ (raised / goal).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                    AidMeter((raised / goal).toFloat())
                 }
                 Text(when {
                     donation.acceptsMoney() && donation.acceptsGoods() -> "Nhận tiền và hiện vật"
@@ -307,22 +310,21 @@ internal fun CampaignDetail(gateway: Gateway, id: String, signedIn: Boolean, pro
                 if (!cover.isNullOrBlank()) RemotePhoto(gateway, "/api/campaigns/$id/media/$cover", publicCopy(campaign.text("title")),
                     Modifier.fillMaxWidth().height(225.dp).clip(MaterialTheme.shapes.large),
                     campaign.text("version") to detail.revision)
-                Section(publicCopy(campaign.text("title")), publicCopy(campaign.text("location")))
-                val dates = listOf(campaign.text("startDate"), campaign.text("endDate")).filter(String::isNotBlank)
-                if (dates.isNotEmpty()) Text(dates.joinToString(" – "), color = MaterialTheme.colorScheme.primary)
+                AidPanel {
+                    Section(publicCopy(campaign.text("title")), publicCopy(campaign.text("location")))
+                    val dates = listOf(campaign.text("startDate"), campaign.text("endDate")).filter(String::isNotBlank)
+                    if (dates.isNotEmpty()) AidLabel(dates.joinToString(" – "))
+                }
                 Load(id, detail.revision, live = true, fetch = { gateway.optional("/api/donations/campaigns/$id/summary") }) { summary, _ ->
                     if (summary != null) {
                         val goal = summary.amount("targetAmount")
                         val donated = summary.amount("donatedAmount")
                         if (goal > 0) {
-                            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.tertiaryContainer) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AidPanel(tinted = true) {
                                     Text("Tiến độ ủng hộ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Text(currency(donated), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                    LinearProgressIndicator({ (donated / goal).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                                    AidMeter((donated / goal).toFloat())
                                     Text(copy("Mục tiêu ") + currency(goal), style = MaterialTheme.typography.bodyMedium)
-                                }
                             }
                         }
                         if (outcome == null && summary.acceptsMoney())

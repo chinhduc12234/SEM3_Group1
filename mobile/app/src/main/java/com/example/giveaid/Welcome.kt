@@ -105,8 +105,8 @@ internal fun AuthScreen(model: AidModel, welcome: Boolean, close: () -> Unit, no
             alignment = if (formOpen) BiasAlignment(0f, -.45f) else BiasAlignment(.15f, -.8f)
         )
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to Color(0xC51A2921), .18f to Color.Transparent, .42f to Color(0x08401C14),
-            .72f to Color(0xE8132E24), 1f to Forest
+            0f to Color(0xC5122F27), .22f to Color.Transparent, .43f to Color(0x22355043),
+            .72f to Color(0xEC102F25), 1f to Forest
         )))
 
         AnimatedVisibility(
@@ -114,7 +114,8 @@ internal fun AuthScreen(model: AidModel, welcome: Boolean, close: () -> Unit, no
             enter = fadeIn(tween(230)), exit = fadeOut(tween(120))
         ) {
             Column(
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().navigationBarsPadding().padding(24.dp),
+                Modifier.widthIn(max = 520.dp).fillMaxWidth().navigationBarsPadding()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 23.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -126,12 +127,12 @@ internal fun AuthScreen(model: AidModel, welcome: Boolean, close: () -> Unit, no
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button({ openForm(false) }, Modifier.weight(1f).heightIn(min = 54.dp),
                         shape = RoundedCornerShape(17.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Apricot, contentColor = Forest)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDFF5E8), contentColor = Forest)) {
                         Text("Đăng nhập", fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton({ openForm(true) }, Modifier.weight(1f).heightIn(min = 54.dp),
                         shape = RoundedCornerShape(17.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Forest)) {
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Color.White)) {
                         Text("Đăng ký", fontWeight = FontWeight.Bold)
                     }
                 }
@@ -157,14 +158,22 @@ internal fun AuthScreen(model: AidModel, welcome: Boolean, close: () -> Unit, no
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        BrandMark(Modifier.size(44.dp))
-                        Text(if (register) "Tạo tài khoản" else "Đăng nhập", fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.headlineMedium)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BrandMark(Modifier.size(44.dp))
+                            Text(if (register) "Tạo tài khoản" else "Đăng nhập", Modifier.weight(1f),
+                                style = MaterialTheme.typography.headlineMedium)
+                        }
                         if (register) Field("Họ và tên", name, { name = it.take(200) })
                         Field("Email", email, { email = it.take(256) }, KeyboardType.Email)
                         OutlinedTextField(
                             password, { password = it.take(128) }, Modifier.fillMaxWidth(),
                             label = { Text("Mật khẩu") }, singleLine = true, shape = MaterialTheme.shapes.medium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            ),
                             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -191,7 +200,7 @@ internal fun AuthScreen(model: AidModel, welcome: Boolean, close: () -> Unit, no
             Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(shape = CircleShape, color = Color(0xEEFFF5E9)) {
+            Surface(shape = CircleShape, color = Color(0xF3E9F5EC)) {
                 LanguageSwitch(onPhoto = true)
             }
             if (formOpen || welcome) {

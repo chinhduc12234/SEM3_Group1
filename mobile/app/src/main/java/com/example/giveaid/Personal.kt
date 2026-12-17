@@ -1,7 +1,5 @@
 package com.example.giveaid
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -10,13 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -54,7 +47,7 @@ internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit, initialTab:
     var pending by rememberSaveable { mutableStateOf("") }
     val state = formState()
     Screen {
-        Section("Lịch sử của bạn")
+        EditorialBanner("Lịch sử của bạn", "")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { index, label ->
                 SegmentedButton(tab == index, { tab = index; page = 1 }, SegmentedButtonDefaults.itemShape(index, labels.size)) { Text(label) }
@@ -63,19 +56,18 @@ internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit, initialTab:
         if (tab == 0) VolunteerTasks(gateway, open)
         Feedback(state)
         Load(tab, page, live = true, fetch = { gateway.get(paths[tab] + "?page=$page").rows() }) { rows, reload ->
-            if (rows.isEmpty()) Text("Chưa có dữ liệu ở trang này.")
+            if (rows.isEmpty()) AidEmpty("Chưa có dữ liệu ở trang này.")
             rows.forEach { row ->
                 val id = row.text("id")
                 val campaign = row.text("campaignId")
                 val status = row.text("status")
                 val title = row.text("campaignTitle").ifEmpty { row.text("targetName") }
-                ElevatedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AidPanel {
                         if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium)
                         else if (campaign.isNotEmpty()) Load(campaign, fetch = { gateway.optional("/api/campaigns/$campaign") }) { data, _ ->
                             Text(data?.text("title") ?: "Chiến dịch tình nguyện", style = MaterialTheme.typography.titleMedium)
                         }
-                        Text(statusLabel(status))
+                        AidLabel(statusLabel(status), warm = status in setOf("PENDING", "OTP_PENDING", "WAITLIST", "WAITLISTED"))
                         if (tab == 1) Text(currency(row.amount("amount")) + " · " + row.text("reference"))
                         if (tab == 2) {
                             Text(row.text("quantity") + " " + copy(row.text("unit")))
@@ -105,7 +97,6 @@ internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit, initialTab:
                             }
                         }
                         if (campaign.isNotEmpty()) TextButton({ open("campaign|$campaign") }) { Text("Xem chiến dịch") }
-                    }
                 }
             }
             if (pending.isNotEmpty()) AlertDialog(
@@ -133,22 +124,25 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
     var selected by rememberSaveable { mutableStateOf("") }
     Screen {
         Load(page, live = true, fetch = { gateway.get("/api/notifications?page=$page") as JSONObject }) { inbox, reload ->
-            Section("Thông báo", inbox.optInt("unreadCount").toString() + copy(" chưa đọc"))
+            EditorialBanner("Thông báo", inbox.optInt("unreadCount").toString() + copy(" chưa đọc"))
             Feedback(state)
             if (inbox.optInt("unreadCount") > 0) TextButton({
                 state.run { gateway.put("/api/notifications/read-all", json("through" to inbox.text("asOf"))); reload() }
             }, enabled = !state.busy) { Text("Đánh dấu tất cả đã đọc") }
             val items = inbox.rows("items")
-            if (items.isEmpty()) Text("Bạn chưa có thông báo ở trang này.")
+            if (items.isEmpty()) AidEmpty("Bạn chưa có thông báo ở trang này.", icon = 3)
             items.forEach { row ->
-                HorizontalDivider()
-                ListItem(headlineContent = { Text(notificationCopy(row.text("title"))) },
-                    supportingContent = { Text(notificationCopy(row.text("message")), maxLines = 2) },
-                    overlineContent = { if (row.isNull("readAt")) Text("Chưa đọc") },
-                    trailingContent = { TextButton({
+                val unread = row.isNull("readAt")
+                AidPanel(tinted = unread) {
+                    if (unread) AidLabel("Chưa đọc")
+                    Text(notificationCopy(row.text("title")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(notificationCopy(row.text("message")), maxLines = 2,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    TextButton({
                         selected = row.text("id")
-                        if (row.isNull("readAt")) state.run { gateway.put("/api/notifications/$selected/read"); reload() }
-                    }, enabled = !state.busy) { Text("Mở") } })
+                        if (unread) state.run { gateway.put("/api/notifications/$selected/read"); reload() }
+                    }, enabled = !state.busy) { Text("Mở") }
+                }
             }
             items.firstOrNull { it.text("id") == selected }?.let { row ->
                 val campaign = Regex("""^/chien-dich/([\da-fA-F-]{36})(?:[?#].*)?$""").matchEntire(row.text("url"))?.groupValues?.get(1)
@@ -188,15 +182,14 @@ internal fun ProfileScreen(model: AidModel, user: JSONObject, open: (String) -> 
     val gateway = model.gateway
     Screen {
         ProfileHeader(gateway, user) { open("profile|") }
-        ActionTile("Hoạt động", 2, Modifier.fillMaxWidth(), warm = true) { open("history|") }
+        AidMenuItem("Hoạt động", 2) { open("history|") }
         Load(user.text("id"), live = true, fetch = { assignedCampaigns(gateway, user.text("id")) }) { campaigns, _ ->
             if (campaigns.isNotEmpty()) {
-                ActionTile("Quản lý nhóm", 4, Modifier.fillMaxWidth(),
+                AidMenuItem("Quản lý nhóm", 4,
                     detail = "Xem hoạt động của đội và gửi cập nhật cho ban tổ chức.") { open("team|") }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ActionTile("Đổi mật khẩu", 2, Modifier.fillMaxWidth()) { open("password|") }
+        AidMenuItem("Đổi mật khẩu", 4) { open("password|") }
         Feedback(state)
         TextButton({ state.run { model.signOut() } }, Modifier.fillMaxWidth(), enabled = !state.busy) {
             Text("Đăng xuất", color = MaterialTheme.colorScheme.error)
@@ -207,33 +200,25 @@ internal fun ProfileScreen(model: AidModel, user: JSONObject, open: (String) -> 
 @Composable
 private fun ProfileHeader(gateway: Gateway, user: JSONObject, edit: () -> Unit) {
     val avatarRevision = rememberResumeRevision()
-    ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Box(Modifier.fillMaxWidth().height(182.dp)) {
-            Image(painterResource(R.drawable.giveaid_profile), null, Modifier.fillMaxWidth().height(143.dp),
-                contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxWidth().height(143.dp).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Forest.copy(alpha = .52f)))))
-            Surface(Modifier.align(Alignment.BottomCenter).size(82.dp), shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
-                Box(Modifier.padding(4.dp).clip(CircleShape)) {
+    AidPanel(tinted = true) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(Modifier.size(66.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+                Box(Modifier.padding(3.dp).clip(CircleShape)) {
                     BrandMark(Modifier.matchParentSize())
                     RemotePhoto(gateway, "/api/auth/profile/avatar", copy("Ảnh đại diện"),
                         Modifier.matchParentSize(), avatarRevision.intValue)
                 }
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val name = user.text("fullName").ifBlank { user.text("email") }
+                Text(name, style = MaterialTheme.typography.titleLarge)
+                if (name != user.text("email")) Text(user.text("email"), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            val name = user.text("fullName").ifBlank { user.text("email") }
-            androidx.compose.material3.Text(name, style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (name != user.text("email")) Text(user.text("email"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(3.dp))
-            Primary("Chỉnh sửa thông tin cá nhân", action = edit)
-        }
+        Spacer(Modifier.height(4.dp))
+        Primary("Chỉnh sửa thông tin cá nhân", action = edit)
     }
 }
 

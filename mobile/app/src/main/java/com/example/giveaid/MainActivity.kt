@@ -29,14 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,7 +56,7 @@ class MainActivity : ComponentActivity() {
             val model = remember { ViewModelProvider(this)[AidModel::class.java] }
             GiveAidTheme {
                 CompositionLocalProvider(LocalLanguage provides model.language) {
-                    LocalGatewayPermission { GiveAid(model, this) }
+                    LocalGatewayPermission(this) { GiveAid(model, this) }
                 }
             }
         }
@@ -65,7 +64,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LocalGatewayPermission(content: @Composable () -> Unit) {
+private fun LocalGatewayPermission(activity: ComponentActivity, content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val permission = "android.permission.ACCESS_LOCAL_NETWORK"
     val host = remember { java.net.URI(BuildConfig.API_ROOT).host.orEmpty() }
@@ -77,13 +76,23 @@ private fun LocalGatewayPermission(content: @Composable () -> Unit) {
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     if (granted) content()
-    else Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Screen {
-            LanguageSwitch()
-            Section("Kết nối máy chủ Give-AID", "Bản phát triển dùng máy chủ trong mạng nội bộ. Cho phép Android truy cập mạng cục bộ để kết nối.")
-            Primary("Cho phép kết nối") {
-                if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) granted = true
-                else launcher.launch(permission)
+    else {
+        val dark = isSystemInDarkTheme()
+        SideEffect {
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .isAppearanceLightStatusBars = !dark
+        }
+        Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
+            Screen {
+                LanguageSwitch()
+                AidPanel {
+                    Section("Kết nối máy chủ Give-AID",
+                        "Bản phát triển dùng máy chủ trong mạng nội bộ. Cho phép Android truy cập mạng cục bộ để kết nối.")
+                    Primary("Cho phép kết nối") {
+                        if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) granted = true
+                        else launcher.launch(permission)
+                    }
+                }
             }
         }
     }
@@ -124,33 +133,6 @@ internal class AidModel(application: Application) : AndroidViewModel(application
         gateway.clearLocalSession()
         _account.value = null
     }
-}
-
-@Composable
-private fun GiveAidTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) darkColorScheme(
-        primary = Color(0xFF8DD8B6), onPrimary = Color(0xFF003824),
-        primaryContainer = Color(0xFF164E38), onPrimaryContainer = Color(0xFFCCF5DF),
-        secondary = Color(0xFFF1BC70), secondaryContainer = Color(0xFF264538), onSecondaryContainer = Color(0xFFD8ECDD),
-        background = Color(0xFF101A16), surface = Color(0xFF15221B), onSurface = Color(0xFFE0ECE3),
-        tertiary = Apricot, tertiaryContainer = Color(0xFF563623), onTertiaryContainer = Color(0xFFFFDCBD),
-        surfaceVariant = Color(0xFF304238), onSurfaceVariant = Color(0xFFBBCAC0), surfaceContainer = Color(0xFF1B2920),
-        surfaceContainerLow = Color(0xFF18251D), surfaceContainerHigh = Color(0xFF24342B), outline = Color(0xFF84988B)
-    ) else lightColorScheme(
-        primary = Color(0xFF22674B), onPrimary = Color.White,
-        primaryContainer = Color(0xFFDCEEE1), onPrimaryContainer = Color(0xFF173D2D),
-        secondary = Color(0xFF81501B), secondaryContainer = Color(0xFFD7EADF), onSecondaryContainer = Color(0xFF173D2D),
-        background = Color(0xFFFFFBF6), surface = Color(0xFFFFFBF6), onBackground = Color(0xFF18352B),
-        tertiary = Color(0xFF954A12), tertiaryContainer = Color(0xFFFFE5CD), onTertiaryContainer = Color(0xFF69330C),
-        surfaceVariant = Color(0xFFE9EFE7), onSurface = Color(0xFF18352B), onSurfaceVariant = Color(0xFF485B50),
-        surfaceContainer = Color(0xFFF3F0E9), surfaceContainerLow = Color(0xFFF9F5EE),
-        surfaceContainerHigh = Color(0xFFECEAE0), outline = Color(0xFF728378), outlineVariant = Color(0xFFDADDD2)
-    )
-    MaterialTheme(colorScheme = colors, shapes = Shapes(
-        extraSmall = RoundedCornerShape(9.dp), small = RoundedCornerShape(13.dp),
-        medium = RoundedCornerShape(17.dp), large = RoundedCornerShape(24.dp),
-        extraLarge = RoundedCornerShape(32.dp)
-    ), content = content)
 }
 
 private enum class Destination(val label: String, val icon: Int) {
@@ -232,7 +214,6 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
     val welcome = !restoring && account == null && !guest && current == null
     val authenticating = welcome || route == "login"
     val dark = isSystemInDarkTheme()
-    val feedTab = current == null && tab == Destination.FEED
     SideEffect {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView)
             .isAppearanceLightStatusBars = !dark && !authenticating && !restoring
@@ -255,38 +236,38 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
         else -> if (tab == Destination.HOME) "Give-AID" else tab.label
     }
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            if (!authenticating && !restoring) TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (feedTab) feedSurface() else MaterialTheme.colorScheme.surface
-                ),
-                expandedHeight = if (feedTab) 68.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (current == null && tab == Destination.HOME) BrandMark(Modifier.size(36.dp))
-                        Text(title, Modifier.padding(start = if (feedTab) 4.dp else 0.dp),
-                            fontWeight = FontWeight.Bold, maxLines = 1,
-                            style = if (feedTab) MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-.8).sp)
-                                    else MaterialTheme.typography.titleLarge)
-                    }
-                },
-                navigationIcon = {
-                    if (current != null) {
-                        val label = copy("Quay lại")
-                        IconButton(back, Modifier.semantics { contentDescription = label }) { TabIcon(6) }
-                    }
-                },
-                actions = {
-                    if (current == null) {
-                        val label = copy("Thông báo")
-                        IconButton({ open("inbox|") }, Modifier.semantics { contentDescription = label }) {
-                            BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { TabIcon(3) }
+            if (!authenticating && !restoring) Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                    expandedHeight = 62.dp,
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            if (current == null && tab == Destination.HOME) BrandMark(Modifier.size(36.dp))
+                            Text(title, maxLines = 2, style = MaterialTheme.typography.titleLarge)
                         }
+                    },
+                    navigationIcon = {
+                        if (current != null) {
+                            val label = copy("Quay lại")
+                            IconButton(back, Modifier.semantics { contentDescription = label }) { TabIcon(6) }
+                        }
+                    },
+                    actions = {
+                        if (current == null) {
+                            val label = copy("Thông báo")
+                            IconButton({ open("inbox|") }, Modifier.semantics { contentDescription = label }) {
+                                BadgedBox(badge = {
+                                    if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) }
+                                }) { TabIcon(3) }
+                            }
+                        }
+                        Box(Modifier.padding(end = 8.dp)) { LanguageSwitch() }
                     }
-                    if (feedTab) Box(Modifier.padding(end = 12.dp)) { LanguageSwitch(onPhoto = dark) }
-                    else LanguageSwitch()
-                }
-            )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         snackbarHost = {
             SnackbarHost(messages) { data ->
@@ -297,17 +278,17 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
             if (current == null && !authenticating && !restoring) {
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavigationBar(containerColor = if (feedTab) feedSurface() else MaterialTheme.colorScheme.surface) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                         Destination.entries.forEach { destination ->
                             val active = tab == destination
                             NavigationBarItem(active, { tab = destination },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedTextColor = MaterialTheme.colorScheme.tertiary,
-                                    selectedIconColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    indicatorColor = MaterialTheme.colorScheme.tertiaryContainer
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
                                 ),
                                 icon = { TabIcon(destination.icon) },
-                                label = { Text(destination.label, maxLines = 1,
+                                label = { Text(destination.label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium) })
                         }
                     }
@@ -360,8 +341,8 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                 }
                 holder.SaveableStateProvider(current ?: "tab-$tab") {
                     val screen = current ?: tab.name
-                    val opacity = remember(screen) { Animatable(0.55f) }
-                    LaunchedEffect(screen) { opacity.animateTo(1f, tween(200)) }
+                    val opacity = remember(screen) { Animatable(0.88f) }
+                    LaunchedEffect(screen) { opacity.animateTo(1f, tween(180)) }
                     Box(Modifier.weight(1f).fillMaxWidth().alpha(opacity.value)) {
                         val gateway = model.gateway
                         val id = current?.substringAfter('|').orEmpty()
@@ -445,14 +426,20 @@ internal fun TabIcon(index: Int) {
 
 @Composable
 internal fun Screen(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)
-        .padding(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().verticalScroll(scroll)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
 }
 
 @Composable
 internal fun Section(title: String, detail: String = "") {
-    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-    if (detail.isNotBlank()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -517,7 +504,15 @@ private fun feedbackMessage(value: String) = if (LocalCoordinator.current) workC
 
 @Composable internal fun Feedback(state: FormState) {
     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (state.message.isNotEmpty()) Text(feedbackMessage(state.message), color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    if (state.message.isNotEmpty()) {
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = if (state.failed) colors.errorContainer else colors.primaryContainer,
+            contentColor = if (state.failed) colors.onErrorContainer else colors.onPrimaryContainer) {
+            Text(feedbackMessage(state.message), Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable internal fun <T> Load(
@@ -534,8 +529,10 @@ private fun feedbackMessage(value: String) = if (LocalCoordinator.current) workC
     when {
         ready == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
         ready.isFailure -> {
-            Text(feedbackMessage(errorMessage(ready.exceptionOrNull() as Exception)), color = MaterialTheme.colorScheme.error)
-            OutlinedButton(state::refresh) { Text("Thử lại") }
+            AidPanel(tinted = true) {
+                Text(feedbackMessage(errorMessage(ready.exceptionOrNull() as Exception)), color = MaterialTheme.colorScheme.error)
+                OutlinedButton(state::refresh) { Text("Thử lại") }
+            }
         }
         else -> content(ready.getOrThrow(), state::refresh)
     }

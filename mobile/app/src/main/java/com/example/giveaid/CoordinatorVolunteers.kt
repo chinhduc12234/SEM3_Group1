@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
     val root = "/api/volunteers/campaigns/$campaignId"
@@ -46,7 +47,8 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
                     view.optInt("approvedVolunteers"), view.optInt("pendingRegistrations")))
             }
             TextButton(refresh) { Text("Tải lại") }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 mapOf("" to "Nhóm", "PENDING" to "Chờ duyệt", "WAITLISTED" to "Danh sách chờ",
                     "APPROVED" to "Đã xếp nhóm", "REJECTED" to "Đã từ chối").forEach { (value, label) ->
                     FilterChip(status == value, { status = value; page = 1 }, { Text(label) })
@@ -64,9 +66,7 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
                                 group.optInt("target"), group.optInt("confirmedCount")))
                             val target = group.optInt("target")
                             if (target > 0) {
-                                val progress by androidx.compose.animation.core.animateFloatAsState(
-                                    (group.optInt("assignedCount").toFloat() / target).coerceIn(0f, 1f), label = "Group progress")
-                                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+                                AidMeter(group.optInt("assignedCount").toFloat() / target)
                             }
                             Text(listOf(group.text("teamName"), group.text("teamLeaderName"), group.text("date"))
                                 .filter(String::isNotBlank).joinToString(" · "))
@@ -92,10 +92,11 @@ internal fun CoordinatorVolunteers(api: Gateway, campaignId: String) {
                             }
                         }
                     }
-                    item {
+                    val hasNext = page * 12 < result.optInt("totalCount")
+                    if (page > 1 || hasNext) item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton({ page-- }, enabled = page > 1) { Text("Trước") }
-                            TextButton({ page++ }, enabled = page * 12 < result.optInt("totalCount")) { Text("Sau") }
+                            TextButton({ page++ }, enabled = hasNext) { Text("Sau") }
                         }
                     }
                 }

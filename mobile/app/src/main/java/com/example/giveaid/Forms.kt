@@ -34,6 +34,11 @@ internal fun Field(label: String, value: String, change: (String) -> Unit, type:
     multiline: Boolean = false, error: String = "") {
     OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = !multiline,
         shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+        ),
         isError = error.isNotEmpty(), supportingText = if (error.isNotEmpty()) {{ Text(error) }} else null,
         keyboardOptions = KeyboardOptions(keyboardType = type),
         visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None)
@@ -73,7 +78,7 @@ internal fun MoneyScreen(gateway: Gateway, id: String, next: (String) -> Unit) {
                 ChooseTarget(rows, target) { selected = it; request = UUID.randomUUID().toString() }
                 val remaining = target.amount("remainingAmount")
                 val value = amount.toLongOrNull()
-                Text(copy("Còn cần ") + currency(remaining))
+                AidLabel(copy("Còn cần ") + currency(remaining), warm = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(100_000L, 200_000L, 500_000L).filter { it <= remaining }.forEach { preset ->
                         FilterChip(selected = value == preset, onClick = {
