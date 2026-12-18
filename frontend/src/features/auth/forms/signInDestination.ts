@@ -29,7 +29,7 @@ export async function getWorkspaceSignInDestination(returnTo: string | null, isA
     if (!isAdmin && memberships.length === 1) {
       const membership = memberships[0];
       const memberOnly = membership.roles?.some((role) => ["STAFF", "SURVEY_STAFF"].includes(role)) &&
-        !membership.roles?.some((role) => ["OWNER", "ORGANIZATION_MANAGER", "CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role));
+        !membership.roles?.some((role) => ["OWNER", "CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER"].includes(role));
       return `/organizations/${membership.id}/manage${memberOnly ? "/field-work" : ""}`;
     }
     if (!isAdmin && (memberships.length > 1 ||

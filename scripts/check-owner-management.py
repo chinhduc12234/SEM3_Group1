@@ -23,7 +23,7 @@ def main():
     org = fixture.organization(owner, admin, 'Owner Management')['id']
     other = fixture.organization(outsider, admin, 'Other Management')['id']
     for account, role in ((manager, 'CAMPAIGN_MANAGER'), (ops, 'VOLUNTEER_COORDINATOR'),
-                          (finance, 'FINANCE_MANAGER'), (lead, 'STAFF'), (resolver, 'ORGANIZATION_MANAGER')):
+                          (finance, 'FINANCE_MANAGER'), (lead, 'STAFF'), (resolver, 'STAFF')):
         fixture.invite(org, owner, account, [role])
     today = dt.datetime.now(setup.VN).date()
     tomorrow = today + dt.timedelta(days=1)
@@ -73,12 +73,13 @@ def main():
     assert api('GET', feedback + '/mine', rt)['totalCount'] == 1
     assert api('GET', feedback + '/mine', xt)['items'] == []
     api('GET', queue, xt, expected=404)
-    assert api('GET', queue, resolver['token'])['items'] == []
+    api('GET', queue, resolver['token'], expected=403)
     pending, = api('GET', queue + '?state=NEW', ot)['items']
     choices = api('GET', queue + '/assignees', ot)
-    assert {owner['id'], resolver['id']} == {item['userId'] for item in choices}
+    assert {owner['id']} == {item['userId'] for item in choices}
     assignment_path = f"{queue}/{entry['id']}/assign"
-    assignment = {**setup.version(pending), 'category': 'SERVICE', 'userId': resolver['id']}
+    assignment = {**setup.version(pending), 'category': 'SERVICE', 'userId': owner['id']}
+    api('PUT', assignment_path, ot, {**assignment, 'userId': resolver['id']}, 400)
     api('PUT', assignment_path, ot, {**assignment, 'userId': outsider['id']}, 400)
     with ThreadPoolExecutor(max_workers=2) as pool:
         writes = [pool.submit(api, 'PUT', assignment_path, ot, assignment, (200, 409)) for _ in range(2)]
@@ -89,9 +90,10 @@ def main():
     assert api('POST', feedback, rt, request)['id'] == entry['id']
     api('PUT', assignment_path, ot, assignment, 409)
     api('PUT', assignment_path.replace(org, other), xt, assignment, 404)
-    assert api('GET', queue, resolver['token'])['totalCount'] == 1
+    api('GET', queue, resolver['token'], expected=403)
     resolution = 'The coordinator provided the updated time and venue in the fixture.'
-    api('PUT', f"{queue}/{entry['id']}/resolve", resolver['token'], {**setup.version(assigned), 'resolution': resolution})
+    api('PUT', f"{queue}/{entry['id']}/resolve", resolver['token'], {**setup.version(assigned), 'resolution': resolution}, 403)
+    api('PUT', f"{queue}/{entry['id']}/resolve", ot, {**setup.version(assigned), 'resolution': resolution})
     closed, = api('GET', feedback + '/mine', rt)['items']
     assert closed['state'] == 'RESOLVED' and closed['resolution'] == resolution and closed['assignedTo'] is None
     audit_entries = api('GET', f'{audit}?{date_query}&action=FEEDBACK_RESOLVED', ot)['items']

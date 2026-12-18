@@ -118,7 +118,7 @@ internal fun HistoryScreen(gateway: Gateway, open: (String) -> Unit, initialTab:
 }
 
 @Composable
-internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
+internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit, privateWork: Boolean = false) {
     val state = formState()
     var page by rememberSaveable { mutableIntStateOf(1) }
     var selected by rememberSaveable { mutableStateOf("") }
@@ -135,8 +135,8 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
                 val unread = row.isNull("readAt")
                 AidPanel(tinted = unread) {
                     if (unread) AidLabel("Chưa đọc")
-                    Text(notificationCopy(row.text("title")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(notificationCopy(row.text("message")), maxLines = 2,
+                    Text(if (privateWork) workCopy(row.text("title")) else notificationCopy(row.text("title")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (privateWork) workCopy(row.text("message")) else notificationCopy(row.text("message")), maxLines = 2,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     TextButton({
                         selected = row.text("id")
@@ -145,11 +145,12 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
                 }
             }
             items.firstOrNull { it.text("id") == selected }?.let { row ->
-                val campaign = Regex("""^/chien-dich/([\da-fA-F-]{36})(?:[?#].*)?$""").matchEntire(row.text("url"))?.groupValues?.get(1)
-                AlertDialog(onDismissRequest = { selected = "" }, title = { Text(notificationCopy(row.text("title"))) },
-                    text = { Text(notificationCopy(row.text("message"))) }, confirmButton = {
-                        TextButton({ selected = ""; if (campaign != null) open("campaign|$campaign") }) {
-                            Text(if (campaign == null) "Đóng" else "Xem chiến dịch")
+                val campaign = if (privateWork) null else Regex("""^/chien-dich/([\da-fA-F-]{36})(?:[?#].*)?$""").matchEntire(row.text("url"))?.groupValues?.get(1)
+                val pledge = if (privateWork) null else Regex("""^/account/payments\?pledge=([\da-fA-F-]{36})$""").matchEntire(row.text("url"))?.groupValues?.get(1)
+                AlertDialog(onDismissRequest = { selected = "" }, title = { Text(if (privateWork) workCopy(row.text("title")) else notificationCopy(row.text("title"))) },
+                    text = { Text(if (privateWork) workCopy(row.text("message")) else notificationCopy(row.text("message"))) }, confirmButton = {
+                        TextButton({ selected = ""; if (pledge != null) open("appointment|$pledge") else if (campaign != null) open("campaign|$campaign") }) {
+                            Text(if (pledge != null) "Xem lịch giao hiện vật" else if (campaign == null) "Đóng" else "Xem chiến dịch")
                         }
                     }, dismissButton = { if (campaign != null) TextButton({ selected = "" }) { Text("Đóng") } })
             }
@@ -165,6 +166,14 @@ internal fun InboxScreen(gateway: Gateway, open: (String) -> Unit) {
 private fun notificationCopy(source: String): String {
     val locale = LocalLanguage.current.locale
     if (locale != "en") return source
+    val received = Regex("""^Chiến dịch (.+?) đã ghi nhận thêm (.+?) (.+?) cho khoản (.+?); tổng đã nhận (.+?) (.+?)\.$""").matchEntire(source)
+    if (received != null) {
+        val campaign = publicCopy(received.groupValues[1])
+        val unit = publicCopy(received.groupValues[3])
+        val target = publicCopy(received.groupValues[4])
+        val totalUnit = publicCopy(received.groupValues[6])
+        return "$campaign received ${received.groupValues[2]} $unit for $target. Total received: ${received.groupValues[5]} $totalUnit."
+    }
     val donation = Regex("""^Khoản ủng hộ ([\d.,]+) đ cho (.+?) trong chiến dịch (.+?) đã được ghi nhận\.$""")
         .matchEntire(source)
     if (donation != null) {

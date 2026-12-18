@@ -61,7 +61,7 @@ export default function WorkspaceProfileScreen() {
         <DashboardHeading title="Thông tin tổ chức"
           description="Thông tin giới thiệu và liên hệ. Tên pháp lý, số đăng ký và thông tin đại diện chỉ thay đổi qua xét duyệt." />
         {!data.canEdit && (
-          <p className="notice">Chỉ chủ tổ chức và quản lý tổ chức được cập nhật phần này.</p>
+          <p className="notice">Chỉ chủ tổ chức được cập nhật phần này.</p>
         )}
         <form data-ui="profile" onSubmit={save}>
           <section className="panel">

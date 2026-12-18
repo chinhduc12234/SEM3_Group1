@@ -7,7 +7,7 @@ import styles from "@/features/account/Account.module.css";
 import InKindAppointmentCode from "@/features/campaigns/components/donation/InKindAppointmentCode";
 import { appointmentTime, defaultReceivingTimezone, displayReceivingTime, type InKindAppointment, type InKindPoint } from "@/features/campaigns/components/donation/inKind";
 import Protected from "@/features/auth/components/Protected";
-import { api } from "@/shared/api/api";
+import { api, ApiError } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { ProcessSteps, ProgressTrack, StatusPill } from "@/shared/ui/StatusVisuals";
 import { ActivityList, ActivityPager, historyTime, useActivityList } from "../components/AccountActivity";
@@ -21,7 +21,7 @@ type Payment = { id: string; campaignId: string; campaignTitle: string; targetNa
 type Pledge = InKindAppointment;
 
 const statuses: Record<string, string> = {
-  PENDING: "Đang chờ", OTP_PENDING: "Chờ OTP", CONFIRMED: "Đã xác nhận", EXPIRED: "Hết hạn",
+  PENDING: "Đang chờ", OTP_PENDING: "Chờ OTP", CONFIRMED: "Chưa đối soát thanh toán", EXPIRED: "Hết hạn",
   RESCHEDULE_REQUIRED: "Cần chọn lịch mới", APPROVED: "Đang hẹn giao", RECEIVED: "Đã nhận đủ", REJECTED: "Đã từ chối", CANCELLED: "Đã hủy",
 };
 const duration = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
@@ -36,14 +36,15 @@ const paymentRestrictions: Partial<Record<ParticipationCampaignStatus, string>> 
 };
 
 function PaymentRow({ row, campaignStatus }: { row: Payment; campaignStatus?: ParticipationCampaignStatus }) {
+  const { t } = useLocale();
   const { pending, status, canContinue } = paymentRowState(row.status, row.expiresAt, campaignStatus);
   return <div id={"payment-" + row.id}>
     <strong><span data-public-translation="">{row.campaignTitle}</span> · {duration.format(row.amount)}</strong>
-    <StatusPill tone={status === "CONFIRMED" ? "positive" : pending ? "warning" : "neutral"}>{statuses[status] ?? status}</StatusPill>
-    <span>{row.targetName} · Sandbox</span>
+    <StatusPill tone={status === "CONFIRMED" ? "neutral" : pending ? "warning" : "neutral"}>{t(statuses[status] ?? status)}</StatusPill>
+    <span>{row.targetName}</span>
     <span>Mã tham chiếu {row.reference}{row.confirmedAt && " · " + historyTime(row.confirmedAt)}</span>
     {pending && campaignStatus && paymentRestrictions[campaignStatus] && <span>{paymentRestrictions[campaignStatus]}</span>}
-    {canContinue && <Link href={`/chien-dich/${row.campaignId}?tham-gia=ung-ho&donation=${row.id}`}>Tiếp tục xác nhận OTP</Link>}
+    {canContinue && <Link href={`/chien-dich/${row.campaignId}?tham-gia=ung-ho&donation=${row.id}`}>{t("Tiếp tục xác nhận thanh toán")}</Link>}
     <Link href={`/chien-dich/${row.campaignId}`}>Mở chiến dịch</Link>
   </div>;
 }
@@ -78,7 +79,12 @@ function Payments() {
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams(window.location.search);
-    const report = (error: Error) => { if (!controller.signal.aborted) setDetailError(error.message); };
+    const report = (error: Error) => {
+      if (controller.signal.aborted) return;
+      setDetailError(error instanceof ApiError && error.status === 404
+        ? t("This confirmation is not available in the signed-in Give-AID account. Sign in with the account that received this email.")
+        : error.message);
+    };
     const paymentId = query.get("payment"), pledgeId = query.get("pledge");
     if (paymentId) api<Payment>("/api/donations/" + encodeURIComponent(paymentId), { signal: controller.signal }).then(setPayment).catch(report);
     if (pledgeId) api<Pledge>(pledgePath + "/" + encodeURIComponent(pledgeId), { signal: controller.signal }).then(setPledge).catch(report);
@@ -116,7 +122,7 @@ function Payments() {
 
   return <div className={styles.accountSubpage}>
     <header className={`${styles.accountPageHeading} ${styles.activityHero}`}><h1>Ủng hộ của tôi</h1>
-      <p>Theo dõi giao dịch sandbox, lịch giao và số hiện vật được tiếp nhận.</p></header>
+      <p>Theo dõi hồ sơ ủng hộ, lịch giao và số hiện vật được tiếp nhận.</p></header>
     {detailError && <p role="alert">{detailError}</p>}
     {(paymentCampaigns.error || paymentDetailCampaign.error) && <p role="status">
       Chưa kiểm tra được trạng thái chiến dịch cho giao dịch đang chờ.{" "}
@@ -135,7 +141,7 @@ function Payments() {
       {goods.error && <p role="alert">{goods.error} <button onClick={goods.reload}>Tải lại</button></p>}
       {goods.loading ? <p role="status">Đang tải lịch giao…</p> : !goods.error && goods.rows.length === 0 && <p>Chưa có lịch giao trên trang này.</p>}
       {goods.rows.map((row) => <div key={row.id} data-active={pledge?.id === row.id}><strong>{row.targetName}</strong>
-        <StatusPill tone={pledgeTone(row.status)}>{statuses[row.status] ?? row.status}</StatusPill>
+        <StatusPill tone={pledgeTone(row.status)}>{t(statuses[row.status] ?? row.status)}</StatusPill>
         <span>Đã nhận {row.receivedQuantity}/{row.quantity} {row.unit}</span>
         {row.scheduledAt && <span>{row.status === "RESCHEDULE_REQUIRED" ? "Lịch giao cũ" : "Lịch giao"} {historyTime(row.scheduledAt)}</span>}
         <button type="button" aria-expanded={pledge?.id === row.id} aria-controls="pledge-detail" disabled={busy}
@@ -144,7 +150,7 @@ function Payments() {
       <ActivityPager page={goods.page} next={goods.rows.length === 20} disabled={goods.loading || busy} onChange={goods.setPage} />
     </ActivityList>
     {pledge && <ActivityList id="pledge-detail" title={pledge.targetName}>
-      <p><StatusPill tone={pledgeTone(pledge.status)}>{statuses[pledge.status] ?? pledge.status}</StatusPill></p>
+      <p><StatusPill tone={pledgeTone(pledge.status)}>{t(statuses[pledge.status] ?? pledge.status)}</StatusPill></p>
       {["APPROVED", "RECEIVED"].includes(pledge.status) &&
         <ProcessSteps labels={pledgeSteps} current={pledge.receivedQuantity > 0 ? 2 : 1} finished={pledge.status === "RECEIVED"} />}
       <p><strong>Đã nhận {pledge.receivedQuantity}/{pledge.quantity} {pledge.unit}</strong></p>

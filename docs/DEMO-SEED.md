@@ -9,6 +9,8 @@ Use this seed only with the local Docker Compose development stack. It creates o
 | `finance.demo@giveaid.local` | `FINANCE_MANAGER` |
 | `staff.demo@giveaid.local` | `STAFF` |
 
+The seed uses currently assignable roles. Existing organization-manager memberships are handled by the [role retirement migration](ORGANIZATION-MANAGER-REMOVAL.md).
+
 Run from the repository root in PowerShell:
 
 ```powershell

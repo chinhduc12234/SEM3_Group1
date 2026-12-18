@@ -14,7 +14,7 @@ export default function WorkspaceFeedbackScreen() {
   const { data } = useWorkspace();
   const { t } = useLocale();
   const owner = data.roles.includes("OWNER");
-  const allowed = owner || data.roles.includes("ORGANIZATION_MANAGER");
+  const allowed = owner;
   const [state, setState] = useState("");
   const [page, setPage] = useState(1);
   const [queue, setQueue] = useState<PageResult<Feedback>>();

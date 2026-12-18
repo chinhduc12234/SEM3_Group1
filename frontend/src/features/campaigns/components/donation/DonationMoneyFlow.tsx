@@ -3,6 +3,7 @@ import type { PublicCampaignPlan } from "../../types/campaigns";
 import { StatusPill } from "@/shared/ui/StatusVisuals";
 import css from "./DonationPanel.module.css";
 import { money, type Donation } from "./donationTypes";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 
 const steps = ["Chọn khoản", "Thanh toán QR", "Hoàn tất"];
 const amounts = [100_000, 200_000, 500_000];
@@ -69,6 +70,7 @@ export function QrPayment({ donation, paymentCode, secondsLeft, busy, issuing, o
   onConfirm: () => void;
   onNewQr: () => void;
 }) {
+  const { t } = useLocale();
   const [qrImage, setQrImage] = useState("");
   useEffect(() => {
     let active = true;
@@ -80,10 +82,10 @@ export function QrPayment({ donation, paymentCode, secondsLeft, busy, issuing, o
     return () => { active = false; };
   }, [paymentCode]);
 
-  return <section className={css.payment} aria-label="Thanh toán mô phỏng">
+  return <section className={css.payment} aria-label="Thanh toán QR">
     <div className={css.paymentSummary}>
       <div><p>{donation.campaignTitle}</p><p>{donation.targetName}</p><strong>{money(donation.amount)}</strong></div>
-      <StatusPill tone={secondsLeft > 0 ? "warning" : "neutral"}>{secondsLeft > 0 ? "Đang chờ thanh toán" : "Mã QR đã hết hạn"}</StatusPill>
+      <StatusPill tone={secondsLeft > 0 ? "warning" : "neutral"}>{secondsLeft > 0 ? "Đang chờ xác nhận" : "Mã QR đã hết hạn"}</StatusPill>
       <p className={css.reference}>Mã giao dịch <code>{donation.reference}</code></p>
     </div>
     <div className={css.qrLayout}>
@@ -100,10 +102,9 @@ export function QrPayment({ donation, paymentCode, secondsLeft, busy, issuing, o
         </div>
       </div>
       <div className={css.qrInstructions}>
-        <p>Quét mã bằng camera hoặc trình quét Give-AID. Bạn cũng có thể xác nhận giao dịch thử ngay tại đây.</p>
-        <p>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
+        <p>{t("Quét mã bằng camera hoặc trình quét Give-AID. Email xác nhận sẽ được gửi tới email đã đăng ký với tài khoản của bạn.")}</p>
         {secondsLeft > 0 && <button type="button" className={css.primary} disabled={busy || issuing || !qrImage} onClick={onConfirm}>
-          {busy ? <><span className={css.spinner} aria-hidden="true" />Đang xác nhận…</> : "Xác nhận giao dịch thử"}
+          {busy ? <><span className={css.spinner} aria-hidden="true" />{t("Đang xác nhận…")}</> : t("Xác nhận giao dịch")}
         </button>}
         {secondsLeft <= 0 && <button type="button" className={css.primary} disabled={busy || issuing} onClick={onNewQr}>
           {issuing ? "Đang tạo mã…" : "Tạo mã QR mới"}
@@ -119,13 +120,14 @@ export function MoneyReceipt({ donation, onRestart, onVolunteer, onClose }: {
   onVolunteer: () => void;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   return <section className={css.receipt}>
     <header className={css.successIntro} role="status">
       <span className={css.successBadge} aria-hidden="true">✓</span>
-      <h2 id="donation-title">Đã ghi nhận ủng hộ mô phỏng</h2>
-      <p className={css.successThanks}>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
+      <h2 id="donation-title">{t("Đã ghi nhận ủng hộ")}</h2>
+      <p className={css.successThanks}>{t("Give-AID sẽ gửi email xác nhận tới email đã đăng ký với tài khoản của bạn.")}</p>
       <div className={css.receiptAmountBlock}>
-        <span>Số tiền đã xác nhận</span>
+        <span>{t("Số tiền được ghi nhận")}</span>
         <strong>{money(donation.amount)}</strong>
       </div>
     </header>

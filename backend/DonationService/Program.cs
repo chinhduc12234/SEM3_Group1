@@ -20,6 +20,12 @@ builder.Services.AddScoped<DonationAccountDirectory>();
 builder.Services.AddScoped<DonationSandboxPaymentService>();
 builder.Services.AddScoped<FundraisingProgressService>();
 builder.Services.AddScoped<InKindIntakeService>();
+builder.Services.AddScoped<DonationEmail>();
+builder.Services.AddHttpClient("donation-emailjs", client =>
+{
+    client.BaseAddress = new Uri("https://api.emailjs.com/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<InKindInventoryService>();
 builder.Services.AddScoped<DonationLaunchReadiness>();
 builder.Services.AddHttpClient("campaign-internal", client =>

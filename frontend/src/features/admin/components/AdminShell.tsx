@@ -43,12 +43,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             group: "Công cụ hệ thống",
           },
           {
-            href: "/admin/notifications",
-            label: "Thông báo",
-            icon: <Icon name="clock" />,
-            group: "Khác",
-          },
-          {
             href: "/",
             label: "Xem trang cộng đồng",
             icon: <Icon name="globe" />,

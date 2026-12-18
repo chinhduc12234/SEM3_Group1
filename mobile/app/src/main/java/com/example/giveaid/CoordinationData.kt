@@ -7,9 +7,19 @@ import org.json.JSONObject
 
 private const val ROLE = "VOLUNTEER_COORDINATOR"
 
-internal suspend fun coordinatorSpaces(api: Gateway): List<JSONObject> {
+internal suspend fun mobileWorkspaces(api: Gateway): List<JSONObject> {
     val memberships = api.get("/api/organizations/workspaces/mine") as JSONArray
-    return coordinatorMemberships(memberships)
+    return mobileMemberships(memberships)
+}
+
+internal fun mobileMemberships(memberships: JSONArray): List<JSONObject> =
+    (0 until memberships.length()).map(memberships::getJSONObject).filter { space ->
+        hasWorkspaceRole(space, "STAFF") || hasWorkspaceRole(space, ROLE)
+    }
+
+internal fun hasWorkspaceRole(space: JSONObject, role: String): Boolean {
+    val roles = space.getJSONArray("roles")
+    return (0 until roles.length()).any { roles.getString(it) == role }
 }
 
 internal fun coordinatorMemberships(memberships: JSONArray): List<JSONObject> =

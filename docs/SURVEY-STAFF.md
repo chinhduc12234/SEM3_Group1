@@ -13,7 +13,7 @@ Ngoài role và lời mời, Campaign Service đã có báo cáo khảo sát, �
 | Thu hồi lời mời đang chờ | Mọi lời mời trong tổ chức | Chỉ lời mời SURVEY_STAFF do chính mình gửi | Không |
 | Thay đổi vai trò/kích hoạt/khóa thành viên hiện có | Theo quy tắc Owner có sẵn | Không | Không |
 
-Role nhân sự được gán: ORGANIZATION_MANAGER, CAMPAIGN_MANAGER, VOLUNTEER_COORDINATOR, FINANCE_MANAGER, STAFF, SURVEY_STAFF. OWNER và ADMIN không được cấp từ form nhân sự, giữ nguyên quy tắc cũ. Không có ngoại lệ cho ADMIN khi gửi lời mời.
+Role nhân sự được gán hiện tại: CAMPAIGN_MANAGER, VOLUNTEER_COORDINATOR, FINANCE_MANAGER, STAFF. SURVEY_STAFF là vai trò tương thích lịch sử. OWNER và ADMIN không được cấp từ form nhân sự. Không có ngoại lệ cho ADMIN khi gửi lời mời.
 
 ## Luồng sử dụng
 

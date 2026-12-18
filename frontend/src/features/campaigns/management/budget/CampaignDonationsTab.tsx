@@ -91,7 +91,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
   async function exportConfirmed() {
     setExporting(true);
     setActionError("");
-    try { await downloadDocument(`/api/donations/manager/campaigns/${campaignId}/disclosure.csv`, "ke-khai-ung-ho-sandbox.csv"); }
+    try { await downloadDocument(`/api/donations/manager/campaigns/${campaignId}/disclosure.csv`, "ke-khai-ung-ho.csv"); }
     catch (failure) { setActionError((failure as Error).message); }
     finally { setExporting(false); }
   }
@@ -160,7 +160,7 @@ export default function CampaignDonationsTab({ campaignId, activities = [], read
       <button type="button" disabled={exporting} onClick={() => void exportConfirmed()}>
         {exporting ? "Đang xuất kê khai…" : "Tải CSV giao dịch đã xác nhận"}
       </button>
-      <p className="muted">Đây là số liệu môi trường thử nghiệm; không đại diện cho tiền thật đã vào tài khoản.</p></>}
+      <p className="muted">Các khoản này chưa được đối soát qua cổng thanh toán và không xác nhận tiền đã vào tài khoản.</p></>}
     </div>}
     {activeTab === "in-kind" && <div id="donation-panel-in-kind" role="tabpanel" aria-labelledby="donation-tab-in-kind" className={css.tabPanel}>
       {actionError && <p role="alert">{actionError}</p>}

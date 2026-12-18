@@ -68,9 +68,8 @@ public sealed class OrganizationFeedbackController(OrganizationDb db, WorkspaceA
     public async Task<object> Queue(Guid id, [RegularExpression("^(NEW|IN_PROGRESS|RESOLVED)$")] string? state,
         [Range(1, 10000)] int page = 1, CancellationToken ct = default)
     {
-        var owner = await RequireStaff(id, ct);
-        var query = db.Feedback.AsNoTracking().Where(row => row.OrganizationId == id &&
-            (owner || row.AssignedTo == Actor.UserId) && (state == null || row.State == state));
+        await access.Require(id, Actor, false, "OWNER");
+        var query = db.Feedback.AsNoTracking().Where(row => row.OrganizationId == id && (state == null || row.State == state));
         return await List(query, page, true, ct);
     }
 
@@ -108,10 +107,9 @@ public sealed class OrganizationFeedbackController(OrganizationDb db, WorkspaceA
     [HttpPut("workspace/feedback/{feedbackId:guid}/resolve")]
     public async Task<FeedbackView> Resolve(Guid id, Guid feedbackId, ResolveFeedback request, CancellationToken ct)
     {
-        var owner = await RequireStaff(id, ct);
+        await access.Require(id, Actor, false, "OWNER");
         var actor = Actor.UserId;
         var row = await Find(id, feedbackId, ct);
-        if (!owner && row.AssignedTo != actor) throw new ApiException(404, "Không tìm thấy phản hồi.");
         WorkspaceAccess.Match(row.Version, request.Version);
         if (row.State != "IN_PROGRESS") throw new ApiException(409, "Hãy phân công phản hồi trước khi ghi nhận kết quả.");
         if (request.Resolution.Trim().Length < 10) throw new ApiException(400, "Nhập kết quả từ 10 ký tự trở lên.");
@@ -123,17 +121,8 @@ public sealed class OrganizationFeedbackController(OrganizationDb db, WorkspaceA
         return View(row, true);
     }
 
-    private async Task<bool> RequireStaff(Guid id, CancellationToken ct)
-    {
-        var actor = Actor;
-        await access.Require(id, actor, false, "OWNER", "ORGANIZATION_MANAGER");
-        return await db.Members.AnyAsync(row => row.OrganizationId == id && row.UserId == actor.UserId &&
-            row.IsActive && row.Role == "OWNER", ct);
-    }
-
     private IQueryable<OrganizationMember> PotentialAssignees(Guid id) => db.Members.AsNoTracking().Where(row =>
-        row.OrganizationId == id && row.IsActive && row.UserId.HasValue && (row.Role == "OWNER" ||
-            row.Roles.Any(role => role.Role == "ORGANIZATION_MANAGER")));
+        row.OrganizationId == id && row.IsActive && row.UserId.HasValue && row.Role == "OWNER");
 
     private async Task<OrganizationFeedback> Find(Guid id, Guid feedbackId, CancellationToken ct) =>
         await db.Feedback.SingleOrDefaultAsync(row => row.Id == feedbackId && row.OrganizationId == id, ct)

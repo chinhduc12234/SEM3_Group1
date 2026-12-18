@@ -292,7 +292,15 @@ services:
       InternalApi__IdentityUrl: http://identity:8080/
       InternalApi__CampaignUrl: http://campaign:8080/
       InternalApi__NotificationUrl: http://notification:8080/
-      PaymentSandbox__Enabled: "true"
+      PaymentSandbox__Enabled: ${PAYMENT_SANDBOX_ENABLED:-true}
+      LivePayments__Enabled: ${LIVE_PAYMENTS_ENABLED:-false}
+      DonationEmail__Enabled: ${DONATION_EMAIL_ENABLED:-false}
+      DonationEmail__ServiceId: ${DONATION_EMAIL_SERVICE_ID:-}
+      DonationEmail__MoneyTemplateId: ${DONATION_EMAIL_MONEY_TEMPLATE_ID:-}
+      DonationEmail__GoodsTemplateId: ${DONATION_EMAIL_GOODS_TEMPLATE_ID:-}
+      DonationEmail__PublicKey: ${DONATION_EMAIL_PUBLIC_KEY:-}
+      DonationEmail__PrivateKey: ${DONATION_EMAIL_PRIVATE_KEY:-}
+      DonationEmail__WebsiteUrl: ${DONATION_EMAIL_WEBSITE_URL:-http://localhost:8081}
       PaymentSandbox__CheckoutBaseUrl: ${LOCAL_NETWORK_URL:-}
     volumes:
       - ./.secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro

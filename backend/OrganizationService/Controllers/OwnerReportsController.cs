@@ -219,7 +219,7 @@ public sealed class OwnerReportsController(OwnerDashboard dashboard, WorkspaceAc
         var (vi, en) = role switch
         {
             "OWNER" => ("Chủ tổ chức", "Organization owner"),
-            "ORGANIZATION_MANAGER" => ("Quản lý tổ chức", "Organization manager"),
+            "ORGANIZATION_MANAGER" => ("Quản lý tổ chức (đã ngừng sử dụng)", "Organization manager (retired)"),
             "CAMPAIGN_MANAGER" => ("Quản lý chiến dịch", "Campaign manager"),
             "VOLUNTEER_COORDINATOR" => ("Quản lý vận hành", "Volunteer coordinator"),
             "FINANCE_MANAGER" => ("Quản lý tài chính", "Finance manager"),

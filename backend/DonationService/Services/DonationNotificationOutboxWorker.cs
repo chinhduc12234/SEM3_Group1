@@ -14,7 +14,7 @@ public sealed class DonationNotificationOutboxWorker(IServiceScopeFactory scopes
         {
             try { if (await DeliverOne(stoppingToken)) continue; }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception ex) { logger.LogWarning("Donation notification outbox unavailable ({ErrorType}).", ex.GetType().Name); }
+            catch (Exception ex) { logger.LogWarning(ex, "Donation notification outbox unavailable."); }
             try { await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
@@ -35,10 +35,18 @@ public sealed class DonationNotificationOutboxWorker(IServiceScopeFactory scopes
         await db.SaveChangesAsync(ct);
         try
         {
-            using var body = new StringContent(item.Payload, Encoding.UTF8, "application/json");
-            using var response = await scope.ServiceProvider.GetRequiredService<IHttpClientFactory>()
-                .CreateClient("notifications").PostAsync(item.Route, body, ct);
-            response.EnsureSuccessStatusCode();
+            if (item.Route == DonationEmail.Route)
+            {
+                await scope.ServiceProvider.GetRequiredService<DonationEmail>().Send(item.Payload, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(1100), ct);
+            }
+            else
+            {
+                using var body = new StringContent(item.Payload, Encoding.UTF8, "application/json");
+                using var response = await scope.ServiceProvider.GetRequiredService<IHttpClientFactory>()
+                    .CreateClient("notifications").PostAsync(item.Route, body, ct);
+                response.EnsureSuccessStatusCode();
+            }
             item.DeliveredAt = DateTimeOffset.UtcNow;
             item.LastErrorCode = null;
         }

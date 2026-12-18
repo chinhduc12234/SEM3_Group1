@@ -5,7 +5,7 @@ namespace CampaignService.Services;
 
 public sealed partial class CampaignApplication
 {
-    private static readonly string[] FieldRoles = ["OWNER", "ORGANIZATION_MANAGER", "CAMPAIGN_MANAGER",
+    private static readonly string[] FieldRoles = ["OWNER", "CAMPAIGN_MANAGER",
         "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER", "STAFF", "SURVEY_STAFF"];
 
     public async Task<AssignedFieldWork> AssignedWork(Guid org, Guid actor, int page, CancellationToken ct)

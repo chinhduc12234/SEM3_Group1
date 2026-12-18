@@ -185,7 +185,7 @@ export default function OwnerDashboardMetrics({ id, root }: { id: string; root: 
           <h2>{t("Quyên góp đã xác nhận")}</h2>
           {donations ? <>
             <StatGrid label={t("Thống kê quyên góp")}>
-              <Stat label={t("Tổng tiền sandbox")} value={money.format(donations.confirmedAmount)} />
+              <Stat label={t("Khoản tiền chưa đối soát")} value={money.format(donations.confirmedAmount)} />
               <Stat label={t("Giao dịch hợp lệ")} value={number.format(donations.confirmedTransactions)} />
             </StatGrid>
             <Bars rows={[...moneySeries].map(([label, value]) => ({ label, value }))}

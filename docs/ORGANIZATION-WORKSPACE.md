@@ -18,13 +18,13 @@ Tài khoản vẫn là USER trong Identity. Sau phê duyệt, người nộp có
 |---|---|---|
 | ADMIN | Giám sát tất cả tổ chức, xét duyệt đăng ký và yêu cầu pháp lý | Quy trình xét duyệt tổ chức |
 | OWNER | Quản trị workspace, nhân sự, lời mời, pháp lý và nhật ký | Giám sát chiến dịch, tình nguyện viên và tài chính |
-| ORGANIZATION_MANAGER | Xem workspace/nhân sự, cập nhật thông tin và hình ảnh vận hành | Không có quyền cấp vai trò hoặc đổi pháp lý |
+| USER | Đăng ký, tham gia chiến dịch và gửi phản hồi | Có thể được mời làm nhân sự |
 | CAMPAIGN_MANAGER | Xem workspace và phân công | Campaign/Beneficiary của đúng tổ chức |
 | VOLUNTEER_COORDINATOR | Xem workspace và phân công | Lịch, nhiệm vụ, điểm danh |
 | FINANCE_MANAGER | Xem workspace và phân công | Donation/Expense/báo cáo của đúng tổ chức |
 | STAFF | Xem workspace và tên/vai trò thành viên | Chức năng nhân viên được thiết kế tiếp theo |
 
-OWNER là membership cố định trong đợt này: không được mời/gán OWNER hoặc ADMIN qua API nhân sự; không được tự hạ quyền/khóa OWNER. Chưa có chuyển quyền sở hữu. Thay người đại diện pháp lý không tự chuyển tài khoản OWNER. Thành viên thường không xem email cá nhân của các thành viên khác hoặc giấy tờ pháp lý. Chỉ OWNER và ADMIN xem hồ sơ pháp lý; quản lý tổ chức không được xem CCCD. Admin không cần tham gia tổ chức để giám sát và không được mời làm nhân viên qua luồng này.
+OWNER là membership cố định trong đợt này: không được mời/gán OWNER hoặc ADMIN qua API nhân sự; không được tự hạ quyền/khóa OWNER. Chưa có chuyển quyền sở hữu. Thay người đại diện pháp lý không tự chuyển tài khoản OWNER. Thành viên thường không xem email cá nhân của các thành viên khác hoặc giấy tờ pháp lý. Chỉ OWNER và ADMIN xem hồ sơ pháp lý. Admin không cần tham gia tổ chức để giám sát và không được mời làm nhân viên qua luồng này.
 
 ## Lời mời và nhân sự
 
@@ -80,8 +80,8 @@ Mọi API dưới đây cần bearer JWT, trừ các health endpoint. Các mutat
 | `POST /invitations/{invitationId}/respond` | Người nhận: `{accept, version}` |
 | `GET /{id}/workspace` | ADMIN hoặc thành viên hoạt động; profile, roles, capabilities, statistics |
 | `GET /{id}/workspace/permissions` | Quyền hiện tại của chính người gọi trong tổ chức |
-| `PUT /{id}/workspace/profile` | OWNER/ORGANIZATION_MANAGER; `WorkspaceRequest` |
-| `POST /{id}/workspace/media/{logo|cover}` | OWNER/ORGANIZATION_MANAGER; multipart `file`, `version` |
+| `PUT /{id}/workspace/profile` | OWNER; `WorkspaceRequest` |
+| `POST /{id}/workspace/media/{logo|cover}` | OWNER; multipart `file`, `version` |
 | `GET /{id}/workspace/media/{logo|cover}` | ADMIN/thành viên; ảnh phải fetch bằng bearer rồi tạo blob URL |
 | `GET /{id}/workspace/members?page=` | ADMIN/thành viên; danh sách 20 mục/trang |
 | `PUT /{id}/workspace/members/{memberId}/roles` | OWNER; `{roles: string[], version}` |

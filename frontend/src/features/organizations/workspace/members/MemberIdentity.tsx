@@ -1,4 +1,4 @@
-import { memberRoles } from "@/features/organizations/types/workspace";
+import { labelsForRoles } from "@/features/organizations/types/workspace";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
 import styles from "./WorkspaceMembers.module.css";
 
@@ -15,7 +15,7 @@ export function Roles({ roles }: { roles: string[] }) {
   return (
     <LocalizedTree>
       <div className={styles.roles}>
-        {roles.map((role) => <span key={role}>{memberRoles[role] ?? role}</span>)}
+        {roles.map((role) => <span key={role}>{labelsForRoles([role])}</span>)}
       </div>
     </LocalizedTree>
   );

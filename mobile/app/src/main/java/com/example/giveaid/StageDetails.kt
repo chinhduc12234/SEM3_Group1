@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 @Composable
-internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (String) -> Unit) {
+internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, readOnly: Boolean = false, close: (String) -> Unit) {
     val state = formState()
     var action by rememberSaveable { mutableStateOf("") }
     val work = stage.work
@@ -30,8 +30,8 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
     val path = if (team == null) "$root/execution/activities/${stage.id}" else "$teamPath/activities/${stage.id}"
     val changes = board.changesFor(stage)
     val pending = changes.any { it.text("status") == "PENDING" }
-    val canEdit = board.running && stage.open && work.optBoolean("canOperate") && (team == null || team.optBoolean("canOperate"))
-    val canReport = board.canReport(stage)
+    val canEdit = !readOnly && board.running && stage.open && work.optBoolean("canOperate") && (team == null || team.optBoolean("canOperate"))
+    val canReport = !readOnly && board.canReport(stage)
     val reporting = action == "REPORT" || action == "INCIDENT"
     val reports = board.reports.filter { it.text("activityId") == stage.id }
     val used = work.optJSONArray("usedEvidenceIds")
@@ -63,7 +63,7 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
                     tasks.forEach { Text("• " + workCopy(it.text("name"))) }
                 }
             }
-            if (detail.optBoolean("canRecordAttendance")) CoordinatorPanel {
+            if (!readOnly && detail.optBoolean("canRecordAttendance")) CoordinatorPanel {
                 Headcount(detail, state) { counts ->
                     api.put("$base/attendance", json("version" to detail.getString("version"), "attendance" to counts))
                     close("Đã lưu quân số.")
@@ -71,7 +71,7 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
             }
         }
         val attendance = team?.optJSONObject("attendance")
-        if (attendance?.optBoolean("canRecord") == true && attendance.rows("entries").isNotEmpty()) {
+        if (!readOnly && attendance?.optBoolean("canRecord") == true && attendance.rows("entries").isNotEmpty()) {
             CoordinatorPanel {
                 Attendance(attendance, state) { entries ->
                     api.put("$teamPath/attendance", json("version" to board.version, "entries" to entries))
@@ -98,7 +98,7 @@ internal fun StageDetails(api: Gateway, board: Schedule, stage: Stage, close: (S
         } else if (!board.started && stage.status != "CANCELLED") {
             CoordinatorEmpty("Bạn có thể cập nhật tình hình và báo cáo sự cố sau khi chiến dịch bắt đầu.")
         }
-        if (!pending && stage.open && board.running && (canEdit || team == null && board.view.optBoolean("canProposeAny"))) {
+        if (!readOnly && !pending && stage.open && board.running && (canEdit || team == null && board.view.optBoolean("canProposeAny"))) {
             OutlinedButton({ action = "RESCHEDULE" }, Modifier.fillMaxWidth(), enabled = !state.busy) { Text("Đề xuất đổi lịch") }
             TextButton({ action = "EXCEPTION" }, enabled = !state.busy) { Text("Đề xuất hủy chặng") }
         }

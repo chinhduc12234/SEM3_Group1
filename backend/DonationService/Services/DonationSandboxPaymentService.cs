@@ -11,7 +11,7 @@ namespace DonationService.Services;
 
 public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonationClient campaigns,
     DonationAccountDirectory accounts, FundraisingProgressService progress, DonationLaunchReadiness readiness,
-    IConfiguration configuration, IHostEnvironment environment)
+    IConfiguration configuration, IHostEnvironment environment, DonationEmail email)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OtpLifetime = TimeSpan.FromMinutes(3);
@@ -208,6 +208,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
         if (challenge is not null) challenge.UsedAt = confirmedAt;
         donation.Status = "CONFIRMED";
         donation.ConfirmedAt = confirmedAt;
+        email.Money(donation);
         db.NotificationOutbox.Add(new DonationNotificationOutbox
         {
             Id = donation.Id,
@@ -303,7 +304,7 @@ public sealed class DonationSandboxPaymentService(DonationDb db, CampaignDonatio
     private void EnsureSandboxEnabled()
     {
         if (!SandboxEnabled)
-            throw new ApiException(404, "Thanh toán sandbox chỉ được bật trong môi trường phát triển.");
+            throw new ApiException(404, "Thanh toán tài chính hiện chưa khả dụng.");
     }
 
     private string HashCode(Guid challengeId, string code) => Sign($"{challengeId:N}:{code}");

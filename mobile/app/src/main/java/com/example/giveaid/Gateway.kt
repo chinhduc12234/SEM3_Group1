@@ -71,8 +71,8 @@ internal class Gateway(context: Context, private val onSessionExpired: () -> Uni
 
     suspend fun homeContent(): JSONObject = send("/giveaid-home.json", "GET").check().value() as JSONObject
 
-    suspend fun translateFeedPost(source: String): String {
-        val response = send("/feed-translation", "POST", json("text" to source)).check().value() as JSONObject
+    suspend fun translateFeedPost(source: String, locale: String = "en"): String {
+        val response = send("/feed-translation", "POST", json("text" to source, "locale" to locale)).check().value() as JSONObject
         return response.getString("text").also { check(it.isNotBlank()) }
     }
 

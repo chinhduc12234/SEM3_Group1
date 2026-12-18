@@ -40,9 +40,7 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
         Load(id, fetch = { gateway.get("/api/donations/$id") as JSONObject }) { payment, _ ->
             val transaction = latestPayment ?: payment
             val status = transaction.text("status")
-            val settled = status == "CONFIRMED"
-
-            if (settled) {
+            if (status == "CONFIRMED") {
                 LaunchedEffect(id) { scroll.scrollTo(0) }
                 PaymentSuccessScreen(transaction, openHistory, openHome)
             } else {
@@ -54,14 +52,13 @@ internal fun PaymentScreen(gateway: Gateway, id: String, openHistory: () -> Unit
                         Text(currency(transaction.amount("amount")), style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text(copy("Mã giao dịch: ") + transaction.text("reference"), style = MaterialTheme.typography.bodyMedium)
-                        Text(if (status == "OTP_PENDING") "Đang chờ" else statusLabel(status),
+                        Text(if (status == "OTP_PENDING") "Đang chờ xác nhận" else statusLabel(status),
                             style = MaterialTheme.typography.labelLarge)
                     }
                 }
-
                 when (status) {
                     "PENDING", "OTP_PENDING" -> SandboxQrPayment(gateway, id) { latestPayment = it }
-                    "EXPIRED" -> Section("Giao dịch thử nghiệm đã hết hạn", "Quay lại để tạo khoản quyên góp mới.")
+                    "EXPIRED" -> Section("Yêu cầu đã hết hạn", "Quay lại để tạo khoản ủng hộ mới.")
                 }
             }
         }
@@ -76,10 +73,10 @@ private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Uni
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PaymentCelebration(transaction.text("reference"))
-            Text(if (english) "Simulated payment confirmed" else "Đã ghi nhận ủng hộ mô phỏng", style = MaterialTheme.typography.headlineSmall,
+            Text(if (english) "Donation recorded" else "Đã ghi nhận ủng hộ", style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(if (english) "This was a simulated transaction. No real money was transferred."
-                else "Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.",
+            Text(if (english) "Give-AID has recorded your donation confirmation. A confirmation email will be sent to the email address registered to your account."
+                else "Give-AID đã ghi nhận ủng hộ. Email xác nhận sẽ được gửi tới email đã đăng ký với tài khoản của bạn.",
                 modifier = Modifier.widthIn(max = 300.dp), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
@@ -90,7 +87,7 @@ private fun PaymentSuccessScreen(transaction: JSONObject, openHistory: () -> Uni
                 Column(Modifier.fillMaxWidth().background(
                     Brush.horizontalGradient(listOf(colors.primaryContainer, colors.surfaceContainerLow))
                 ).padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("SỐ TIỀN ĐÃ XÁC NHẬN", style = MaterialTheme.typography.labelMedium,
+                    Text("SỐ TIỀN ĐƯỢC GHI NHẬN", style = MaterialTheme.typography.labelMedium,
                         color = colors.onPrimaryContainer)
                     Text(currency(transaction.amount("amount")), style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
@@ -222,7 +219,7 @@ private fun SandboxQrPayment(gateway: Gateway, id: String, onResult: (JSONObject
             }
         }
         Text("Quét mã QR thanh toán và xác nhận thanh toán", style = MaterialTheme.typography.bodyMedium)
-        Primary("Xác nhận thanh toán", enabled = !state.busy && seconds > 0, action = confirm)
+        Primary("Xác nhận giao dịch", enabled = !state.busy && seconds > 0, action = confirm)
     } else if (!state.busy) {
         if (paymentCode.isNotBlank()) Text("Mã QR đã hết hạn.")
         Primary(if (paymentCode.isEmpty()) "Tạo mã QR" else "Tạo mã QR mới", action = issue)

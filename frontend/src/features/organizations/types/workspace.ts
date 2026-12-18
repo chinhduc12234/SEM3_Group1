@@ -1,6 +1,5 @@
 export const memberRoles: Record<string, string> = {
   OWNER: "Chủ tổ chức",
-  ORGANIZATION_MANAGER: "Quản lý tổ chức",
   CAMPAIGN_MANAGER: "Quản lý chiến dịch",
   VOLUNTEER_COORDINATOR: "Điều phối tình nguyện",
   FINANCE_MANAGER: "Quản lý tài chính",
@@ -79,4 +78,4 @@ export type Invitation = {
   version: string;
 };
 export const labelsForRoles = (roles: string[]) =>
-  roles.map((r) => memberRoles[r] || r).join(" · ");
+  roles.map((r) => memberRoles[r] || (r === "ORGANIZATION_MANAGER" ? "Quản lý tổ chức (đã ngừng sử dụng)" : r)).join(" · ");

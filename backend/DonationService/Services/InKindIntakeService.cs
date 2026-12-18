@@ -8,7 +8,7 @@ using Shared;
 namespace DonationService.Services;
 
 public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient campaigns,
-    DonationAccountDirectory accounts, FundraisingProgressService progress, DonationLaunchReadiness launch)
+    DonationAccountDirectory accounts, FundraisingProgressService progress, DonationLaunchReadiness launch, DonationEmail email)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -50,6 +50,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
         };
         db.InKindPledges.Add(pledge);
         AddNotification(pledge, context, "SCHEDULED", now);
+        email.Goods(pledge, "SCHEDULED");
         await db.SaveChangesAsync(ct);
         return View(pledge, now);
     }
@@ -192,6 +193,7 @@ public sealed class InKindIntakeService(DonationDb db, CampaignDonationClient ca
                     pledge.CompletedAt = now;
                 }
                 AddNotification(pledge, context, "RECEIVED", now, line.Quantity);
+                email.Goods(pledge, "RECEIVED", line.Quantity);
             }
             else if (summary.InKindTargets.Any(item => item.BudgetItemId == target.Id && item.SatisfiedByMoney))
                 throw new ApiException(409, "Hạng mục này đã đủ mục tiêu bằng tiền.");

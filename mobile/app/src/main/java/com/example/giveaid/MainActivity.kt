@@ -156,7 +156,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
     if (!restoring && account != null) {
         val user = requireNotNull(account)
         val access = rememberServerData(user.getString("id"), live = false) {
-            coordinatorSpaces(model.gateway)
+            mobileWorkspaces(model.gateway)
         }
         val spaces = access.result?.getOrNull()
         if (spaces == null || spaces.isNotEmpty()) {
@@ -171,7 +171,12 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
             }
             Surface(Modifier.fillMaxSize(), color = Forest) {
                 if (spaces != null) CompositionLocalProvider(LocalCoordinator provides true) {
-                    CoordinatorDashboard(model, user, spaces)
+                    val staff = spaces.filter { hasWorkspaceRole(it, "STAFF") }
+                    val coordinators = spaces.filter { hasWorkspaceRole(it, "VOLUNTEER_COORDINATOR") }
+                    var staffMode by rememberSaveable(user.text("id")) { mutableStateOf(staff.isNotEmpty()) }
+                    if (staff.isNotEmpty() && (staffMode || coordinators.isEmpty())) {
+                        StaffDashboard(model, user, staff, if (coordinators.isNotEmpty()) {{ staffMode = false }} else null)
+                    } else CoordinatorDashboard(model, user, coordinators, if (staff.isNotEmpty()) {{ staffMode = true }} else null)
                 }
                 else Column(Modifier.safeDrawingPadding().padding(24.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,7 +238,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
         "payment" -> "Thanh Toán"
         "payment-scan" -> "Quét mã thanh toán"
         "appointment" -> "Lịch giao hiện vật"
-        else -> if (tab == Destination.HOME) "Give-AID" else tab.label
+        else -> if (tab == Destination.HOME) "Give-AID" else copy(tab.label)
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -288,7 +293,7 @@ private fun GiveAid(model: AidModel, activity: ComponentActivity) {
                                     indicatorColor = MaterialTheme.colorScheme.primaryContainer
                                 ),
                                 icon = { TabIcon(destination.icon) },
-                                label = { Text(destination.label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                label = { Text(copy(destination.label), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium) })
                         }
                     }
@@ -419,6 +424,12 @@ internal fun TabIcon(index: Int) {
                 heart.zipWithNext().forEach { (a, b) -> line(a.first, a.second, b.first, b.second) }
             }
             6 -> { path(11,4,3,12,11,20); line(3,12,22,12) }
+            7 -> {
+                drawCircle(ink, 3.5f*u, Offset(8*u, 7*u), style = Stroke(1.8f*u))
+                drawCircle(ink, 3*u, Offset(18*u, 9*u), style = Stroke(1.8f*u))
+                path(1,21,1,17,4,14,12,14,15,17,15,21)
+                path(16,15,20,15,23,18,23,21)
+            }
             else -> { drawCircle(ink, 4*u, Offset(12*u, 7*u), style = Stroke(1.8f*u)); path(4,22,4,18,7,15,17,15,20,18,20,22) }
         }
     }

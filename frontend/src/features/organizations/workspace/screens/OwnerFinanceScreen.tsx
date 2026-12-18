@@ -117,7 +117,7 @@ export default function OwnerFinanceScreen() {
       <StatGrid label={t("Thống kê ngân sách")}>
         <Stat label={t("Dự toán")} value={estimated === undefined ? "—" : money.format(estimated)} />
         <Stat label={t("Chi thực tế")} value={actual === undefined ? "—" : money.format(actual)} />
-        <Stat label={t("Tổng tiền sandbox")} value={donations ? money.format(donations.contributions.reduce((sum, item) => sum + item.amount, 0)) : "—"} />
+        <Stat label={t("Khoản tiền chưa đối soát")} value={donations ? money.format(donations.contributions.reduce((sum, item) => sum + item.amount, 0)) : "—"} />
       </StatGrid>
       <div className={styles.filters}>
         <label>{t("Loại số liệu")}<select value={kind} onChange={event => setKind(event.target.value)}>

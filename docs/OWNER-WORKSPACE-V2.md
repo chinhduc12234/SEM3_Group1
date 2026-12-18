@@ -9,7 +9,7 @@
 - **Báo cáo** xem tám loại báo cáo, lọc theo kỳ hoặc chiến dịch, tải CSV hoặc Excel. **In hoặc lưu PDF** mở hộp thoại in của trình duyệt.
 - **Nhân sự** có thống kê việc theo người phụ trách trực tiếp hoặc trưởng đội. Hồ sơ đã đóng vẫn cung cấp số việc hoàn thành.
 - **Nhật ký** tìm theo mã hành động hoặc tên chiến dịch, lọc ngày, người thực hiện và chiến dịch. Tải CSV khi nguồn nhật ký hoạt động.
-- **Phản hồi và khiếu nại** tiếp nhận hồ sơ từ trang tổ chức công khai sau khi đăng nhập. Owner phân loại và phân công. Quản lý tổ chức được giao có thể ghi kết quả. Người gửi theo dõi hồ sơ của mình ở cùng trang.
+- **Phản hồi và khiếu nại** tiếp nhận hồ sơ từ trang tổ chức công khai sau khi đăng nhập. Owner phân loại, phân công cho Owner và ghi kết quả. Người gửi theo dõi hồ sơ của mình ở cùng trang.
 - **Tài khoản và bảo mật** có tùy chọn nhắc lịch và suất tình nguyện của chiến dịch đã lưu. Lựa chọn áp dụng cho thông báo mới của tài khoản.
 
 ## Sự cố sau khi chiến dịch bắt đầu

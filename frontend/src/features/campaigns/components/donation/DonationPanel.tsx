@@ -21,7 +21,6 @@ function sandboxQrToken(paymentCode: string) {
   return token;
 }
 
-
 export default function DonationPanel({ campaign, resumeId, onVolunteer, onClose, onProgressChanged }: {
   campaign: Campaign; resumeId?: string; onVolunteer: () => void; onClose: () => void; onProgressChanged?: () => void;
 }) {
@@ -184,7 +183,7 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onClose
       const result = await api<{ confirmed: boolean }>("/api/donations/sandbox/qr/scan", {
         method: "POST", body: JSON.stringify({ token: sandboxQrToken(paymentCode) }),
       });
-      if (!result.confirmed) throw new Error("Chưa xác nhận được giao dịch.");
+      if (!result.confirmed) throw new Error("Chưa ghi nhận được xác nhận.");
       const confirmed = await api<Donation>(`/api/donations/${donation.id}`);
       setDonation(confirmed);
       setPaymentCode("");
@@ -218,7 +217,9 @@ export default function DonationPanel({ campaign, resumeId, onVolunteer, onClose
     <section className={css.panel} ref={panel} aria-labelledby="donation-title">
       {!confirmed && <header className={css.intro}>
         <h2 id="donation-title">Ủng hộ tài chính</h2>
-        <p>Đây là giao dịch mô phỏng. Không có tiền thật được chuyển.</p>
+        <p>{summary?.moneyAvailability === "UNAVAILABLE"
+          ? "Thanh toán tài chính hiện chưa khả dụng. Bạn có thể ủng hộ hiện vật hoặc đăng ký tình nguyện."
+          : "Chọn khoản cần hỗ trợ để xem các lựa chọn thanh toán."}</p>
       </header>}
       {summaryError && <div className={css.summaryError} role="status">
         <div><strong>Chưa tải được tiến độ ủng hộ</strong><p>{summaryError}</p></div>

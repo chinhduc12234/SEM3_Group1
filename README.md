@@ -16,6 +16,8 @@ Thông báo hồ sơ đã có service/database riêng, chuông realtime SignalR 
 
 Đã có workspace riêng cho OWNER/thành viên và danh bạ giám sát của admin, gồm hồ sơ vận hành, nhân sự nhiều vai trò, lời mời trong ứng dụng, khóa quyền và xét duyệt thay đổi pháp lý. Xem [API, phân quyền và chia việc](docs/ORGANIZATION-WORKSPACE.md).
 
+Hệ thống đã ngừng sử dụng vai trò quản lý tổ chức. Xem [phân quyền và migration dữ liệu](docs/ORGANIZATION-MANAGER-REMOVAL.md).
+
 ## Công nghệ
 
 - Frontend: Next.js, React và TypeScript.

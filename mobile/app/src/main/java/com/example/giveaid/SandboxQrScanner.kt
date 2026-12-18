@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
 import com.google.zxing.ReaderException
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
@@ -27,12 +28,12 @@ internal fun sandboxQrToken(code: String): String {
     val payload = if (code.startsWith("http://") || code.startsWith("https://")) {
         val uri = URI(code)
         require(uri.scheme in setOf("http", "https") && uri.path == "/api/donations/sandbox/qr/checkout") {
-            "Liên kết này không phải QR thanh toán Give-AID Sandbox."
+            "Liên kết này không phải mã QR thanh toán Give-AID."
         }
         uri.fragment.orEmpty()
     } else code.removePrefix("giveaid:sandbox-payment:")
     return requireNotNull(sandboxCodePattern.matchEntire(payload)?.value) {
-        "Mã này không phải QR thanh toán Give-AID Sandbox."
+        "Mã này không phải QR thanh toán Give-AID."
     }
 }
 
@@ -44,10 +45,9 @@ internal fun SandboxQrScannerScreen(gateway: Gateway) {
     suspend fun settle(code: String) {
         val token = sandboxQrToken(code)
         val result = gateway.post("/api/donations/sandbox/qr/scan", json("token" to token)) as JSONObject
-        require(result.getBoolean("confirmed")) { "Giao dịch chưa được xác nhận." }
+        require(result.getBoolean("confirmed")) { "Chưa ghi nhận được xác nhận." }
         receipt = result
     }
-
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let { code -> state.run { settle(code) } }
     }
@@ -55,23 +55,20 @@ internal fun SandboxQrScannerScreen(gateway: Gateway) {
     Screen {
         val payment = receipt
         if (payment == null) {
-            EditorialBanner("Quét mã thanh toán", "Quét mã Sandbox Merchant của Give-AID để ghi nhận khoản quyên góp.")
+            EditorialBanner("Quét mã thanh toán", "Quét mã QR Give-AID để ghi nhận xác nhận ủng hộ.")
             Primary("Quét bằng camera", !state.busy) {
-                scanner.launch(ScanOptions()
-                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    .setPrompt(prompt)
-                    .setOrientationLocked(false)
-                    .setBeepEnabled(false))
+                scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    .setPrompt(prompt).setOrientationLocked(false).setBeepEnabled(false))
             }
             PickImage(onImage = { uri ->
                 state.run {
                     val bytes = compressPhoto(context, uri)
-                    settle(withContext(Dispatchers.Default) { decodePaymentQr(bytes) })
+                    settle(withContext(Dispatchers.Default) { decodeQrImage(bytes) })
                 }
             }, enabled = !state.busy)
             Feedback(state)
         } else {
-            EditorialBanner("Đã ghi nhận ủng hộ", "Cảm ơn bạn đã chung tay")
+            EditorialBanner(copy("Đã ghi nhận ủng hộ"), copy("Give-AID đã ghi nhận ủng hộ. Email xác nhận sẽ được gửi tới email đã đăng ký với tài khoản của bạn."))
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -87,13 +84,13 @@ internal fun SandboxQrScannerScreen(gateway: Gateway) {
     }
 }
 
-private fun decodePaymentQr(bytes: ByteArray): String {
+internal fun decodeQrImage(bytes: ByteArray): String {
     val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "Không đọc được ảnh." }
     try {
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         val source = RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
-        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
+        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true)).text
     } catch (_: ReaderException) {
         throw IllegalArgumentException("Không tìm thấy mã QR trong ảnh.")
     } finally {

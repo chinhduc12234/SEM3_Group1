@@ -25,7 +25,7 @@ private val pine = CoordinatorPine
 private val gold = Color(0xFFFFD18E)
 
 @Composable
-internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: List<JSONObject>) {
+internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: List<JSONObject>, switchToStaff: (() -> Unit)? = null) {
     var orgId by rememberSaveable { mutableStateOf(spaces.first().getString("id")) }
     val org = spaces.find { it.text("id") == orgId } ?: spaces.first()
     var menu by remember { mutableStateOf(false) }
@@ -39,7 +39,7 @@ internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: Lis
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Điều phối", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(org.text("legalName"), color = Color(0xFFB6D7CC), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                    Text(workCopy(org.text("legalName")), color = Color(0xFFB6D7CC), style = MaterialTheme.typography.labelMedium, maxLines = 2)
                 }
                 LanguageSwitch(true)
                 val accountLabel = copy("Tài khoản điều phối")
@@ -53,9 +53,10 @@ internal fun CoordinatorDashboard(model: AidModel, user: JSONObject, spaces: Lis
                     DropdownMenu(menu, { menu = false }) {
                         Text(user.text("fullName"), Modifier.padding(16.dp), fontWeight = FontWeight.Bold)
                         if (spaces.size > 1) spaces.forEach { space ->
-                            DropdownMenuItem({ Text(space.text("legalName")) }, { menu = false; orgId = space.getString("id") })
+                            DropdownMenuItem({ Text(workCopy(space.text("legalName"))) }, { menu = false; orgId = space.getString("id") })
                         }
                         HorizontalDivider()
+                        if (switchToStaff != null) DropdownMenuItem({ Text("Dashboard nhân viên") }, { menu = false; switchToStaff() })
                         DropdownMenuItem({ Text("Đăng xuất") }, { menu = false; signOut = true })
                     }
                 }

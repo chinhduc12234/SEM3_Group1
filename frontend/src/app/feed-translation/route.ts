@@ -6,7 +6,8 @@ export async function POST(request: Request) {
   }
   const payload = await request.json().catch(() => null);
   const text: unknown = payload?.text;
-  if (typeof text !== "string" || !text.trim() || text.length > 3000) {
+  const locale = payload?.locale ?? "en";
+  if (typeof text !== "string" || !text.trim() || text.length > 3000 || (locale !== "en" && locale !== "vi")) {
     return NextResponse.json({ error: "Invalid post." }, { status: 400 });
   }
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, locale }),
         cache: "no-store",
         signal: AbortSignal.timeout(18000),
       });

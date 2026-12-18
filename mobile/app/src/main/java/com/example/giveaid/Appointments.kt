@@ -43,6 +43,7 @@ internal fun AppointmentScreen(gateway: Gateway, id: String) {
             val status = appointment.text("status")
             val scheduled = appointment.text("scheduledAt")
             val open = status == "APPROVED" && scheduled.isNotEmpty() && appointment.amount("receivedQuantity") == 0.0
+            val showQr = status == "APPROVED" && appointment.amount("receivedQuantity") < appointment.amount("quantity")
             Section(appointment.text("targetName"), statusLabel(status))
             Text(copy("Đã tiếp nhận ") + appointment.text("receivedQuantity") + "/" + appointment.text("quantity") + " " + copy(appointment.text("unit")))
             val timezone = TimeZone.getTimeZone(point?.text("timezone")?.ifEmpty { "Asia/Ho_Chi_Minh" } ?: "Asia/Ho_Chi_Minh")
@@ -54,10 +55,12 @@ internal fun AppointmentScreen(gateway: Gateway, id: String) {
             point?.let { data ->
                 listOf("address", "receivingHours", "contact").map(data::text).filter(String::isNotBlank).forEach { Text(it) }
             }
-            if (open) {
+            if (showQr) {
                 val qr = remember(id) { qrImage(id) }
                 Image(qr, "Mã QR lịch giao hiện vật", Modifier.size(180.dp))
                 Text(copy("Mã lịch giao {0}", id))
+            }
+            if (open) {
                 OutlinedButton({ edit = !edit }, enabled = !state.busy) { Text(if (edit) "Đóng chọn lịch" else "Đổi lịch") }
             }
             if (open || status == "PENDING") OutlinedButton({ confirm = true }, enabled = !state.busy) { Text("Hủy lịch") }

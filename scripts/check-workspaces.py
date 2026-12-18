@@ -121,13 +121,16 @@ def main():
     assert all(x["email"] is None for x in member.request(root+"/members")["items"])
     owner.request(root+f"/members/{principal['id']}/state","PUT",{"isActive":False,"version":principal["version"]},expected=400)
     owner.request(root+f"/members/{target['id']}/roles","PUT",{"roles":["ADMIN"],"version":target["version"]},expected=400)
-    owner.request(root+f"/members/{target['id']}/roles","PUT",{"roles":["ORGANIZATION_MANAGER","CAMPAIGN_MANAGER"],"version":target["version"]})
+    owner.request(root+"/invitations","POST",{"email":c["email"],"roles":["ORGANIZATION_MANAGER"]},expected=400)
+    owner.request(root+f"/members/{target['id']}/roles","PUT",{"roles":["ORGANIZATION_MANAGER","CAMPAIGN_MANAGER"],"version":target["version"]},expected=400)
+    owner.request(root+f"/members/{target['id']}/roles","PUT",{"roles":["CAMPAIGN_MANAGER"],"version":target["version"]})
     owner.request(root+f"/members/{target['id']}/roles","PUT",{"roles":["STAFF"],"version":target["version"]},expected=409)
     # Existing JWT immediately sees updated organization permissions; no JWT role promotion.
     managed=member.request(root)
-    assert managed["canEdit"] and not managed["canManageMembers"]
+    assert not managed["canEdit"] and not managed["canManageMembers"]
     assert not member.request(root+"/permissions")["canManageFinance"]
-    updated=member.request(root+"/profile","PUT",{**managed["profile"],"introduction":"Updated by organization manager with current scoped permission."})
+    member.request(root+"/profile","PUT",managed["profile"],expected=403)
+    updated=owner.request(root+"/profile","PUT",{**managed["profile"],"introduction":"Updated by the organization owner with current scoped permission."})
     target=next(x for x in owner.request(root+"/members")["items"] if x["id"]==target["id"])
     owner.request(root+f"/members/{target['id']}/state","PUT",{"isActive":False,"version":target["version"]})
     member.request(root,expected=404)

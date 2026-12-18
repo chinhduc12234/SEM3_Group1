@@ -91,8 +91,7 @@ function Shell({ children }: { children: ReactNode }) {
     ["/profile", "Hồ sơ tổ chức", "building", "Quản trị tổ chức", data?.canEdit],
     ["/legal", "Pháp lý", "file", "Quản trị tổ chức", owner],
     ["/activity", "Nhật ký", "clock", "Quản trị tổ chức", owner],
-    ["/feedback", "Phản hồi và khiếu nại", "inbox", "Quản trị tổ chức", owner || roles.includes("ORGANIZATION_MANAGER")],
-    ["/notifications", "Thông báo", "inbox", "Khác", !!data],
+    ["/feedback", "Phản hồi và khiếu nại", "inbox", "Quản trị tổ chức", owner],
     ["/account", "Tài khoản và bảo mật", "people", "Khác", owner],
   ];
   const links: DashboardNavItem[] = items.filter(([, , , , visible]) => visible)

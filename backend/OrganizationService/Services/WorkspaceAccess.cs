@@ -8,7 +8,7 @@ namespace OrganizationService.Services;
 
 public sealed class WorkspaceAccess(OrganizationDb db)
 {
-    public static readonly string[] AssignableRoles = ["ORGANIZATION_MANAGER", "CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER", "STAFF"];
+    public static readonly string[] AssignableRoles = ["CAMPAIGN_MANAGER", "VOLUNTEER_COORDINATOR", "FINANCE_MANAGER", "STAFF"];
     public static string[] InvitableRoles(string[] roles) => roles.Contains("OWNER") ? AssignableRoles
         : [];
     public async Task<string[]> RequireInvitationRoles(Guid organizationId, Guid actor, CancellationToken ct)
@@ -25,7 +25,14 @@ public sealed class WorkspaceAccess(OrganizationDb db)
             throw new ApiException(403, "Vai trò này hiện không được phép mời.");
     }
     public static readonly string[] FocusAreas = ["EDUCATION", "HEALTH", "POVERTY_RELIEF", "DISASTER_RELIEF", "ENVIRONMENT", "CHILDREN", "ELDERLY", "COMMUNITY"];
-    public static string[] Roles(OrganizationMember member) => member.Role == "OWNER" ? ["OWNER"] : member.Roles.Select(x => x.Role).Order().ToArray();
+    public static string[] Roles(OrganizationMember member)
+    {
+        if (member.Role == "OWNER") return ["OWNER"];
+        // Old records can be read safely during the migration without granting the retired permission.
+        var roles = member.Roles.Select(x => x.Role).Where(role => role != "ORGANIZATION_MANAGER").Order().ToArray();
+        return roles.Length == 0 && (member.Role == "ORGANIZATION_MANAGER" ||
+            member.Roles.Any(x => x.Role == "ORGANIZATION_MANAGER")) ? ["STAFF"] : roles;
+    }
     public static string[] ValidateRoles(string[] roles)
     {
         var selected = roles.Distinct().Order().ToArray();

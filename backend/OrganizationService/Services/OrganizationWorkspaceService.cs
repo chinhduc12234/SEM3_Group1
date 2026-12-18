@@ -31,7 +31,7 @@ public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAcc
         {
             id, org.Profile.LegalName, org.Status, org.Profile.OrganizationType, org.Profile.RegistrationNumber,
             org.Profile.RepresentativeName, org.Profile.RepresentativeTitle,
-            roles, canEdit = roles.Intersect(new[] { "OWNER", "ORGANIZATION_MANAGER" }).Any(), canManageMembers = roles.Contains("OWNER"),
+            roles, canEdit = roles.Contains("OWNER"), canManageMembers = roles.Contains("OWNER"),
             invitableRoles = WorkspaceAccess.InvitableRoles(roles),
             profile = Profile(workspace),
             statistics = new { activeMembers, staffCount = await db.Members.CountAsync(x => x.OrganizationId == id && x.IsActive && x.Role != "OWNER"),
@@ -43,7 +43,7 @@ public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAcc
 
     public async Task<object> Update(OrganizationActor actor, Guid id, WorkspaceRequest request, CancellationToken cancellationToken)
     {
-        await access.Require(id, actor, false, "ORGANIZATION_MANAGER");
+        await access.Require(id, actor, false, "OWNER");
         if (request.FocusAreas.Any(x => !WorkspaceAccess.FocusAreas.Contains(x))) throw new Shared.ApiException(400, "Lĩnh vực hoạt động không hợp lệ.");
         if (request.ContactPhone.Count(char.IsAsciiDigit) is < 8 or > 15) throw new Shared.ApiException(400, "Số điện thoại không hợp lệ.");
         if (!string.IsNullOrWhiteSpace(request.Website) && (!Uri.TryCreate(request.Website, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
@@ -68,7 +68,7 @@ public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAcc
         var roles = member is null ? Array.Empty<string>() : WorkspaceAccess.Roles(member);
         var owner = roles.Contains("OWNER");
         return new { organizationId = id, userId = actor.UserId, roles, canView = true,
-            canEditProfile = owner || roles.Contains("ORGANIZATION_MANAGER"), canManageMembers = owner,
+            canEditProfile = owner, canManageMembers = owner,
             canManageCampaigns = owner || roles.Contains("CAMPAIGN_MANAGER"),
             canManageVolunteers = owner || roles.Contains("VOLUNTEER_COORDINATOR"),
             canManageFinance = owner || roles.Contains("FINANCE_MANAGER"),
@@ -77,7 +77,7 @@ public sealed class OrganizationWorkspaceService(OrganizationDb db, WorkspaceAcc
 
     public async Task<object> Upload(OrganizationActor actor, Guid id, string kind, OrganizationUpload file, string version, CancellationToken cancellationToken)
     {
-        await access.Require(id, actor, false, "ORGANIZATION_MANAGER");
+        await access.Require(id, actor, false, "OWNER");
         if (kind is not ("logo" or "cover")) throw new Shared.ApiException(400, "Loại ảnh không hợp lệ.");
         var profile = await db.Workspaces.SingleAsync(x => x.OrganizationId == id);
         WorkspaceAccess.Match(profile.Version, version);

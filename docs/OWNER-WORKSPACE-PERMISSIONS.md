@@ -11,7 +11,7 @@
 | Ghi chi phí, xử lý quyên góp, duyệt hồ sơ tình nguyện, sửa điểm danh | Quyền riêng theo vai trò, phân công và phạm vi của nghiệp vụ hiện có |
 | Gửi và xem phản hồi cá nhân | Phiên đăng nhập của người gửi |
 | Xem mọi phản hồi và phân công | Owner của tổ chức |
-| Đọc và ghi kết quả phản hồi | Quản lý tổ chức được giao hoặc Owner |
+| Đọc và ghi kết quả phản hồi | Owner đang hoạt động của tổ chức |
 | Đổi tùy chọn thông báo | Tài khoản đã đăng nhập |
 
 Admin hệ thống không thay Owner sử dụng API giám sát riêng. Quyền kiểm tra membership đang hoạt động tại backend. Khi bàn giao, quyền từ phân công cũ hết hiệu lực ở lần truy cập tiếp theo. Quyền khác của cùng tài khoản vẫn theo nguồn cấp của vai trò, đội hoặc nhiệm vụ nhận hiện vật đó.

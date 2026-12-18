@@ -2,6 +2,7 @@ package com.example.giveaid
 
 import android.content.Context
 import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,7 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -82,7 +85,7 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
                         }
                     }
                     val device = if (out.any { it == null }) {
-                        translateMissing(prepared, out, target)
+                        translateMissing(gateway, prepared, out, target, localOnly)
                     } else emptyMap()
                     batch.forEachIndexed { index, (key, _) ->
                         queue.remove(key)
@@ -145,19 +148,36 @@ internal class LanguageState(context: Context, gateway: Gateway, scope: Coroutin
     }
 
     private suspend fun translateMissing(
-        batch: List<MaskedCopy>, serverResults: List<String?>, target: String
+        gateway: Gateway, batch: List<MaskedCopy>, serverResults: List<String?>, target: String, privateText: Boolean
     ): Map<Int, String> {
         val missing = serverResults.indices.filter { serverResults[it] == null }
+        val serverFallback = if (privateText) emptyMap() else coroutineScope {
+            missing.map { index -> async {
+                val translated = try {
+                    gateway.translateFeedPost(batch[index].text, target).trim()
+                        .takeIf { it.isNotEmpty() && !it.equals(batch[index].text, ignoreCase = true) }
+                        ?.let(batch[index]::restore)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                index to translated
+            } }.mapNotNull { deferred -> deferred.await().takeIf { it.second != null }?.let { it.first to it.second!! } }.toMap()
+        }
+        val stillMissing = missing.filterNot(serverFallback::containsKey)
+        if (stillMissing.isEmpty()) return serverFallback
+
         deviceLocale = target
         return try {
-            val results = translateOnDevice(missing.map { batch[it].text }, target)
-            missing.zip(results).mapNotNull { (index, value) ->
+            val results = translateOnDevice(stillMissing.map { batch[it].text }, target)
+            serverFallback + stillMissing.zip(results).mapNotNull { (index, value) ->
                 value?.let(batch[index]::restore)?.let { index to it }
             }.toMap()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            emptyMap()
+            serverFallback
         } finally {
             deviceLocale = null
         }
@@ -235,9 +255,9 @@ internal fun localizedContext(): Context {
     val configuration = LocalConfiguration.current
     val locale = LocalLanguage.current.locale
     return remember(context, configuration, locale) {
-        context.createConfigurationContext(Configuration(configuration).apply {
-            setLocale(Locale.forLanguageTag(locale))
-        })
+        ContextThemeWrapper(context, 0).apply {
+            applyOverrideConfiguration(Configuration().apply { setLocale(Locale.forLanguageTag(locale)) })
+        }
     }
 }
 
