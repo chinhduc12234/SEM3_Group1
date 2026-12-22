@@ -29,6 +29,8 @@ python scripts/run-automation-suite.py --suite surveys
 python scripts/run-automation-suite.py --suite notifications
 python scripts/run-automation-suite.py --suite readiness
 python scripts/run-automation-suite.py --suite prelaunch
+python scripts/run-automation-suite.py --suite owner-workspace
+python scripts/run-automation-suite.py --suite extended
 ```
 
 `--suite all` runs smoke plus every integration suite. These existing test
@@ -37,11 +39,25 @@ local development stack only. They may retain fixture data for inspection or
 restart a local service as described by the individual script documentation.
 Do not target a shared or production environment.
 
+The extended suite covers catalogs, public organization profiles, campaign
+lifecycle, staff QR intake, inventory, waitlist, bookmarks, nearby discovery,
+translation, frontend unit checks, and translation catalog completeness. Set
+`CHECK_NEARBY_FIXTURE=1` for the additional multi-day and legacy-address scenario.
+The public organization and bookmark scripts need at least one published
+campaign; the full suite creates one before running them.
+
+Use `--report artifacts/automation-extended-report.json` to preserve a separate
+report when rerunning just one suite. The file incident and blocked legal review
+scripts explicitly require the isolated `give-aid-security` Compose project;
+run those against that project separately.
+
 Set `EMAILJS_ENABLED=false` and `FIREBASE_ENABLED=false` on the local test
 containers before running integration fixtures. Keep notification inbox
 delivery enabled for the notification checks. Set `GIVEAID_PLAYWRIGHT_MODULE`
 to the absolute path of an installed `playwright-core` package to include the
-Chrome session checks in an `all` run.
+Chrome session checks and real sign-in/navigation checks for Admin, Owner,
+Campaign Manager, Volunteer Coordinator, Finance Manager, Staff and User in an
+`auth` or `all` run.
 
 The surveys suite checks the current paused state documented in
 [`CAMPAIGNS.md`](../../docs/CAMPAIGNS.md). The two original survey scripts

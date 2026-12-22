@@ -34,14 +34,17 @@ public sealed partial class CampaignApplication
         var selectedLegacyProvinces = JsonSerializer.Serialize(currentCodes.Concat(LegacyProvinceCodes
             .Where(pair => currentCodes.Contains(pair.Value)).Select(pair => pair.Key)).Distinct());
         var selectedProvinceNames = JsonSerializer.Serialize(provinceNames);
-        var records = await db.Database.SqlQuery<NearbySnapshot>($"""
+        const int batchSize = 48;
+        Task<List<NearbySnapshot>> LoadCandidates(int offset) => db.Database.SqlQuery<NearbySnapshot>($"""
             SELECT c.Id, c.Title, c.CampaignType, c.Location, c.StartDate, c.ConceptDetails, c.OperationsPlan,
                 published.SubmittedSnapshot AS Snapshot,
                 (SELECT TOP(1) m.Id FROM Media m WHERE m.CampaignId = c.Id AND m.Kind = 'COVER' ORDER BY m.Id) AS CoverMediaId,
-                (SELECT STRING_AGG(CONVERT(nvarchar(max), JSON_VALUE(proposal.SubmittedSnapshot, '$.before.activityId')), ',')
+                (SELECT STRING_AGG(CONVERT(nvarchar(max), JSON_VALUE(
+                    CASE WHEN ISJSON(proposal.SubmittedSnapshot) = 1 THEN proposal.SubmittedSnapshot END, '$.before.activityId')), ',')
                  FROM Reviews approval JOIN Reviews proposal
                     ON proposal.Id = TRY_CONVERT(uniqueidentifier, approval.SubmittedSnapshot) AND proposal.CampaignId = c.Id
-                 WHERE approval.CampaignId = c.Id AND approval.Action = {ScheduleApprove}) AS RelocatedActivities
+                 WHERE approval.CampaignId = c.Id AND approval.Action = {ScheduleApprove}
+                    AND proposal.Action = {ScheduleProposal}) AS RelocatedActivities
             FROM Campaigns c
             OUTER APPLY (
                 SELECT TOP(1) r.SubmittedSnapshot FROM Reviews r
@@ -80,7 +83,8 @@ public sealed partial class CampaignApplication
                            OR EXISTS (SELECT 1 FROM OPENJSON({selectedProvinceNames}) n
                                WHERE COALESCE(d.Location, '') COLLATE Latin1_General_100_CI_AI
                                    LIKE N'%' + n.value COLLATE Latin1_General_100_CI_AI + N'%')
-                           OR TRY_CONVERT(int, JSON_VALUE(c.AdditionalDetails, '$.province.code')) IN
+                           OR TRY_CONVERT(int, JSON_VALUE(CASE WHEN ISJSON(c.AdditionalDetails) = 1
+                                THEN c.AdditionalDetails END, '$.province.code')) IN
                                 (SELECT value FROM OPENJSON({selectedLegacyProvinces}))
                     )
                     OR EXISTS (SELECT 1 FROM OPENJSON({selectedProvinceNames}) n
@@ -88,10 +92,10 @@ public sealed partial class CampaignApplication
                             LIKE N'%' + n.value COLLATE Latin1_General_100_CI_AI + N'%')
                  ))
             ORDER BY COALESCE(firstDay.NextDate, c.StartDate) DESC, c.PublishedAt DESC, c.Id
-            OFFSET {(page - 1) * pageSize} ROWS FETCH NEXT {pageSize + 1} ROWS ONLY
+            OFFSET {offset} ROWS FETCH NEXT {batchSize} ROWS ONLY
             """).ToListAsync(ct);
 
-        var items = records.Take(pageSize).Select(row =>
+        object? Project(NearbySnapshot row)
         {
             var snapshot = row.Snapshot is null ? null : JsonSerializer.Deserialize<FinalSnapshot>(row.Snapshot, SnapshotJson);
             var concept = snapshot?.Concept ?? (row.ConceptDetails is null
@@ -122,11 +126,28 @@ public sealed partial class CampaignApplication
                     return new NearbyDay(day.Date!.Value, day.Title, online ? "" : day.Location,
                         online ? null : currentCode, online ? null : province?.Name ?? textProvinceName,
                         online ? null : day.MapPin, groupIds, matchesArea);
-                }).Where(day => day.MatchesArea).Select(day => new NearbyDay(day.Date, day.Title, day.Location,
+                }).Where(day => day.MatchesArea && day.GroupIds.Length > 0).Select(day => new NearbyDay(day.Date, day.Title, day.Location,
                     day.ProvinceCode, day.Province, day.MapPin, day.GroupIds)).ToArray();
-            return new { row.Id, row.Title, row.CampaignType, row.CoverMediaId, row.Location, row.StartDate, Days = days };
-        }).ToArray();
-        return new { page, hasMore = records.Count > pageSize, items };
+            return days.Length == 0 ? null : new { row.Id, row.Title, row.CampaignType, row.CoverMediaId, row.Location, row.StartDate, Days = days };
+        }
+
+        // SQL narrows the candidate set. Actual volunteer group coverage and approved
+        // relocations are evaluated against the published plan before paginating.
+        var items = new List<object>(pageSize + 1);
+        var remainingToSkip = (page - 1) * pageSize;
+        for (var offset = 0; items.Count <= pageSize; offset += batchSize)
+        {
+            var records = await LoadCandidates(offset);
+            foreach (var row in records)
+            {
+                if (Project(row) is not { } item) continue;
+                if (remainingToSkip > 0) { remainingToSkip--; continue; }
+                items.Add(item);
+                if (items.Count > pageSize) break;
+            }
+            if (records.Count < batchSize) break;
+        }
+        return new { page, hasMore = items.Count > pageSize, items = items.Take(pageSize).ToArray() };
     }
 
     private sealed record NearbyDay(DateOnly Date, string Title, string Location, int? ProvinceCode, string? Province,

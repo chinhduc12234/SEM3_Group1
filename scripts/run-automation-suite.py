@@ -22,7 +22,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "artifacts" / "automation-test-report.json"
 
 SUITES = {
-    "auth": [["node", "scripts/check-auth-sessions.mjs"]],
+    "auth": [["node", "scripts/check-auth-sessions.mjs"],
+             [sys.executable, "scripts/check-role-navigation.py"]],
     "onboarding": [[sys.executable, "scripts/check-onboarding.py"]],
     "workspace": [[sys.executable, "scripts/check-workspaces.py"]],
     "notifications": [[sys.executable, "scripts/check-notifications.py"],
@@ -40,6 +41,26 @@ SUITES = {
         [sys.executable, "scripts/check-owner-reports.py"],
         [sys.executable, "scripts/check-owner-volunteers.py"],
         [sys.executable, "scripts/check-owner-management.py"],
+    ],
+    "extended": [
+        [sys.executable, "scripts/check-readiness-smoke.py"],
+        [sys.executable, "scripts/check-campaign-catalog-admin.py"],
+        [sys.executable, "scripts/check-campaign-catalog-consumers.py"],
+        [sys.executable, "scripts/check-public-organization.py"],
+        [sys.executable, "scripts/check-campaign-lifecycle.py"],
+        [sys.executable, "scripts/check-staff-intake.py"],
+        [sys.executable, "scripts/check-inkind-inventory.py"],
+        [sys.executable, "scripts/check-volunteer-waitlist-resume.py"],
+        [sys.executable, "scripts/check-saved-campaigns.py"],
+        [sys.executable, "scripts/check-nearby.py"],
+        [sys.executable, "scripts/check-nearby-gps.py"],
+        ["node", "scripts/check-feed-translation.mjs"],
+        ["node", "--test", "scripts/check-campaign-conflicts.mjs",
+         "scripts/check-in-kind-ui.mjs", "scripts/check-management-next-action.mjs",
+         "scripts/check-nearby-location.mjs", "scripts/check-participation-tracking.mjs",
+         "scripts/check-payment-row-state.mjs", "scripts/check-sign-in-return-path.mjs",
+         "scripts/check-team-timeline.mjs", "scripts/check-volunteer-schedule.mjs"],
+        ["node", "frontend/scripts/collect-ui-copy.cjs", "--check"],
     ],
 }
 
@@ -108,7 +129,12 @@ def run_commands(suite_names: list[str]) -> list[dict]:
     for suite in suite_names:
         for command in SUITES[suite]:
             print(f"\n=== {suite}: {' '.join(command)} ===", flush=True)
+            if "scripts/check-role-navigation.py" in command and not os.environ.get("GIVEAID_PLAYWRIGHT_MODULE"):
+                print("SKIP role navigation: set GIVEAID_PLAYWRIGHT_MODULE", flush=True)
+                results.append({"suite": suite, "command": command, "result": "SKIP", "exitCode": None})
+                continue
             child_env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+            child_env.setdefault("GIVEAID_URL", gateway_url())
             completed = subprocess.run(command, cwd=ROOT, env=child_env, check=False)
             results.append({"suite": suite, "command": command,
                             "result": "PASS" if completed.returncode == 0 else "FAIL",
@@ -120,6 +146,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=["smoke", *SUITES, "all"], default="smoke",
                         help="smoke is read-only; other suites create synthetic local fixtures")
+    parser.add_argument("--report", type=pathlib.Path, default=OUT,
+                        help="optional JSON report path (default: artifacts/automation-test-report.json)")
     args = parser.parse_args()
     report = {"project": "Give-AID", "baseUrl": gateway_url(),
               "suite": args.suite, "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -132,11 +160,11 @@ def main() -> int:
     if selected:
         report["commands"] = run_commands(selected)
     report["finishedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     failures = sum(case["result"] == "FAIL" for case in report["cases"])
     failures += sum(command["result"] == "FAIL" for command in report["commands"])
-    print(f"\nReport: {OUT.relative_to(ROOT)}; failures: {failures}")
+    print(f"\nReport: {args.report}; failures: {failures}")
     return 1 if failures else 0
 
 

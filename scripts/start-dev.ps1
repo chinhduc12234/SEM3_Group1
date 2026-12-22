@@ -41,8 +41,19 @@ foreach ($relative in $files) {
     $source = Join-Path $projectRoot $relative
     $destination = Join-Path $contextRoot $relative
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+    # A previous Compose run can create an empty directory for a missing
+    # file bind mount (for example, a JWT key). Recover the staged file path.
+    if (Test-Path -LiteralPath $destination -PathType Container) {
+        $resolvedDestination = (Resolve-Path -LiteralPath $destination).Path
+        if (-not $resolvedDestination.StartsWith($contextPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Staged file path escaped the build context.' }
+        [IO.Directory]::Delete($resolvedDestination, $false)
+    }
     [IO.File]::WriteAllBytes($destination, [IO.File]::ReadAllBytes($source))
 }
+# Keep the original upload path in the staged environment as well as this
+# process, so a later Compose command in that context uses the same files.
+$stagedUploadPath = $env:CAMPAIGN_UPLOAD_DIR.Replace('\', '/').Replace("'", "\'")
+[IO.File]::AppendAllText((Join-Path $contextRoot '.env'), "`nCAMPAIGN_UPLOAD_DIR='$stagedUploadPath'`n", [Text.UTF8Encoding]::new($false))
 Write-Host "Docker build context: $contextRoot"
 if ($StageOnly) { exit 0 }
 Push-Location $contextRoot

@@ -7,6 +7,7 @@ import datetime as dt
 import os
 import runpy
 from pathlib import Path
+from uuid import UUID
 
 base = gateway_url()
 route = "/api/campaigns/nearby"
@@ -55,6 +56,19 @@ def fixture_checks():
     by_province = get(route + "?province=14")
     item = next(row for row in by_province["items"] if row["id"] == campaign)
     assert group in item["days"][0]["groupIds"] and item["days"][0]["date"] == str(first + dt.timedelta(days=1))
+    # Legacy records may contain plain text in this optional field. Only alter
+    # the campaign just created by this fixture and restore its initial value.
+    local = runpy.run_path(str(Path(__file__).with_name("check-onboarding.py")))
+    local["require_local_gateway"]()
+    campaign_id = str(UUID(campaign))
+    sql = local["sql"]
+    try:
+        sql("GiveAid_Campaign", f"UPDATE Campaigns SET AdditionalDetails='.' WHERE Id='{campaign_id}'")
+        assert any(row["id"] == campaign for row in get(route + "?province=14")["items"])
+        assert get(route + "?online=true")["page"] == 1
+    finally:
+        sql("GiveAid_Campaign", f"UPDATE Campaigns SET AdditionalDetails='{{}}' WHERE Id='{campaign_id}'")
+    print("PASS non-JSON legacy details do not break nearby discovery")
     available = get(f"/api/volunteers/campaigns/{campaign}/availability")
     assert any(row["groupId"] == group and row["canRegister"] for row in available["groups"])
     assert all(row["id"] != campaign for row in get(route + "?province=1")["items"])

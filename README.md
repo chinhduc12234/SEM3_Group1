@@ -184,4 +184,4 @@ Chạy smoke test chỉ đọc trên Docker Compose local:
 python scripts/run-automation-suite.py --suite smoke
 ```
 
-Chạy regression theo nhóm bằng `--suite auth|onboarding|workspace|campaigns|surveys|notifications|readiness|prelaunch`; `--suite all` chạy toàn bộ. Các nhóm regression tạo dữ liệu fixture giả trong database local. Xem [hướng dẫn automation test](scripts/automation-tests/README.md). Kết quả lần chạy gần nhất ghi ở `artifacts/automation-test-report.json`.
+Chạy regression theo nhóm bằng `--suite auth|onboarding|workspace|campaigns|surveys|notifications|readiness|prelaunch|owner-workspace|extended`; `--suite all` chạy các nhóm này cùng smoke test. Các nhóm regression tạo dữ liệu fixture giả trong database local. Xem [hướng dẫn automation test](scripts/automation-tests/README.md), gồm kiểm thử trình duyệt theo vai trò và các kiểm thử bảo mật trong Compose riêng. Kết quả lần chạy gần nhất ghi ở `artifacts/automation-test-report.json`.
