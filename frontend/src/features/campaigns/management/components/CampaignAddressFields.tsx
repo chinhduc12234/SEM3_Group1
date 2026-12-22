@@ -1,4 +1,6 @@
 import { useAddressUnits } from "../../hooks/useAddressUnits";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
+import { addressDisplayName } from "../../addressDisplayName";
 import type { AddressUnit, PlannedCampaignAddress } from "../../types/campaigns";
 import wizard from "../CampaignWizard.module.css";
 
@@ -10,6 +12,7 @@ function UnitSelect({ label, prompt, value, lookup, onChange }: {
   onChange: (value: AddressUnit | null) => void;
 }) {
   const { items, error, loading, retry } = lookup;
+  const { locale } = useLocale();
   return (
     <div className={wizard.addressUnit}>
       <label>
@@ -20,8 +23,8 @@ function UnitSelect({ label, prompt, value, lookup, onChange }: {
           onChange={(event) => onChange(items.find(({ code }) => code === Number(event.target.value)) ?? null)}
         >
           <option value="">{loading ? "Đang tải danh mục…" : prompt}</option>
-          {value && !items.some(({ code }) => code === value.code) && <option value={value.code}>{value.name}</option>}
-          {items.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          {value && !items.some(({ code }) => code === value.code) && <option value={value.code} translate="no">{addressDisplayName(value.name, locale)}</option>}
+          {items.map(({ code, name }) => <option key={code} value={code} translate="no">{addressDisplayName(name, locale)}</option>)}
         </select>
       </label>
       {error && (

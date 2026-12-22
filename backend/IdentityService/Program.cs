@@ -59,7 +59,7 @@ if (args.Contains("--migrate"))
         var email = builder.Configuration["Bootstrap:AdminEmail"] ?? throw new InvalidOperationException("Configure admin email.");
         var password = builder.Configuration["Bootstrap:AdminPassword"] ?? throw new InvalidOperationException("Configure admin password.");
         if (await users.FindByEmailAsync(email) is not null) throw new InvalidOperationException("Admin email already belongs to an account.");
-        var admin = new Account { Id = Guid.NewGuid(), Email = email, UserName = email, FullName = "Quản trị viên", LockoutEnabled = true };
+        var admin = new Account { Id = Guid.NewGuid(), Email = email, UserName = email, FullName = "System Administrator", LockoutEnabled = true };
         var created = await users.CreateAsync(admin, password);
         if (!created.Succeeded) throw new InvalidOperationException("Admin password does not satisfy the password policy.");
         var assigned = await users.AddToRoleAsync(admin, "ADMIN");

@@ -9,6 +9,7 @@ import { formatCampaignDate } from "../formatCampaignDate";
 import { useAddressUnits } from "../hooks/useAddressUnits";
 import { campaignTypes } from "../types/campaigns";
 import { provinceFromPosition } from "../nearbyLocation";
+import { addressDisplayName } from "../addressDisplayName";
 import styles from "./NearbyCampaigns.module.css";
 
 const northwest = [11, 12, 14, 15];
@@ -24,7 +25,7 @@ type NearbyResponse = { items: NearbyCampaign[]; hasMore: boolean };
 type Availability = { groups: { canRegister: boolean }[] };
 
 export default function NearbyCampaigns() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const provinces = useAddressUnits("/v2/");
   const [area, setArea] = useState("");
   const [page, setPage] = useState(1);
@@ -117,7 +118,7 @@ export default function NearbyCampaigns() {
     return () => controller.abort();
   }, [area, page, attempt, provinceNameKey]);
 
-  const areaName = area === "online" ? t("Trực tuyến") : area === "northwest" ? t("Tây Bắc") : selected?.name;
+  const areaName = area === "online" ? t("Trực tuyến") : area === "northwest" ? t("Tây Bắc") : selected && addressDisplayName(selected.name, locale);
   return <section id="gan-ban" className={styles.section} aria-labelledby="nearby-title">
     <div className={styles.container}>
       <div className={styles.finder} data-locating={locating}>
@@ -139,7 +140,7 @@ export default function NearbyCampaigns() {
                 <option value="online">{t("Sự kiện trực tuyến")}</option>
                 {area && !selected && /^[1-9]\d?$/.test(area) && <option value={area}>{t("Tỉnh đã chọn")}</option>}
                 <optgroup label={t("Tỉnh, thành phố")}>
-                  {provinces.items.map((province) => <option value={province.code} key={province.code}>{province.name}</option>)}
+                  {provinces.items.map((province) => <option value={province.code} key={province.code} translate="no">{addressDisplayName(province.name, locale)}</option>)}
                 </optgroup>
               </select>
             </span>

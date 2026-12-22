@@ -15,7 +15,8 @@ public sealed class SandboxQrController(DonationSandboxPaymentService payments, 
     public async Task<SandboxQrCheckout> Issue(Guid id, CancellationToken ct)
     {
         var checkout = await payments.IssueQr(id, DonationActor.From(User).UserId, ct);
-        if (Uri.TryCreate(checkout.CheckoutPath, UriKind.Absolute, out _)) return checkout;
+        if (Uri.TryCreate(checkout.CheckoutPath, UriKind.Absolute, out var existing) &&
+            (existing.Scheme == Uri.UriSchemeHttp || existing.Scheme == Uri.UriSchemeHttps)) return checkout;
         var configuredOrigin = configuration["PaymentSandbox:CheckoutBaseUrl"]?.TrimEnd('/');
         var origin = string.IsNullOrWhiteSpace(configuredOrigin)
             ? $"{Request.Scheme}://{Request.Host}"

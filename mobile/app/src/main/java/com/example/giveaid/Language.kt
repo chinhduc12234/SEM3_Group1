@@ -41,8 +41,7 @@ internal val LocalLanguage = staticCompositionLocalOf<LanguageState> { error("Mi
 
 internal class LanguageState(context: Context, gateway: Gateway, scope: CoroutineScope) {
     private val preferences = context.getSharedPreferences("giveaid_language", Context.MODE_PRIVATE)
-    var locale by mutableStateOf(preferences.getString("locale", null) ?:
-        if (Locale.getDefault().language == "en") "en" else "vi")
+    var locale by mutableStateOf(preferences.getString("locale", null) ?: "en")
         private set
     var retryVersion by mutableIntStateOf(0)
         private set

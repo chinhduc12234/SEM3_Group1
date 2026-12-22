@@ -9,13 +9,13 @@ type LocaleContextValue = {
   t: (text: string) => string;
 };
 const LocaleContext = createContext<LocaleContextValue>({
-  locale: "vi",
+  locale: "en",
   setLocale: () => {},
   t: (text) => text,
 });
 export function LocaleProvider({
   children,
-  initialLocale = "vi",
+  initialLocale = "en",
 }: {
   children: ReactNode;
   initialLocale?: Locale;

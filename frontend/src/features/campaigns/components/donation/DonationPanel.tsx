@@ -12,7 +12,7 @@ import { DonationSteps, MoneyGiftForm, MoneyReceipt, QrPayment } from "./Donatio
 import type { Donation, DonationSummary } from "./donationTypes";
 
 function sandboxQrToken(paymentCode: string) {
-  const url = new URL(paymentCode);
+  const url = new URL(paymentCode, window.location.origin);
   if (!["http:", "https:"].includes(url.protocol) || url.pathname !== "/api/donations/sandbox/qr/checkout")
     throw new Error("Mã QR thanh toán không hợp lệ.");
   const token = url.hash.slice(1);

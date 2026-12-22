@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { memberRoles } from "@/features/organizations/types/workspace";
 import { LocalizedTree } from "@/shared/i18n/LocalizedTree";
+import { useLocale } from "@/shared/i18n/LocaleProvider";
 import { Avatar } from "./MemberIdentity";
 import type { Editor, Personnel } from "./memberProfiles";
 import styles from "./WorkspaceMembers.module.css";
@@ -32,6 +33,7 @@ export default function PersonnelEditor({
   onClose: () => void;
   onSave: (roles: string[], profile: Personnel) => Promise<void>;
 }) {
+  const { locale } = useLocale();
   const edit = editor.kind === "edit" ? editor : null;
   const [profile, setProfile] = useState<Personnel>({
     fullName: edit?.profile.fullName ?? "",
@@ -122,7 +124,7 @@ export default function PersonnelEditor({
             </div>
             <label>
               Họ và tên <span aria-hidden="true">*</span>
-              <input required minLength={2} maxLength={120} value={profile.fullName} onChange={(event) => update("fullName", event.target.value)} placeholder="Nguyễn Văn An" translate="no" />
+              <input required minLength={2} maxLength={120} value={profile.fullName} onChange={(event) => update("fullName", event.target.value)} placeholder={locale === "en" ? "Alex Morgan" : "Nguyễn Văn An"} translate="no" />
             </label>
             <label>
               Số điện thoại

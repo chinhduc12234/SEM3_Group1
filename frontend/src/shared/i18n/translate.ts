@@ -11,7 +11,7 @@ export function detectLocale(acceptLanguage: string): Locale {
   const preferred = languages
     .filter(({ language, weight }) => (language === "vi" || language === "en") && weight > 0)
     .sort((a, b) => b.weight - a.weight)[0]?.language;
-  return preferred === "en" ? "en" : "vi";
+  return preferred === "vi" ? "vi" : "en";
 }
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim().normalize("NFC");
