@@ -14,15 +14,22 @@ spec.loader.exec_module(scan)
 api = scan.fixture.request
 
 
+def require_security_gateway(project):
+    if not re.fullmatch(r'give-aid-(?:security|audit)(?:-[a-z0-9-]+)?', project):
+        raise ValueError('Use an isolated Give-AID security or audit project.')
+    ports = subprocess.check_output(['docker', 'compose', '-p', project, 'port', 'gateway', '80'], text=True)
+    if scan.fixture.BASE not in {f"http://127.0.0.1:{line.rsplit(':', 1)[-1]}" for line in ports.splitlines()}:
+        raise ValueError('GIVEAID_TEST_BASE must match the isolated project gateway.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--compose-project', required=True, help='Isolated project name beginning with give-aid-security')
+    parser.add_argument('--compose-project', required=True, help='Isolated project name beginning with give-aid-security or give-aid-audit')
     project = parser.parse_args().compose_project
-    if not re.fullmatch(r'give-aid-security(?:-[a-z0-9-]+)?', project):
-        parser.error('Use a Give-AID security test project.')
-    gateway = subprocess.check_output(['docker', 'compose', '-p', project, 'port', 'gateway', '80'], text=True).strip()
-    if f'http://{gateway}' != scan.fixture.BASE:
-        parser.error('GIVEAID_TEST_BASE must match the isolated project gateway.')
+    try:
+        require_security_gateway(project)
+    except ValueError as error:
+        parser.error(str(error))
     owner, other = [scan.fixture.account(name) for name in ['incident-owner', 'incident-other']]
     admin = api('POST', '/api/auth/login', body=scan.fixture.admin_credentials())['accessToken']
     owner_id, other_id = [uuid.UUID(account['id']) for account in [owner, other]]

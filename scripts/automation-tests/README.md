@@ -59,6 +59,23 @@ Chrome session checks and real sign-in/navigation checks for Admin, Owner,
 Campaign Manager, Volunteer Coordinator, Finance Manager, Staff and User in an
 `auth` or `all` run.
 
+For an isolated Compose project, set `COMPOSE_PROJECT_NAME`, `WEB_PORT`,
+`SQL_PORT`, `WEBSITE_URL` and `GIVEAID_TEST_BASE` consistently. Use the exact
+browser origin in `WEBSITE_URL` so same-origin SignalR requests are permitted.
+Also disable `DONATION_EMAIL_ENABLED` for synthetic donation fixtures.
+Run `check-remove-organization-manager.py`, `check-upload-scanning.py`,
+`check-in-kind-pagination.py` (with `GIVEAID_FIXTURE_PROJECT` matching the
+gateway project), and `check-saved-recruitment.py` as additional focused
+regressions. Set `SAVED_RECRUITMENT_POLL_SECONDS` to the running worker's
+configured interval for the saved-recruitment check.
+
+The GPS integration check calls Photon through the web service. On a network
+using a trusted enterprise TLS inspection proxy, configure the web runtime with
+the approved CA bundle through `NODE_EXTRA_CA_CERTS`. Keep certificate
+verification enabled and keep machine-specific certificates out of the repo.
+The public-read load test should report HTTP 429 separately from successful
+latencies because anonymous requests share the service's fixed-window quota.
+
 The surveys suite checks the current paused state documented in
 [`CAMPAIGNS.md`](../../docs/CAMPAIGNS.md). The two original survey scripts
 describe the former workflow, which requires the retired `SURVEY_STAFF` role.

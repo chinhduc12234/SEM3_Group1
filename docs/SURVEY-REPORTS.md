@@ -1,5 +1,7 @@
 # Khảo sát địa điểm khó khăn
 
+Tài liệu lịch sử. Luồng khảo sát độc lập và báo cáo khảo sát đã ngừng sử dụng trong phiên bản hiện tại. Xem phạm vi hiện hành tại [CAMPAIGNS.md](CAMPAIGNS.md).
+
 Chức năng mở rộng trong Campaign Service, sử dụng database GiveAid_Campaign. Không tạo Survey Service hoặc RabbitMQ.
 
 ## Dữ liệu

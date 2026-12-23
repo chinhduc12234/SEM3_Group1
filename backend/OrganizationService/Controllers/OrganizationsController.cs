@@ -13,8 +13,9 @@ public sealed class OrganizationsController(OrganizationApplications organizatio
     private OrganizationActor CurrentActor => OrganizationActor.From(User);
 
     [AllowAnonymous, HttpGet("public")]
-    public async Task<IActionResult> PublicDirectory() =>
-        Ok(await organizationApplications.PublicDirectory());
+    public async Task<IActionResult> PublicDirectory([FromQuery, Range(1, 100000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 6, CancellationToken ct = default) =>
+        Ok(await organizationApplications.PublicDirectory(page, pageSize, ct));
 
     [AllowAnonymous, HttpGet("public/{id:guid}")]
     public Task<object> PublicDetail(Guid id, CancellationToken ct) => organizationApplications.PublicDetail(id, ct);

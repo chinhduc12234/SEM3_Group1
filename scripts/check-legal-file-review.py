@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -12,9 +13,8 @@ scan, api = incidents.scan, incidents.api
 
 
 def main():
-    project = 'give-aid-security'
-    gateway = subprocess.check_output(['docker', 'compose', '-p', project, 'port', 'gateway', '80'], text=True).strip()
-    assert scan.fixture.BASE == f'http://{gateway}', 'This check requires the isolated security gateway.'
+    project = os.environ.get('COMPOSE_PROJECT_NAME', 'give-aid-security')
+    incidents.require_security_gateway(project)
     owner = scan.fixture.account('legal-review')
     token = owner['token']
     admin = api('POST', '/api/auth/login', body=scan.fixture.admin_credentials())['accessToken']

@@ -22,6 +22,14 @@ def main():
     admin = request("POST", "/api/auth/login", body=fixture["admin_credentials"]())["accessToken"]
     pending = fixture["organization"](owner, admin, "PublicDirectoryPending", approve=False)
     request("GET", f"/api/organizations/public/{pending['id']}", expected=404)
+    first = request("GET", "/api/organizations/public?page=1&pageSize=1")
+    second = request("GET", "/api/organizations/public?page=2&pageSize=1")
+    assert first["page"] == 1 and second["page"] == 2
+    assert first["pageSize"] == second["pageSize"] == 1
+    assert len(first["items"]) == 1 and len(second["items"]) == min(1, first["totalCount"] - 1)
+    assert not ({x["id"] for x in first["items"]} & {x["id"] for x in second["items"]})
+    request("GET", "/api/organizations/public?page=0", expected=400)
+    request("GET", "/api/organizations/public?pageSize=101", expected=400)
     print("PASS public organization projection, private pending organization and campaign scoping")
 
 

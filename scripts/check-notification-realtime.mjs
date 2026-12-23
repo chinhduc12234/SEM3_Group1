@@ -7,9 +7,15 @@ import signalr from "../frontend/node_modules/@microsoft/signalr/dist/cjs/index.
 const { HubConnectionBuilder, LogLevel } = signalr;
 const env = Object.fromEntries(fs.readFileSync(new URL("../.env", import.meta.url), "utf8").replace(/^\uFEFF/, "").split(/\r?\n/).filter(x => x && !x.startsWith("#") && x.includes("=")).map(x => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
 const root = new URL(process.env.GIVEAID_TEST_BASE || `http://localhost:${process.env.WEB_PORT || env.WEB_PORT || 8080}`).origin;
+const project = process.env.COMPOSE_PROJECT_NAME || "give-aid";
+const container = service => `${project}-${service}-1`;
+const gateway = new URL(root);
+const ports = execFileSync("docker", ["port", container("gateway"), "80/tcp"], { encoding: "utf8" });
+assert(["localhost", "127.0.0.1"].includes(gateway.hostname) && ports.split(/\r?\n/).some(line => line.endsWith(`:${gateway.port || '80'}`)),
+  "GIVEAID_TEST_BASE must point to the selected local Compose project");
 const password = "Ga1!" + randomUUID();
 const users = [], sessions = [], connections = [], org = randomUUID(), eventIds = [];
-const sql = (db, statement) => execFileSync("docker", ["exec", "-e", "SQLCMDPASSWORD", "give-aid-sqlserver-1", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-C", "-b", "-I", "-d", db, "-Q", statement], { env: { ...process.env, SQLCMDPASSWORD: env.SQL_SA_PASSWORD }, stdio: ["ignore", "pipe", "pipe"] });
+const sql = (db, statement) => execFileSync("docker", ["exec", "-e", "SQLCMDPASSWORD", container("sqlserver"), "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-C", "-b", "-I", "-d", db, "-Q", statement], { env: { ...process.env, SQLCMDPASSWORD: env.SQL_SA_PASSWORD }, stdio: ["ignore", "pipe", "pipe"] });
 async function request(path, body, token) {
   const r = await fetch(root + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Requested-With": "GiveAid", ...(token ? { Authorization: "Bearer " + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   assert.ok(r.ok, "HTTP " + r.status + " " + path); return r.json();
@@ -31,7 +37,7 @@ function connection(token, origin) {
 function emit(action, recipient) {
   const event = { eventId: randomUUID(), organizationId: org, applicantUserId: recipient, action, organizationName: "Synthetic realtime test", occurredAt: new Date().toISOString() }; eventIds.push(event.eventId);
   const code = "let s='';for await(const c of process.stdin)s+=c;const x=JSON.parse(s);const r=await fetch('http://notification:8080/internal/notifications/organization-events',{method:'POST',headers:{'Content-Type':'application/json','X-Internal-Key':x.key},body:JSON.stringify(x.event)});if(r.status!==204)throw Error('Event HTTP '+r.status);";
-  execFileSync("docker", ["exec", "-i", "give-aid-web-1", "node", "--input-type=module", "-e", code], { input: JSON.stringify({ key: env.INTERNAL_API_KEY, event }), stdio: ["pipe", "pipe", "pipe"] });
+  execFileSync("docker", ["exec", "-i", container("web"), "node", "--input-type=module", "-e", code], { input: JSON.stringify({ key: env.INTERNAL_API_KEY, event }), stdio: ["pipe", "pipe", "pipe"] });
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(predicate) { for (let i = 0; i < 60; i++) { if (predicate()) return; await delay(100); } throw Error("Realtime event not received"); }
@@ -58,7 +64,7 @@ try {
   await Promise.allSettled(connections.map(c => c.stop()));
   sql("GiveAid_Notification", `DELETE FROM ReceivedEvents WHERE Id IN (SELECT EventId FROM Notifications WHERE OrganizationId='${org}'); DELETE FROM Notifications WHERE OrganizationId='${org}';`);
   for (const session of sessions) {
-    execFileSync("docker", ["exec", "give-aid-redis-1", "redis-cli", "DEL", "auth:session:" + session.sid.replaceAll("-", "")], { stdio: "ignore" });
+    execFileSync("docker", ["exec", container("redis"), "redis-cli", "DEL", "auth:session:" + session.sid.replaceAll("-", "")], { stdio: "ignore" });
     sql("GiveAid_Identity", `DELETE FROM RefreshSessions WHERE Id='${session.sid}';`);
   }
   for (const id of users) sql("GiveAid_Identity", `DELETE FROM RefreshSessions WHERE UserId='${id}'; DELETE FROM AspNetUsers WHERE Id='${id}';`);

@@ -1,5 +1,7 @@
 # Vai trò Nhân viên khảo sát và quyền mời nhân sự
 
+Tài liệu lịch sử của vai trò SURVEY_STAFF đã ngừng sử dụng. Ma trận vai trò và quyền hiện hành nằm trong [ORGANIZATION-MANAGER-REMOVAL.md](ORGANIZATION-MANAGER-REMOVAL.md).
+
 `SURVEY_STAFF` là vai trò thành viên trong một Organization, không phải role hệ thống. Organization Service quản lý việc gán/thu hồi và lời mời; dữ liệu role tiếp tục lưu tại GiveAid_Organization.Members và OrganizationMemberRole. Không thay đổi schema vì các bảng hiện đã lưu role bằng chuỗi; không cần migration hoặc service mới.
 
 Ngoài role và lời mời, Campaign Service đã có báo cáo khảo sát, ảnh minh chứng, dashboard, thông báo và xét duyệt bởi Manager phụ trách. Xem [chức năng khảo sát](SURVEY-REPORTS.md). SURVEY_STAFF không tự có quyền tạo/sửa/duyệt Campaign.

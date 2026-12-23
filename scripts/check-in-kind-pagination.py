@@ -41,6 +41,10 @@ IF @@ROWCOUNT <> 502 THROW 50001, 'Test could not seed 502 rows', 1;
 def main():
     project = os.environ.get("GIVEAID_FIXTURE_PROJECT")
     assert project and gateway_url().startswith("http://127.0.0.1:"), "Select a named local fixture stack"
+    ports = subprocess.check_output(["docker", "compose", "-p", project, "port", "gateway", "80"], text=True)
+    assert gateway_url() in {f"http://127.0.0.1:{line.rsplit(':', 1)[-1]}" for line in ports.splitlines()}, (
+        "GIVEAID_TEST_BASE must point to the same local Compose project as the SQL fixture"
+    )
     owner, manager, ops, finance, lead, donor = [fixture.account(name) for name in
                                                  ("owner", "manager", "ops", "finance", "lead", "donor")]
     admin = request("POST", "/api/auth/login", body=fixture.admin_credentials())["accessToken"]

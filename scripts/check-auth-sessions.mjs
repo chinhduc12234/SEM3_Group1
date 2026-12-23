@@ -14,6 +14,10 @@ const env = Object.fromEntries(readFileSync(new URL("../.env", import.meta.url),
 const port = Number(process.env.WEB_PORT || env.WEB_PORT || 8080);
 assert(Number.isInteger(port) && port >= 1 && port <= 65535);
 const root = new URL(process.env.GIVEAID_TEST_BASE || `http://localhost:${port}`).origin;
+const gateway = new URL(root);
+const publishedPorts = execFileSync("docker", ["compose", "port", "gateway", "80"], { encoding: "utf8" });
+assert(["localhost", "127.0.0.1"].includes(gateway.hostname) && publishedPorts.split(/\r?\n/).some(line => line.endsWith(`:${gateway.port || '80'}`)),
+  "GIVEAID_TEST_BASE must point to the selected local Compose project");
 const cookieName = "giveaid_refresh";
 const email = `auth-check-${randomUUID()}@example.test`;
 const password = `Auth1!${randomUUID()}`;

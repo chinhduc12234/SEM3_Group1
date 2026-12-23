@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--send-real", action="store_true", required=True)
 parser.add_argument("--recipient", required=True)
 args = parser.parse_args()
+checks.require_local_gateway()
 suffix = secrets.token_hex(5)
 user, admin = checks.Client(), checks.Client()
 organizations = []
@@ -80,7 +81,7 @@ try:
 finally:
     for session in checks.session_ids:
         session_id = uuid.UUID(session)
-        checks.subprocess.run(["docker", "exec", "give-aid-redis-1", "redis-cli", "DEL", "auth:session:" + session_id.hex], capture_output=True, check=True)
+        checks.subprocess.run(["docker", "exec", checks.service_container("redis"), "redis-cli", "DEL", "auth:session:" + session_id.hex], capture_output=True, check=True)
         checks.sql("GiveAid_Identity", f"DELETE FROM RefreshSessions WHERE Id='{session_id}';")
     for organization_id in organizations:
         checks.sql("GiveAid_Organization", f"DELETE FROM Organizations WHERE Id='{uuid.UUID(organization_id)}';")

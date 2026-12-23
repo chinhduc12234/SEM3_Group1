@@ -1,6 +1,6 @@
 # Give-AID
 
-Nhân viên khảo sát đã có dashboard, báo cáo kèm ảnh riêng tư và luồng gửi đúng Campaign Manager phụ trách để duyệt. Xem [khảo sát, phân quyền và kiểm thử](docs/SURVEY-REPORTS.md).
+Luồng khảo sát độc lập và vai trò SURVEY_STAFF đã ngừng sử dụng. Các tài liệu [khảo sát](docs/SURVEY-REPORTS.md) và [vai trò khảo sát](docs/SURVEY-STAFF.md) được giữ để tham chiếu lịch sử.
 
 Campaign đã có luồng `CAMPAIGN_MANAGER` tạo COMBINED → Owner cùng tổ chức xét duyệt → công khai; database và migration riêng. Xem [API, phân quyền và kiểm thử Campaign](docs/CAMPAIGNS.md). Quyết định Owner duyệt thay thế Admin duyệt Campaign trong SRS theo yêu cầu nhóm.
 
@@ -100,15 +100,16 @@ backend/
   OrganizationService/    Hồ sơ NGO và thành viên tổ chức
   NotificationService/    Inbox, SignalR và Firebase push
   CampaignService/        Campaign, Beneficiary và quy trình duyệt
+  CampaignLaunchService/  Điều phối kiểm tra sẵn sàng và khởi động qua API nội bộ
   DonationService/        Donation demo, payment adapter và tài chính
   VolunteerService/       Đăng ký, lịch, nhiệm vụ và điểm danh
-  ContentService/         Nội dung công khai và truy vấn hỗ trợ (host nền)
+  ContentService/         Host nền với endpoint liveness
 frontend/src/app/         Next.js app router
 infra/gateway.conf        Định tuyến API và health endpoints
 compose.yaml              Hạ tầng dev và các service
 ```
 
-Mỗi service sở hữu model, migration và database riêng. Service khác không đọc database đó và không tạo khóa ngoại xuyên service. Một SQL Server instance trong dev giúp tiết kiệm tài nguyên. Identity, Organization, Campaign và Notification đã dùng login riêng có quyền đọc/ghi dữ liệu; các service chưa triển khai nghiệp vụ vẫn là host rỗng.
+Identity, Organization, Notification, Campaign, Donation và Volunteer sở hữu model, migration, database và login dữ liệu riêng. Service khác không đọc database đó và không tạo khóa ngoại xuyên service. Một SQL Server instance trong dev giúp tiết kiệm tài nguyên. CampaignLaunchService điều phối qua các API nghiệp vụ nội bộ và không sở hữu database riêng. ContentService hiện cung cấp liveness, còn dữ liệu cộng đồng do OrganizationService quản lý.
 
 ## Luồng giao tiếp
 
@@ -122,6 +123,10 @@ flowchart LR
   Notification --> NotificationDB[(GiveAid Notification)]
   Notification --> FCM[Firebase Cloud Messaging]
   Gateway --> Campaign[Campaign API]
+  Gateway --> Launch[Campaign Launch API]
+  Launch --> Campaign
+  Launch --> Donation
+  Launch --> Volunteer
   Gateway --> Donation[Donation API]
   Gateway --> Volunteer[Volunteer API]
   Gateway --> Content[Content API]
@@ -130,7 +135,6 @@ flowchart LR
   Campaign --> CampaignDB[(GiveAid Campaign)]
   Donation --> DonationDB[(GiveAid Donation)]
   Volunteer --> VolunteerDB[(GiveAid Volunteer)]
-  Content --> ContentDB[(GiveAid Content)]
   Identity -. signed access token .-> Gateway
   Redis[(Redis cache)] -. distributed cache .-> Identity
   Redis -. distributed cache .-> Organization

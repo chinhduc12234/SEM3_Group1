@@ -28,7 +28,7 @@ def wait_for(predicate, label):
 def internal(event, expected=204, authorized=True):
     # Secrets travel on stdin, never on a process command line or in logs.
     code = "let s='';for await(const c of process.stdin)s+=c;const x=JSON.parse(s);const r=await fetch('http://notification:8080/internal/notifications/organization-events',{method:'POST',headers:{'Content-Type':'application/json','X-Internal-Key':x.key},body:JSON.stringify(x.event)});process.stdout.write(String(r.status));"
-    result = subprocess.run(["docker", "exec", "-i", "give-aid-web-1", "node", "--input-type=module", "-e", code],
+    result = subprocess.run(["docker", "exec", "-i", m.service_container("web"), "node", "--input-type=module", "-e", code],
         input=json.dumps({"key": m.ENV["INTERNAL_API_KEY"] if authorized else "", "event": event}), capture_output=True, text=True, check=True)
     assert result.stdout == str(expected), ("internal event status", result.stdout)
 
@@ -56,7 +56,7 @@ def own_items(client, oid):
     return [x for x in client.request("/api/notifications")["items"] if oid in x["url"]]
 
 def main():
-    assert subprocess.check_output(["docker", "exec", "give-aid-organization-1", "printenv", "EmailJS__Enabled"], text=True).strip().lower() == "false"
+    assert subprocess.check_output(["docker", "exec", m.service_container("organization"), "printenv", "EmailJS__Enabled"], text=True).strip().lower() == "false"
     admin.login(m.ENV["ADMIN_EMAIL"], m.ENV["ADMIN_PASSWORD"])
     a, b = register(owner, "owner"), register(other, "other")
     anonymous.request("/api/notifications", expected=401)
@@ -70,12 +70,12 @@ def main():
 
     org = create()
     # Stop just the consumer: the source transaction must still succeed and retain work.
-    subprocess.run(["docker", "stop", "give-aid-notification-1"], check=True, capture_output=True)
+    subprocess.run(["docker", "stop", m.service_container("notification")], check=True, capture_output=True)
     try:
         org = owner.request(f"/api/organizations/{org['id']}/submit", "POST", {"version": org["version"]})
         assert m.sql("GiveAid_Organization", f"SET NOCOUNT ON; SELECT COUNT(*) FROM NotificationEvents WHERE OrganizationId='{org['id']}' AND DeliveredAt IS NULL;") == "1"
     finally:
-        subprocess.run(["docker", "start", "give-aid-notification-1"], check=True, capture_output=True)
+        subprocess.run(["docker", "start", m.service_container("notification")], check=True, capture_output=True)
     wait_for(lambda: m.sql("GiveAid_Organization", f"SET NOCOUNT ON; SELECT COUNT(*) FROM NotificationEvents WHERE OrganizationId='{org['id']}' AND DeliveredAt IS NOT NULL;") == "1", "consumer recovery")
     initial = wait_for(lambda: own_items(admin, org["id"]), "admin submitted notification")
     assert len(initial) == 1 and initial[0]["kind"] == "SUBMITTED"
@@ -129,6 +129,7 @@ def main():
     other.request("/hubs/notifications/negotiate?negotiateVersion=1", "POST", expected=401)
     print(f"PASS: {m.count} HTTP assertions + SQL checks; durable recovery, four transitions, idempotency, unread state, scoped access and encrypted session-bound subscriptions.")
 
+m.require_local_gateway()
 try:
     main()
 finally:
@@ -138,7 +139,7 @@ finally:
         m.sql("GiveAid_Organization", f"DELETE FROM Organizations WHERE Id='{oid}';")
     for sid in m.session_ids:
         value = uuid.UUID(sid)
-        subprocess.run(["docker", "exec", "give-aid-redis-1", "redis-cli", "DEL", "auth:session:" + value.hex], capture_output=True, check=True)
+        subprocess.run(["docker", "exec", m.service_container("redis"), "redis-cli", "DEL", "auth:session:" + value.hex], capture_output=True, check=True)
         m.sql("GiveAid_Identity", f"DELETE FROM RefreshSessions WHERE Id='{value}';")
     for uid in users:
         m.sql("GiveAid_Notification", f"DELETE FROM Subscriptions WHERE UserId='{uid}';")

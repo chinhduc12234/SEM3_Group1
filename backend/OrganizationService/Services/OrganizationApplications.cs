@@ -26,12 +26,13 @@ public sealed class OrganizationApplications(OrganizationDb db, IDataProtectionP
     private IQueryable<Organization> PublicOrganizations() => db.Organizations.AsNoTracking()
         .Where(x => x.Status == "ACTIVE" || x.Reviews.Any(r => r.Action == "APPROVE"));
 
-    public async Task<object> PublicDirectory()
+    public async Task<object> PublicDirectory(int page, int pageSize, CancellationToken ct)
     {
         var query = PublicOrganizations();
         var items = await query.OrderByDescending(x => x.Status == "ACTIVE").ThenByDescending(x => x.CreatedAt)
-            .Take(6).Select(PublicProfile).ToListAsync();
-        return new { totalCount = await query.CountAsync(), items };
+            .ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(PublicProfile).ToListAsync(ct);
+        return new { totalCount = await query.CountAsync(ct), page, pageSize, items };
     }
 
     public async Task<object> PublicDetail(Guid id, CancellationToken ct) =>
