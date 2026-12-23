@@ -9,7 +9,7 @@
   min-height: 72vh;
   padding-block: clamp(18px, 3vw, 38px) 76px;
 }
-.hero, .layout { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
+.hero, .layout { width: min(1580px, calc(100% - 80px)); margin-inline: auto; }
 .heroInner {
   background: linear-gradient(90deg, #173d32 34%, transparent 79%), url("/images/slide-2.webp") right 40% / 66% auto no-repeat, #173d32;
   border-radius: 24px;
@@ -18,13 +18,14 @@
 .heroCopy { color: #fff; padding: clamp(26px, 4.5vw, 56px); }
 .hero h1 { font: 500 clamp(2.4rem, 4.8vw, 4rem)/1 Georgia, serif; margin: 0 0 12px; }
 .hero p { max-width: 37ch; color: #e5eee5; margin: 0; line-height: 1.6; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 0.46fr); gap: 26px; padding-top: 26px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: 24px; padding-top: 26px; align-items: start; }
 .panel, .post, .discoveryCard { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
 .filters { display: flex; align-items: center; gap: 4px; width: fit-content; padding: 4px; border-radius: 30px; background: #e5ebe3; }
 .filters button { border: 0; border-radius: 24px; min-height: 40px; background: transparent; padding: 8px 17px; color: #395347; font: inherit; font-weight: 700; cursor: pointer; }
 .filters button:hover { background: #dce7dd; }
 .filters button[aria-pressed="true"] { background: #214639; color: #fff; }
 .timeline, .discovery { display: grid; gap: 16px; min-width: 0; }
+.discovery { position: sticky; top: 104px; align-self: start; max-height: calc(100dvh - 120px); overflow-y: auto; scrollbar-width: thin; }
 .toolbar, .postHeader, .postActions, .dialogHeader, .galleryNav { display: flex; align-items: center; gap: 10px; }
 .toolbar, .dialogHeader, .galleryNav { justify-content: space-between; }
 .toolbar { flex-wrap: wrap; min-height: 48px; }
@@ -61,19 +62,21 @@
 .photos img { display: block; width: 100%; aspect-ratio: 16/10; object-fit: cover; }
 .photos[data-count="1"] img { object-fit: contain; max-height: 520px; }
 .more { justify-self: center; padding-inline: 18px; }
-.discoveryCard { padding: 21px; }
+.discoveryCard { padding: 22px; }
+.discoveryCard h2 { font-family: inherit; font-weight: 700; font-size: 1.16rem; line-height: 1.4; }
 .discoveryCard > p, .joinCopy > p { color: var(--muted); line-height: 1.55; margin-block: 9px 14px; }
-.discoveryCard ul { margin-block: 9px 6px; padding: 0; list-style: none; }
+.discoveryCard ul { margin-block: 12px 10px; padding: 0; list-style: none; }
 .discoveryCard li + li { border-top: 1px solid var(--line); }
-.campaignLink { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 12px; padding-block: 12px; color: var(--ink); text-decoration: none; }
+.campaignLink { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 16px; padding-block: 9px; color: var(--ink); text-decoration: none; }
 .campaignLink:hover strong { color: var(--accent); text-decoration: underline; }
-.campaignImage { width: 62px; height: 62px; display: grid; place-items: center; object-fit: cover; border-radius: 11px; background: #e8efe2; color: #35604d; font-size: 1.35rem; }
-.campaignMeta { display: grid; gap: 5px; }
-.campaignMeta strong { overflow-wrap: anywhere; line-height: 1.3; font-size: .9rem; }
-.campaignMeta small { color: var(--muted); font-size: .78rem; }
-.discoveryLink { display: inline-flex; align-items: center; gap: 6px; padding-block: 3px; color: var(--accent); font-weight: 700; font-size: .88rem; text-decoration: underline; text-underline-offset: 4px; }
+.campaignImage { width: 100%; height: 66px; display: grid; place-items: center; object-fit: cover; border-radius: 10px; background: #e8efe2; color: #35604d; font-size: 1.35rem; }
+.campaignMeta { display: grid; min-width: 0; gap: 5px; }
+.campaignMeta strong { overflow-wrap: anywhere; line-height: 1.4; font-size: .95rem; }
+.campaignMeta small { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.discoveryLink { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 9px; background: #edf3ed; color: #214639; font-weight: 700; font-size: .88rem; text-decoration: none; }
+.discoveryLink:hover { background: #dfece1; }
 .joinCard { padding: 0; overflow: hidden; }
-.joinImage { height: 112px; background: #dce7d8 url("/images/volunteers.jpg") center 45% / cover; }
+.joinImage { height: 132px; background: #dce7d8 url("/images/volunteers.jpg") center 45% / cover; }
 .joinCopy { padding: 19px 21px; }
 .dialog { width: min(96vw, 600px); max-height: 90dvh; overflow: auto; padding: 23px; border: 1px solid #dfe6dd; border-radius: 18px; color: #22392e; background: #fff; }
 .dialog::backdrop { background: rgb(16 33 24 / .62); }
@@ -121,14 +124,28 @@
 .files { padding: 0; margin: 0; }
 .files span { flex: 1; min-width: 0; }
 .files li { display: flex; justify-content: space-between; align-items: center; gap: 10px; overflow-wrap: anywhere; margin-bottom: 4px; }
-@media (max-width: 780px) {
-  .hero, .layout { width: min(620px, calc(100% - 24px)); }
+@media (max-width: 1050px) {
+  .hero, .layout { width: calc(100% - 40px); }
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 33%); gap: 18px; }
+  .discoveryCard { padding: 16px; }
+  .joinCard { padding: 0; }
+  .campaignLink { grid-template-columns: 70px minmax(0, 1fr); gap: 12px; }
+  .campaignImage { height: 64px; }
+}
+@media (max-width: 820px) {
+  .hero, .layout { width: min(720px, calc(100% - 32px)); }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 16px; }
+  .discovery { position: static; max-height: none; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .discoveryCard { min-width: 0; }
   .heroInner { background: linear-gradient(90deg, #173d32 23%, rgb(23 61 50 / .79)), url("/images/slide-2.webp") center / cover, #173d32; }
   .postHeader { padding: 15px 13px 0; }
   .postText { padding-inline: 13px; }
   .postActions { padding-inline: 7px; gap: 2px; }
   .postActions .action { padding-inline: 7px; }
+}
+@media (max-width: 520px) {
+  .hero, .layout { width: calc(100% - 24px); }
+  .discovery { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 370px) {
   .filters button { padding-inline: 10px; }

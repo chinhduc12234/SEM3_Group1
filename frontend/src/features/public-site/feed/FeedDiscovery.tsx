@@ -16,7 +16,7 @@ export default function FeedDiscovery() {
   useEffect(() => {
     const controller = new AbortController();
     api<PageResult<CampaignListItem>>("/api/campaigns?page=1", { signal: controller.signal })
-      .then(({ items }) => setCampaigns(items.slice(0, 3)))
+      .then(({ items }) => setCampaigns(items.slice(0, 4)))
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, []);
