@@ -52,6 +52,7 @@ export default function OperationsDays({ plan, view, selectedDay, campaign, pinD
             </button>
             {day.mapPin && <button type="button" className="quiet" onClick={() => update({ mapPin: null })}>Xóa ghim</button>}
           </div>
+          <p className="muted">Đặt ghim đúng tại địa điểm triển khai để chiến dịch xuất hiện trong kết quả GPS sau khi công bố.</p>
           {pinDayId === day.id && <CampaignRouteMap stops={operationsRouteStops([day], campaign)} province=""
             onPick={(mapPin) => { if (view.canEdit && !busy) update({ mapPin }); }} />}
         </>}

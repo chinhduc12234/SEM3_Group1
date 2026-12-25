@@ -1,16 +1,39 @@
-using System.Text.Json;
 using System.Globalization;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using CampaignService.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Shared;
 
 namespace CampaignService.Services;
 
 public sealed partial class CampaignApplication
 {
-    // Province Open API v1 to v2 codes for the mergers in Resolution 202/2025/QH15.
-    // Codes shared by both editions retain their meaning for discovery.
+    private const double NearbyRadiusKm = 50;
+    private const int NearbyPageSize = 12;
+
+    private static readonly (int Code, string Label, string[] LegacyNames)[] DiscoveryProvinces =
+    [
+        (1, "Thành phố Hà Nội", ["Hanoi"]), (4, "Tỉnh Cao Bằng", []),
+        (8, "Tỉnh Tuyên Quang", ["Hà Giang"]), (11, "Tỉnh Điện Biên", []),
+        (12, "Tỉnh Lai Châu", []), (14, "Tỉnh Sơn La", []),
+        (15, "Tỉnh Lào Cai", ["Yên Bái"]), (19, "Tỉnh Thái Nguyên", ["Bắc Kạn"]),
+        (20, "Tỉnh Lạng Sơn", []), (22, "Tỉnh Quảng Ninh", []),
+        (24, "Tỉnh Bắc Ninh", ["Bắc Giang"]), (25, "Tỉnh Phú Thọ", ["Vĩnh Phúc", "Hòa Bình"]),
+        (31, "Thành phố Hải Phòng", ["Hải Dương", "Haiphong"]), (33, "Tỉnh Hưng Yên", ["Thái Bình"]),
+        (37, "Tỉnh Ninh Bình", ["Hà Nam", "Nam Định"]), (38, "Tỉnh Thanh Hóa", []),
+        (40, "Tỉnh Nghệ An", []), (42, "Tỉnh Hà Tĩnh", []),
+        (44, "Tỉnh Quảng Trị", ["Quảng Bình"]), (46, "Thành phố Huế", ["Thừa Thiên Huế"]),
+        (48, "Thành phố Đà Nẵng", ["Quảng Nam", "Danang"]), (51, "Tỉnh Quảng Ngãi", ["Kon Tum"]),
+        (52, "Tỉnh Gia Lai", ["Bình Định"]), (56, "Tỉnh Khánh Hòa", ["Ninh Thuận"]),
+        (66, "Tỉnh Đắk Lắk", ["Phú Yên"]), (68, "Tỉnh Lâm Đồng", ["Đắk Nông", "Bình Thuận"]),
+        (75, "Tỉnh Đồng Nai", ["Bình Phước"]), (79, "Thành phố Hồ Chí Minh", ["Bình Dương", "Bà Rịa Vũng Tàu", "TPHCM", "HCM", "Sài Gòn"]),
+        (80, "Tỉnh Tây Ninh", ["Long An"]), (82, "Tỉnh Đồng Tháp", ["Tiền Giang"]),
+        (86, "Tỉnh Vĩnh Long", ["Bến Tre", "Trà Vinh"]), (91, "Tỉnh An Giang", ["Kiên Giang"]),
+        (92, "Thành phố Cần Thơ", ["Sóc Trăng", "Hậu Giang", "Cantho"]), (96, "Tỉnh Cà Mau", ["Bạc Liêu"])
+    ];
+
     private static readonly IReadOnlyDictionary<int, int> LegacyProvinceCodes = new Dictionary<int, int>
     {
         [2] = 8, [6] = 19, [10] = 15, [17] = 25, [26] = 25, [27] = 24, [30] = 31, [34] = 33,
@@ -19,148 +42,190 @@ public sealed partial class CampaignApplication
         [87] = 82, [89] = 91, [93] = 92, [94] = 92, [95] = 96
     };
 
-    public async Task<object> Nearby(int[] provinces, string[] provinceNames, bool online, int page, CancellationToken ct)
-    {
-        provinceNames ??= [];
-        if (provinces.Length > 34 || provinceNames.Length > 34 ||
-            provinces.Any(code => code is < 1 or > 99) ||
-            provinceNames.Any(name => string.IsNullOrWhiteSpace(name) || name.Length > 100) ||
-            online == (provinces.Length > 0))
-            throw new ApiException(400, "Chọn tỉnh, vùng hoặc sự kiện trực tuyến.");
+    private static readonly (int Code, string Name, string Normalized)[] DiscoveryProvinceNames = DiscoveryProvinces
+        .SelectMany(province => province.LegacyNames.Prepend(province.Label)
+            .Select(name => (province.Code, Name: name, Normalized: NormalizePlace(name))))
+        .OrderByDescending(province => province.Normalized.Length).ToArray();
 
-        const int pageSize = 12;
-        var currentCodes = provinces.ToHashSet();
-        var selectedProvinces = JsonSerializer.Serialize(currentCodes);
-        var selectedLegacyProvinces = JsonSerializer.Serialize(currentCodes.Concat(LegacyProvinceCodes
-            .Where(pair => currentCodes.Contains(pair.Value)).Select(pair => pair.Key)).Distinct());
-        var selectedProvinceNames = JsonSerializer.Serialize(provinceNames);
+    public object NearbyAreas() => DiscoveryProvinces.Select(province => new { province.Code, Name = province.Label });
+
+    public async Task<object> Nearby(int[] provinces, bool online, int page, OperationsMapPin? origin, CancellationToken ct)
+    {
+        var selected = provinces.ToHashSet();
+        if (provinces.Length > DiscoveryProvinces.Length ||
+            selected.Any(code => !DiscoveryProvinces.Any(province => province.Code == code)) ||
+            (online ? 1 : 0) + (selected.Count > 0 ? 1 : 0) + (origin is null ? 0 : 1) != 1 ||
+            origin is not null && !ValidPin(origin))
+            throw new ApiException(400, "Chọn tỉnh, vùng, sự kiện trực tuyến hoặc vị trí hợp lệ.");
+
         const int batchSize = 48;
         Task<List<NearbySnapshot>> LoadCandidates(int offset) => db.Database.SqlQuery<NearbySnapshot>($"""
             SELECT c.Id, c.Title, c.CampaignType, c.Location, c.StartDate, c.ConceptDetails, c.OperationsPlan,
                 published.SubmittedSnapshot AS Snapshot,
+                TRY_CONVERT(int, JSON_VALUE(CASE WHEN ISJSON(c.AdditionalDetails) = 1 THEN c.AdditionalDetails END,
+                    '$.province.code')) AS LegacyProvinceCode,
                 (SELECT TOP(1) m.Id FROM Media m WHERE m.CampaignId = c.Id AND m.Kind = 'COVER' ORDER BY m.Id) AS CoverMediaId,
                 (SELECT STRING_AGG(CONVERT(nvarchar(max), JSON_VALUE(
                     CASE WHEN ISJSON(proposal.SubmittedSnapshot) = 1 THEN proposal.SubmittedSnapshot END, '$.before.activityId')), ',')
                  FROM Reviews approval JOIN Reviews proposal
                     ON proposal.Id = TRY_CONVERT(uniqueidentifier, approval.SubmittedSnapshot) AND proposal.CampaignId = c.Id
                  WHERE approval.CampaignId = c.Id AND approval.Action = {ScheduleApprove}
-                    AND proposal.Action = {ScheduleProposal}) AS RelocatedActivities
+                    AND proposal.Action = {ScheduleProposal}) AS RelocatedActivities,
+                (SELECT r.SubmittedSnapshot AS Payload FROM Reviews r
+                 WHERE r.CampaignId = c.Id AND r.Action = {ChangeDecided}
+                 ORDER BY r.CreatedAt DESC, r.Id DESC FOR JSON PATH) AS ExecutionDecisions
             FROM Campaigns c
             OUTER APPLY (
                 SELECT TOP(1) r.SubmittedSnapshot FROM Reviews r
-                WHERE r.CampaignId = c.Id AND r.Action = 'FINAL_SUBMIT'
+                WHERE r.CampaignId = c.Id AND r.Action = {FinalSubmitAction}
                 ORDER BY r.CreatedAt DESC, r.Id DESC
             ) published
-            CROSS APPLY (
-                SELECT MIN(d.Date) AS NextDate
-                FROM OPENJSON(published.SubmittedSnapshot, '$.operations.days') WITH (
-                    Date date '$.date',
-                    ExtraReason nvarchar(1000) '$.extraReason', ExtraApprovedAt nvarchar(50) '$.extraApprovedAt'
-                ) d
-                WHERE d.ExtraReason IS NULL OR d.ExtraApprovedAt IS NOT NULL
-            ) firstDay
             WHERE c.Status = 'PUBLISHED'
             AND ({online} = 1 AND COALESCE(JSON_VALUE(published.SubmittedSnapshot, '$.concept.eventFormat'),
                     JSON_VALUE(c.ConceptDetails, '$.eventFormat'), '') = 'ONLINE' OR
                  {online} = 0 AND COALESCE(JSON_VALUE(published.SubmittedSnapshot, '$.concept.eventFormat'),
-                    JSON_VALUE(c.ConceptDetails, '$.eventFormat'), '') <> 'ONLINE' AND (
-                    EXISTS (
-                        SELECT 1
-                        FROM OPENJSON(published.SubmittedSnapshot, '$.operations.days') WITH (
-                            Location nvarchar(400) '$.location', ProvinceCode int '$.address.province.code',
-                            AddressMode nvarchar(10) '$.address.mode'
-                        ) d
-                        CROSS APPLY (VALUES (
-                            COALESCE(d.ProvinceCode, CASE WHEN d.Location = c.Location
-                               THEN COALESCE(TRY_CONVERT(int, JSON_VALUE(published.SubmittedSnapshot, '$.concept.plannedAddress.province.code')),
-                                   TRY_CONVERT(int, JSON_VALUE(c.ConceptDetails, '$.plannedAddress.province.code'))) END),
-                            CASE WHEN d.ProvinceCode IS NOT NULL THEN d.AddressMode
-                               WHEN d.Location = c.Location THEN COALESCE(JSON_VALUE(published.SubmittedSnapshot, '$.concept.plannedAddress.mode'),
-                                   JSON_VALUE(c.ConceptDetails, '$.plannedAddress.mode')) END
-                        )) address(ProvinceCode, AddressMode)
-                        WHERE address.AddressMode = 'LEGACY' AND address.ProvinceCode IN (SELECT value FROM OPENJSON({selectedLegacyProvinces}))
-                           OR COALESCE(address.AddressMode, '') <> 'LEGACY' AND address.ProvinceCode IN (SELECT value FROM OPENJSON({selectedProvinces}))
-                           OR EXISTS (SELECT 1 FROM OPENJSON({selectedProvinceNames}) n
-                               WHERE COALESCE(d.Location, '') COLLATE Latin1_General_100_CI_AI
-                                   LIKE N'%' + n.value COLLATE Latin1_General_100_CI_AI + N'%')
-                           OR TRY_CONVERT(int, JSON_VALUE(CASE WHEN ISJSON(c.AdditionalDetails) = 1
-                                THEN c.AdditionalDetails END, '$.province.code')) IN
-                                (SELECT value FROM OPENJSON({selectedLegacyProvinces}))
-                    )
-                    OR EXISTS (SELECT 1 FROM OPENJSON({selectedProvinceNames}) n
-                        WHERE COALESCE(c.Location, '') COLLATE Latin1_General_100_CI_AI
-                            LIKE N'%' + n.value COLLATE Latin1_General_100_CI_AI + N'%')
-                 ))
-            ORDER BY COALESCE(firstDay.NextDate, c.StartDate) DESC, c.PublishedAt DESC, c.Id
+                    JSON_VALUE(c.ConceptDetails, '$.eventFormat'), '') <> 'ONLINE')
+            AND ({origin is null} = 1 OR EXISTS (
+                SELECT 1 FROM OPENJSON(CASE WHEN published.SubmittedSnapshot IS NOT NULL
+                    THEN JSON_QUERY(published.SubmittedSnapshot, '$.operations.days')
+                    ELSE JSON_QUERY(c.OperationsPlan, '$.days') END)
+                WITH (Latitude float '$.mapPin.latitude') pin WHERE pin.Latitude IS NOT NULL))
+            ORDER BY c.StartDate DESC, c.PublishedAt DESC, c.Id
             OFFSET {offset} ROWS FETCH NEXT {batchSize} ROWS ONLY
             """).ToListAsync(ct);
 
-        object? Project(NearbySnapshot row)
-        {
-            var snapshot = row.Snapshot is null ? null : JsonSerializer.Deserialize<FinalSnapshot>(row.Snapshot, SnapshotJson);
-            var concept = snapshot?.Concept ?? (row.ConceptDetails is null
-                ? null : JsonSerializer.Deserialize<CampaignConcept>(row.ConceptDetails, SnapshotJson));
-            var operations = snapshot?.Operations ?? (row.OperationsPlan is null
-                ? new OperationsPlan([], [], [])
-                : JsonSerializer.Deserialize<OperationsPlan>(row.OperationsPlan, SnapshotJson) ?? new OperationsPlan([], [], []));
-            var relocated = (row.RelocatedActivities ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var groups = (operations.VolunteerGroups ?? []).Where(group => group.VolunteerCount > 0).ToArray();
-            var baseProvinceName = provinceNames.FirstOrDefault(name => ContainsLocation(row.Location, name));
-            var days = operations.Days.Where(IsApprovedExecutionDay)
-                .OrderBy(day => day.Date).Select(day =>
-                {
-                    var address = day.Address?.Province is not null ? day.Address
-                        : day.Location == row.Location ? concept?.PlannedAddress : null;
-                    var province = address?.Province;
-                    var currentCode = address?.Mode == "LEGACY" && province is not null
-                        ? LegacyProvinceCodes.GetValueOrDefault(province.Code, province.Code) : province?.Code;
-                    var textProvinceName = provinceNames.FirstOrDefault(name => ContainsLocation(day.Location, name)) ??
-                        (string.IsNullOrWhiteSpace(day.Location) || day.Location == row.Location ? baseProvinceName : null);
-                    var matchesArea = online || currentCode is int code && currentCodes.Contains(code) ||
-                        textProvinceName is not null;
-                    var groupIds = groups.Where(group => day.Activities.Any(activity =>
-                        group.CoversActivity(day.Id, activity.Id) &&
-                        (online || !relocated.Contains(activity.Id.ToString()) || activity.Location == day.Location)))
-                        .Select(group => group.Id).ToArray();
-                    return new NearbyDay(day.Date!.Value, day.Title, online ? "" : day.Location,
-                        online ? null : currentCode, online ? null : province?.Name ?? textProvinceName,
-                        online ? null : day.MapPin, groupIds, matchesArea);
-                }).Where(day => day.MatchesArea && day.GroupIds.Length > 0).Select(day => new NearbyDay(day.Date, day.Title, day.Location,
-                    day.ProvinceCode, day.Province, day.MapPin, day.GroupIds)).ToArray();
-            return days.Length == 0 ? null : new { row.Id, row.Title, row.CampaignType, row.CoverMediaId, row.Location, row.StartDate, Days = days };
-        }
-
-        // SQL narrows the candidate set. Actual volunteer group coverage and approved
-        // relocations are evaluated against the published plan before paginating.
-        var items = new List<object>(pageSize + 1);
-        var remainingToSkip = (page - 1) * pageSize;
-        for (var offset = 0; items.Count <= pageSize; offset += batchSize)
+        var items = new List<NearbyItem>();
+        var skip = (page - 1) * NearbyPageSize;
+        for (var offset = 0; ; offset += batchSize)
         {
             var records = await LoadCandidates(offset);
             foreach (var row in records)
             {
-                if (Project(row) is not { } item) continue;
-                if (remainingToSkip > 0) { remainingToSkip--; continue; }
-                items.Add(item);
-                if (items.Count > pageSize) break;
+                var days = DiscoveryDays(row, online).Select(day => origin is null ? day : day with
+                    { DistanceKm = day.MapPin is { } pin && ValidPin(pin) ? DistanceKm(origin, pin) : null })
+                    .Where(day => online || (origin is null
+                        ? day.ProvinceCode is int code && selected.Contains(code)
+                        : day.DistanceKm is <= NearbyRadiusKm))
+                    .OrderBy(day => day.DistanceKm).ThenByDescending(day => day.GroupIds.Length > 0)
+                    .ThenBy(day => day.Date).ToArray();
+                if (days.Length == 0) continue;
+                if (origin is null && skip > 0) { skip--; continue; }
+                items.Add(new(row.Id, row.Title, row.CampaignType, row.CoverMediaId, row.Location, row.StartDate, days, days[0].DistanceKm));
+                if (origin is null && items.Count > NearbyPageSize) break;
             }
-            if (records.Count < batchSize) break;
+            if (records.Count < batchSize || origin is null && items.Count > NearbyPageSize) break;
         }
-        return new { page, hasMore = items.Count > pageSize, items = items.Take(pageSize).ToArray() };
+
+        var results = origin is null ? items.ToArray() : items.OrderBy(item => item.DistanceKm)
+            .ThenBy(item => item.Id).Skip(skip).Take(NearbyPageSize + 1).ToArray();
+        return new { page, radiusKm = origin is null ? (double?)null : NearbyRadiusKm,
+            hasMore = results.Length > NearbyPageSize, items = results.Take(NearbyPageSize).ToArray() };
     }
 
-    private sealed record NearbyDay(DateOnly Date, string Title, string Location, int? ProvinceCode, string? Province,
-        OperationsMapPin? MapPin, Guid[] GroupIds, bool MatchesArea = true);
-
-    private static bool ContainsLocation(string? location, string provinceName)
+    private static IEnumerable<NearbyDay> DiscoveryDays(NearbySnapshot row, bool online)
     {
-        if (string.IsNullOrWhiteSpace(location)) return false;
-        static string Normalize(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
-            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark))
-            .Replace('đ', 'd').Replace('Đ', 'D');
-        return Normalize(location).Contains(Normalize(provinceName), StringComparison.OrdinalIgnoreCase);
+        var snapshot = row.Snapshot is null ? null : JsonSerializer.Deserialize<FinalSnapshot>(row.Snapshot, SnapshotJson);
+        var concept = snapshot?.Concept ?? (row.ConceptDetails is null
+            ? null : JsonSerializer.Deserialize<CampaignConcept>(row.ConceptDetails, SnapshotJson));
+        var operations = snapshot?.Operations ?? (row.OperationsPlan is null
+            ? null : JsonSerializer.Deserialize<OperationsPlan>(row.OperationsPlan, SnapshotJson));
+        var relocated = (row.RelocatedActivities ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var changes = JsonSerializer.Deserialize<NearbyDecision[]>(row.ExecutionDecisions ?? "[]", SnapshotJson)!
+            .Select(decision => JsonSerializer.Deserialize<ExecutionChange>(decision.Payload, SnapshotJson))
+            .OfType<ExecutionChange>().Where(change => change.Status == "APPROVED")
+            .DistinctBy(change => change.Before.ActivityId).ToDictionary(change => change.Before.ActivityId);
+        var groups = (operations?.VolunteerGroups ?? []).Where(group => group.VolunteerCount > 0).ToArray();
+        var days = (operations?.Days ?? []).Where(IsApprovedExecutionDay).ToArray();
+
+        NearbyDay Place(DateOnly? date, string title, string location, PlannedCampaignAddress? address,
+            OperationsMapPin? pin, Guid[] groupIds, int? legacyCode = null)
+        {
+            if (online) return new(date, title, "", null, null, null, groupIds);
+            var code = address?.Province?.Code;
+            if (code is int legacy && address?.Mode == "LEGACY") code = LegacyProvinceCodes.GetValueOrDefault(legacy, legacy);
+            var text = code is null ? ProvinceFromAddress(location) : null;
+            code ??= text?.Code;
+            if (code is null && legacyCode is int old) code = LegacyProvinceCodes.GetValueOrDefault(old, old);
+            var label = address?.Province?.Name ?? text?.Name ?? DiscoveryProvinces.FirstOrDefault(province => province.Code == code).Label;
+            return new(date, title, location, code, label, pin, groupIds);
+        }
+
+        if (days.Length == 0)
+        {
+            yield return Place(row.StartDate, "", row.Location, concept?.PlannedAddress, null, [], row.LegacyProvinceCode);
+            yield break;
+        }
+        foreach (var day in days)
+        {
+            var usesBase = string.IsNullOrWhiteSpace(day.Location) || day.Location.Trim() == row.Location.Trim();
+            var dayLocation = usesBase ? row.Location : day.Location;
+            var points = day.Activities.Select(activity =>
+            {
+                var change = changes.GetValueOrDefault(activity.Id);
+                var location = change?.After?.Location ?? activity.Location;
+                var moved = (change?.After is not null || relocated.Contains(activity.Id.ToString())) &&
+                    !string.IsNullOrWhiteSpace(location) && location.Trim() != dayLocation.Trim();
+                // A distinct activity venue is discoverable only from its own address.
+                var distinct = moved || (!string.IsNullOrWhiteSpace(location) && location.Trim() != dayLocation.Trim() &&
+                    ProvinceFromAddress(location) is { } activityProvince &&
+                    activityProvince.Code != (day.Address?.Province is { } province
+                        ? (day.Address.Mode == "LEGACY" ? LegacyProvinceCodes.GetValueOrDefault(province.Code, province.Code) : province.Code)
+                        : ProvinceFromAddress(dayLocation)?.Code));
+                return (activity.Id, Location: online || !distinct ? dayLocation : location, Cancelled: change?.Kind == "CANCEL");
+            }).Where(activity => !activity.Cancelled).GroupBy(activity => activity.Location).ToArray();
+
+            if (day.Activities.Length == 0)
+                yield return Place(day.Date, day.Title, dayLocation, day.Address ?? (usesBase ? concept?.PlannedAddress : null),
+                    day.MapPin, [], usesBase ? row.LegacyProvinceCode : null);
+
+            foreach (var point in points)
+            {
+                var main = point.Key == dayLocation;
+                yield return Place(day.Date, day.Title, point.Key,
+                    main ? day.Address ?? (usesBase ? concept?.PlannedAddress : null) : null, main ? day.MapPin : null,
+                    groups.Where(group => point.Any(activity => group.CoversActivity(day.Id, activity.Id))).Select(group => group.Id).ToArray(),
+                    main && usesBase ? row.LegacyProvinceCode : null);
+            }
+        }
     }
+
+    private static (int Code, string Name)? ProvinceFromAddress(string location)
+    {
+        foreach (var part in location.Split([',', ';', '\n', '·'], StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            var text = NormalizePlace(part);
+            foreach (var province in DiscoveryProvinceNames)
+                if (text == province.Normalized || text.EndsWith(" " + province.Normalized, StringComparison.Ordinal))
+                    return (province.Code, province.Name);
+        }
+        return null;
+    }
+
+    private static string NormalizePlace(string text)
+    {
+        var ascii = string.Concat(text.ToLowerInvariant().Normalize(NormalizationForm.FormD)
+            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark))
+            .Replace('đ', 'd');
+        return Regex.Replace(Regex.Replace(ascii, @"[^a-z0-9]+", " ").Trim(), @"^(thanh pho|tinh|tp)\s+", "");
+    }
+
+    private static bool ValidPin(OperationsMapPin pin) => pin.Latitude is >= -90 and <= 90 && pin.Longitude is >= -180 and <= 180;
+
+    private static double DistanceKm(OperationsMapPin from, OperationsMapPin to)
+    {
+        const double radians = Math.PI / 180;
+        var latitude = Math.Sin((to.Latitude - from.Latitude) * radians / 2);
+        var longitude = Math.Sin((to.Longitude - from.Longitude) * radians / 2);
+        var haversine = latitude * latitude + longitude * longitude * Math.Cos(from.Latitude * radians) * Math.Cos(to.Latitude * radians);
+        return 6371.0088 * 2 * Math.Asin(Math.Sqrt(Math.Clamp(haversine, 0, 1)));
+    }
+
+    private sealed record NearbyDay(DateOnly? Date, string Title, string Location, int? ProvinceCode, string? Province,
+        OperationsMapPin? MapPin, Guid[] GroupIds, double? DistanceKm = null);
+    private sealed record NearbyItem(Guid Id, string Title, string CampaignType, Guid? CoverMediaId, string Location,
+        DateOnly? StartDate, NearbyDay[] Days, double? DistanceKm);
+    private sealed record NearbyDecision(string Payload);
 
     private sealed class NearbySnapshot
     {
@@ -173,6 +238,8 @@ public sealed partial class CampaignApplication
         public string? ConceptDetails { get; set; }
         public string? OperationsPlan { get; set; }
         public Guid? CoverMediaId { get; set; }
+        public int? LegacyProvinceCode { get; set; }
         public string? RelocatedActivities { get; set; }
+        public string? ExecutionDecisions { get; set; }
     }
 }

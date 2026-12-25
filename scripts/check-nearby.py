@@ -1,6 +1,6 @@
 """Smoke the public nearby contract. Run against a local Give-AID gateway."""
 from automation_config import gateway_url
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 import json
 import datetime as dt
@@ -13,9 +13,11 @@ base = gateway_url()
 route = "/api/campaigns/nearby"
 
 
-def get(path, expected=200):
+def get(path, expected=200, body=None):
     try:
-        with urlopen(base + path, timeout=12) as response:
+        request = base + path if body is None else Request(base + path, json.dumps(body).encode(),
+                          {'Content-Type': 'application/json', 'X-Requested-With': 'GiveAid'})
+        with urlopen(request, timeout=12) as response:
             assert response.status == expected
             return json.load(response)
     except HTTPError as error:
@@ -33,6 +35,16 @@ def main():
     get(route, 400)
     get(route + "?province=0", 400)
     get(route + "?province=14&online=true", 400)
+    areas = get(route + "/areas")
+    assert len(areas) == 34 and len({area["code"] for area in areas}) == 34
+    get(route + "?province=99", 400)
+    gps = route + "/gps"
+    get(gps, 400, {"latitude": 200, "longitude": 103.91})
+    get(gps, 400, {"longitude": 103.91})
+    result = get(gps, body={"latitude": 21.33, "longitude": 103.91})
+    assert result["radiusKm"] == 50
+    assert [item["distanceKm"] for item in result["items"]] == sorted(item["distanceKm"] for item in result["items"])
+    assert all(0 <= day["distanceKm"] <= 50 and day["mapPin"] for item in result["items"] for day in item["days"])
     print("PASS public nearby filter, online filter and invalid options")
     if os.environ.get("CHECK_NEARBY_FIXTURE") == "1":
         fixture_checks()
@@ -52,10 +64,22 @@ def fixture_checks():
     today = dt.datetime.now(prelaunch["VN"]).date()
     first = today + dt.timedelta(days=2)
     campaign, group, _ = prelaunch["create_program"](
-        org, manager, owner, ops, finance, lead, today, first, published_address=address)
+        org, manager, owner, ops, finance, lead, today, first, published_address=address,
+        published_pin={"latitude": 21.33, "longitude": 103.91})
     by_province = get(route + "?province=14")
     item = next(row for row in by_province["items"] if row["id"] == campaign)
     assert group in item["days"][0]["groupIds"] and item["days"][0]["date"] == str(first + dt.timedelta(days=1))
+    gps = route + "/gps"
+
+    def at(latitude):
+        return get(gps, body={"latitude": latitude, "longitude": 103.91})["items"]
+
+    same_place = next(row for row in at(21.33) if row["id"] == campaign)
+    assert same_place["distanceKm"] == 0
+    inside = next(row for row in at(21.779) if row["id"] == campaign)
+    assert 49 < inside["distanceKm"] < 50
+    assert all(row["id"] != campaign for row in at(21.781))
+    print("PASS pinned venue distance and 50 km boundary")
     # Legacy records may contain plain text in this optional field. Only alter
     # the campaign just created by this fixture and restore its initial value.
     local = runpy.run_path(str(Path(__file__).with_name("check-onboarding.py")))
@@ -87,7 +111,12 @@ def fixture_checks():
         "version": proposed["version"], "changeId": proposed["pending"]["id"],
         "approve": True, "note": "Approved for the test fixture."
     })
-    assert all(row["id"] != campaign for row in get(route + "?province=14")["items"])
+    relocated = next(row for row in get(route + "?province=1")["items"] if row["id"] == campaign)
+    assert relocated["days"][0]["location"] == "Điểm mới tại Hà Nội"
+    assert not relocated["days"][0]["mapPin"]
+    old_area = next(row for row in get(route + "?province=14")["items"] if row["id"] == campaign)
+    assert all(group not in day["groupIds"] for day in old_area["days"])
+    assert all(group not in day["groupIds"] for row in at(21.33) if row["id"] == campaign for day in row["days"])
     assert get(f"/api/campaigns/{campaign}")["id"] == campaign
     print("PASS published multi-day Sơn La program, region, open group and approved relocation")
 

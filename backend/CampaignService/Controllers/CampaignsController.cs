@@ -16,11 +16,20 @@ public sealed class CampaignsController(ICampaignApplication service) : Controll
     private Guid? OptionalActor => User.Identity?.IsAuthenticated == true ? Actor : null;
     [HttpGet] public Task<object> Public([Range(1, 100000)] int page = 1, [MaxLength(200)] string? search = null, [MaxLength(50)] string? cause = null, CancellationToken ct = default)
         => service.List(null, null, page, search, cause, ct);
+    [HttpGet("nearby/areas")]
+    public object NearbyAreas() => service.NearbyAreas();
+
     [HttpGet("nearby")]
-    public Task<object> Nearby([FromQuery(Name = "province")] int[] provinces,
-        [FromQuery(Name = "provinceName")] string[] provinceNames, bool online = false,
+    public Task<object> Nearby([FromQuery(Name = "province")] int[] provinces, bool online = false,
         [Range(1, 100000)] int page = 1, CancellationToken ct = default)
-        => service.Nearby(provinces, provinceNames, online, page, ct);
+        => service.Nearby(provinces, online, page, null, ct);
+
+    [HttpPost("nearby/gps"), RequestSizeLimit(1024), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<object> NearbyGps([FromBody] NearbyGpsRequest request, CancellationToken ct)
+        => service.Nearby([], false, request.Page, new(request.Latitude!.Value, request.Longitude!.Value), ct);
+
+    public sealed record NearbyGpsRequest([Required, Range(-90d, 90d)] double? Latitude,
+        [Required, Range(-180d, 180d)] double? Longitude, [Range(1, 100000)] int Page = 1);
 
     [HttpGet("participation-summaries")]
     public Task<CampaignParticipationSummary[]> ParticipationSummaries(
