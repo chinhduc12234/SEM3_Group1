@@ -99,8 +99,12 @@ export default function CampaignDetailScreen() {
                     <span>{campaign.lifecycle?.status === "POSTPONED" ? "Tạm hoãn" : campaign.lifecycle?.status === "CANCELLED"
                       ? "Đã hủy" : campaign.publicOutcome ? "Đã kết thúc" : "Đã được tổ chức phê duyệt"}</span>
                   </div>
-                  <Link href={`/organizations/public/${campaign.organizationId}`}>Xem tổ chức thực hiện</Link>
-                  <SaveCampaignButton campaignId={campaign.id} />
+                  <div className={campaignStyles.detailActions}>
+                    <Link className={campaignStyles.detailAction} href={`/organizations/public/${campaign.organizationId}`}>
+                      Xem tổ chức thực hiện
+                    </Link>
+                    <SaveCampaignButton campaignId={campaign.id} />
+                  </div>
                 </div>
               </header>
               {cover && (

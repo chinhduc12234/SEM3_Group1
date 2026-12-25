@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { api } from "@/shared/api/api";
 import { useLocale } from "@/shared/i18n/LocaleProvider";
+import styles from "../Campaigns.module.css";
 
 export default function SaveCampaignButton({ campaignId }: { campaignId: string }) {
   const { user, loading, sessionUnavailable } = useAuth();
   const { t } = useLocale();
   if (loading || sessionUnavailable) return null;
-  if (!user) return <Link className="secondary" href={"/login?" + new URLSearchParams({ returnTo: `/chien-dich/${campaignId}` })}>
+  if (!user) return <Link className={`${styles.detailAction} ${styles.detailSaveAction}`} href={"/login?" + new URLSearchParams({ returnTo: `/chien-dich/${campaignId}` })}>
     {t("Đăng nhập để lưu chiến dịch")}
   </Link>;
   return <SaveControl key={`${user.id}:${campaignId}`} campaignId={campaignId} />;
@@ -44,8 +45,8 @@ function SaveControl({ campaignId }: { campaignId: string }) {
     finally { setBusy(false); }
   }
 
-  return <div className="actions">
-    {saved !== undefined && <button type="button" className="secondary" aria-pressed={saved} disabled={busy} onClick={toggle}>
+  return <div className={styles.detailSave}>
+    {saved !== undefined && <button type="button" className={`${styles.detailAction} ${styles.detailSaveAction}`} aria-pressed={saved} disabled={busy} onClick={toggle}>
       {t(saved ? "Đã lưu chiến dịch" : "Lưu chiến dịch")}
     </button>}
     {saved && <><Link href="/account/saved">{t("Xem danh sách đã lưu")}</Link>
